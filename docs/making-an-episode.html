@@ -91,8 +91,9 @@ length). Problems go back to the model with the exact issue (up to 3 tries).</li
 <li><code>scenes/fiery_furnace.json</code> is written with <code>&quot;status&quot;: &quot;draft&quot;</code>.</li>
 </ol>
 <p><strong>Which provider?</strong> Gemini is free but its free tier is often overloaded (503) - <code>script.py</code> retries
-for ~2 minutes, then gives up. Claude costs about $0.05-0.10 per draft and answers in under a
-minute. Put <code>LLM_PROVIDER=claude</code> in <code>.env</code> to make it the default.</p>
+for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, <code>GROQ_API_KEY</code>) and usually fast,
+but its free tier has per-minute token limits. Claude costs about $0.05-0.10 per draft and answers in under a
+minute. Put <code>LLM_PROVIDER=groq</code> or <code>LLM_PROVIDER=claude</code> in <code>.env</code> to make it the default.</p>
 <h2 id="2-review-it-required">2. Review it (required)<a class="anchor" href="#2-review-it-required" aria-label="Link to this section">#</a></h2>
 <p>Open <code>scenes/fiery_furnace.json</code> next to the passage. Check:</p>
 <ul>

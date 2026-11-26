@@ -38,7 +38,10 @@ The default model was retired. <code>python script.py --list-models</code>, then
 is now <code>gemini-3.8-flash</code>.)</p>
 <p><strong><code>Gemini busy (503) - retrying...</code> then <code>Gemini is overloaded</code></strong>
 The free tier is often saturated. <code>script.py</code> retries for ~2 minutes. Try another <code>--model</code>,
-try later, or use <code>--provider claude</code>.</p>
+try later, or use <code>--provider groq</code> (free) or <code>--provider claude</code>.</p>
+<p><strong><code>Groq busy (429)</code> / <code>Groq API error 413</code></strong>
+Groq's free tier limits tokens per minute. <code>script.py</code> waits and retries; if it still fails, wait a few
+minutes or pick another model (<code>python script.py --provider groq --list-models</code>, then <code>--model</code>).</p>
 <p><strong><code>Claude: no valid credentials</code></strong>
 Run <code>ant auth login</code>, or put <code>ANTHROPIC_API_KEY=...</code> in <code>.env</code>. OAuth logins expire; log in again.</p>
 <p><strong><code>attempt 1: N problem(s): ...</code> then success</strong>

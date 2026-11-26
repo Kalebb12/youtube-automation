@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
       <article>
 <h1 id="images">Images<a class="anchor" href="#images" aria-label="Link to this section">#</a></h1>
 <p>Images are most of what a viewer sees, so the pipeline puts as much design into them as into the
@@ -87,8 +87,28 @@ prompt, and per-model rules are checked before anything reaches the GPU.</p>
 <p><code>run_kaggle.py</code> only attaches the caches the approved stories need, and refuses to start if one
 is missing. One Kaggle job can render stories from channels on different models: <code>generate.py</code>
 groups them and loads each model once.</p>
+<h2 id="consistency">Keeping people and places consistent<a class="anchor" href="#consistency" aria-label="Link to this section">#</a></h2>
+<p>Every image is drawn from its own prompt alone - the model never sees the other scenes. The only thing
+that makes the king in scene 3 look like the king in scene 1 is that both prompts contain the same
+description. So:</p>
+<ul>
+<li><strong><code>characters</code></strong>: every recurring person, used as <code>{NAME}</code>. Descriptions are exact, not vague:
+&quot;about 50, long curled jet-black beard, deep purple robe&quot;, not &quot;middle-aged, long beard, regal robes&quot; -
+vague words get redrawn differently every time.</li>
+<li><strong><code>places</code></strong>: every location seen in more than one scene, used as <code>{PLACE}</code> in the same way
+(e.g. <code>{FURNACE}</code>: &quot;a huge domed furnace of dark red brick ... one wide arched mouth&quot;). Without it, one
+furnace becomes three different furnaces. Places don't count towards the per-image character limit.</li>
+<li>A listed character who is visible anywhere in the shot - even in the background - must be their
+placeholder. &quot;The king listening from his throne&quot; gets a brand-new king.</li>
+<li>Groups: one entry is fine (<code>THREE_HEBREWS</code>), but its description starts with the count and gives each
+member a different colour; shots where the number matters say it again (&quot;four men walking side by side&quot;).
+The model doesn't count reliably otherwise.</li>
+<li>A name written without braces (<code>NEBUCHADNEZZAR</code>) is an error: the description would never be filled in.</li>
+</ul>
+<p>With <code>--continue-from</code>, recurring places keep the previous episode's description, like characters.
+Faces still vary slightly between images; character reference images (roadmap) are the full fix.</p>
 <h2 id="how-a-shot-is-drafted">How a shot is drafted<a class="anchor" href="#how-a-shot-is-drafted" aria-label="Link to this section">#</a></h2>
-<p>For each scene the drafting model (Gemini or Claude) fills a <code>shot</code>:</p>
+<p>For each scene the drafting model (Gemini, Groq or Claude) fills a <code>shot</code>:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -107,7 +127,7 @@ groups them and loads each model once.</p>
 </tr>
 <tr>
 <td><code>setting</code></td>
-<td>The place plus one or two concrete details.</td>
+<td>The <code>{PLACE}</code> placeholder if the place recurs, plus one or two concrete details.</td>
 </tr>
 <tr>
 <td><code>camera</code></td>
@@ -136,6 +156,7 @@ is sent with every draft.</p>
 problem), warnings in <code>run_kaggle.py</code>:</p>
 <ul>
 <li>too many named characters in one image for the model;</li>
+<li>a character or place name written without <code>{braces}</code>;</li>
 <li>words a camera can't see (&quot;thinking&quot;, &quot;remembers&quot;, &quot;plans&quot;, ...);</li>
 <li>consecutive scenes with the same camera;</li>
 <li>character descriptions too long (SDXL: 20 CLIP tokens; FLUX: 40);</li>
@@ -145,12 +166,36 @@ byte-pair encoding SDXL uses) and negative prompt over 75;</li>
 </ul>
 <p>Why the SDXL budget matters: before these checks, 4 of Joseph Part 2's 6 prompts overflowed, and
 what SDXL dropped was the channel style - so those images didn't look like the channel.</p>
+<h2 id="hard-shots">Hard shots and takes<a class="anchor" href="#hard-shots" aria-label="Link to this section">#</a></h2>
+<p>Some shots go wrong often. Each draft gets these rules (<code>HARD_SHOTS</code> in <code>common.py</code>):</p>
+<ul>
+<li><strong>People inside something</strong> (fire, water, a pit, a furnace): describe the inside and fill the frame with it.
+A place described from outside (&quot;a domed furnace in a courtyard&quot;) makes the model draw the outside with the people
+standing in front of it. That is what went wrong in the fiery furnace's first FLUX render: <code>{FURNACE}</code> was the outside,
+so <code>FURNACE_INSIDE</code> was added.</li>
+<li><strong>More than two people where the number matters</strong>: give the exact number and a colour per person. Leave out
+extras, or make them clearly different. &quot;Two soldiers in brown tunics&quot; turned into an extra prisoner.</li>
+<li><strong>Seen through an opening</strong> (a door, a furnace mouth): prefer a shot from inside.</li>
+<li><strong>Precise hands or touching.</strong></li>
+</ul>
+<p>The drafting model marks such shots <code>difficult</code>, and the scene gets <code>&quot;takes&quot;: 3</code>: it is rendered three
+times with seeds <code>seed</code>, <code>seed+1000</code> and <code>seed+2000</code>. Take 1 becomes <code>scene_XX.png</code>, and all takes are saved in
+<code>images/&lt;story&gt;/takes/scene_XX_s&lt;seed&gt;.png</code>. Look at them and pick one:</p>
+<pre><code class="language-bash">python pick.py fiery_furnace            # list takes
+python pick.py fiery_furnace 5 2239     # use seed 2239 for scene 5 (recorded in scenes/, so re-renders keep it)
+python assemble.py fiery_furnace
+</code></pre>
+<p>To redo only some scenes, optionally with takes, without re-rendering the whole story:</p>
+<pre><code class="language-bash">python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
+</code></pre>
+<p>Each FLUX.2 klein image takes ~1.5 min of GPU on a T4, so 2 scenes × 3 takes is ~9 min plus ~2 min to load the model.
+The other scenes' images are kept as they are.</p>
 <h2 id="fixing-an-image">Fixing an image<a class="anchor" href="#fixing-an-image" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Re-roll: add <code>&quot;seed&quot;: 555</code> (any number) to the scene.</li>
+<li>Re-roll: <code>python run_kaggle.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>. Or set <code>&quot;seed&quot;: 555</code> on the scene by hand.</li>
 <li>Adjust the scene's <code>image_prompt</code> directly; keep <code>{NAME}</code> placeholders.</li>
-<li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first).</li>
-<li>Then <code>python run_kaggle.py &lt;story&gt;</code>; <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
+<li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first). A place changes between scenes: add it to <code>places</code>.</li>
+<li>Then <code>python run_kaggle.py &lt;story&gt;</code> (or <code>--scenes</code> for just the changed ones); <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
 </ul>
 
       </article>

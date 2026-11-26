@@ -9,7 +9,7 @@
 A faceless YouTube channel engine. A **channel profile** (`channels/<name>.json`)
 holds everything niche-specific; the code is generic. Each video is a **story**
 (`scenes/<id>.json`): storytelling narration + one image prompt per scene. An LLM
-(Gemini free tier, or Claude) drafts the story, a human approves it, Kaggle renders the images, the laptop
+(Gemini or Groq free tier, or Claude) drafts the story, a human approves it, Kaggle renders the images, the laptop
 narrates, animates and captions it (upload is next).
 
 The first channel is `bible` (Bible stories); `horror` exists as a second example.
@@ -18,14 +18,14 @@ The first channel is `bible` (Bible stories); `horror` exists as a second exampl
 recurring cost, flag it before making it. **Exception, chosen by the user:** `script.py
 --provider claude` is paid (~$0.05-0.10 per draft, billed to the user's Anthropic org via the
 `ant auth login` profile); Gemini's free tier stays available and is the default unless
-`LLM_PROVIDER=claude` is set in `.env`.
+`LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0.
 
 ## Architecture
 
 ```
 LAPTOP                                          KAGGLE (free GPU, wakes per job)
 ──────                                          ───────────────────────────────
-script.py  ── Gemini / Claude ─────▶ scenes/<id>.json  "status": "draft"
+script.py  ── Gemini/Groq/Claude────▶ scenes/<id>.json  "status": "draft"
                                          │
                         HUMAN REVIEW → "status": "approved"
                                          │
@@ -51,11 +51,12 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | Path | Runs on | Role |
 |---|---|---|
 | `channels/<name>.json` | — | Channel profile: narrator persona/tone, story rules, quote policy, image `style`/`negative`, voice, format, target duration, music mood. |
-| `script.py` | laptop | Stage 0. Gemini or Claude (`--provider`, schema-constrained JSON) drafts `scenes/<id>.json` from a brief, optional `--passage` (KJV via bible-api.com), `--source-file`, `--continue-from <prev episode>`. Validates (incl. word budget); retries with the errors. |
+| `script.py` | laptop | Stage 0. Gemini, Groq or Claude (`--provider`, schema-constrained JSON) drafts `scenes/<id>.json` from a brief, optional `--passage` (KJV via bible-api.com), `--source-file`, `--continue-from <prev episode>`. Validates (incl. word budget); retries with the errors. |
 | `run_kaggle.py` | laptop | Controller. Stages **approved** stories + channel profiles, uploads, pushes the GPU job, polls, downloads. No AI here. |
 | `kaggle_sd/generate.py` | Kaggle GPU | Groups stories by image model (`flux2-klein` / `sdxl`), loads each once from its cache, renders every scene with its channel's style. |
 | `kaggle_cache/cache_model.py` | Kaggle CPU | One-time job **per model**: downloads only the files that model needs (FLUX.2 klein ~16 GB, SDXL ~7 GB) and saves them as job output. `run_kaggle.py` pushes a copy with the `MODEL` line set as `<model>-cache`. |
 | `clip_tokens.py` | laptop | Exact CLIP token counter (stdlib BPE + SDXL's merges.txt) for SDXL's 77-token window. |
+| `pick.py` | laptop | Choose between takes of a scene (`takes/scene_XX_s<seed>.png`); records the seed in `scenes/`. |
 | `voice.py` | laptop | Kokoro TTS (kokoro-onnx, CPU) per scene, voice from the profile. Cached by text+voice+speed. |
 | `assemble.py` | laptop | Per scene a silent moving clip (`motion.py`), xfade crossfades, fade in/out, burned-in subtitles, narration + music (`music.py`), loudness-normalised mp4. |
 | `motion.py` | laptop | Depth parallax (Depth Anything V2 Small, ONNX, CPU; cached per image) + eased camera moves, frames piped into ffmpeg. |
@@ -79,7 +80,7 @@ Generated, never hand-edited or committed: `kaggle_sd/kernel-metadata.json`,
 
 ```bash
 source .venv/bin/activate
-# keys come from .env (gitignored): GEMINI_API_KEY; Claude uses ANTHROPIC_API_KEY or `ant auth login`
+# keys come from .env (gitignored): GEMINI_API_KEY, GROQ_API_KEY; Claude uses ANTHROPIC_API_KEY or `ant auth login`
 python script.py --channel bible --passage "Genesis 37:12-24" --brief "Joseph part 2: the pit"
 python script.py --provider claude --channel bible --passage "Genesis 37:25-36" \
     --continue-from joseph_part2 --brief "Joseph part 3: sold to the Ishmeelites"
@@ -88,6 +89,8 @@ python script.py --channel horror --brief "a lighthouse keeper hears knocking fr
 python run_kaggle.py --setup-model [flux2-klein|sdxl]   # ONE TIME per model: cache it on Kaggle
 python run_kaggle.py [story ...]         # approved stories → generate → download
 python run_kaggle.py --download          # re-download the last finished run
+python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each
+python pick.py <story> [scene seed]      # list takes / choose one
 python voice.py [story]                  # narration → images/<story>/audio/
 python assemble.py [story]               # → images/<story>/<story>.mp4
 python music.py list | preview <story> | set <story> [--track f.mp3 --volume-db -16 --start 10 --no-duck]
@@ -130,6 +133,7 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
   "status": "draft",                       // "draft" | "approved" - only approved reach the GPU
   "source": { "passage": "Genesis 37", "translation": "KJV", "brief": "..." },
   "characters": { "JOSEPH": "a beardless 17-year-old ... robe of many colours" },
+  "places": { "WELL": "a dry stone well ..." },  // optional
   "scenes": [
     { "id": 1, "refs": ["Genesis 37:3"],
       "narration": "One gift tore a family apart. ... “a coat of many colours.”",
@@ -142,7 +146,15 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
 - `{NAME}` placeholders are replaced with the exact `characters` text. **This is how
   character consistency works**, so never inline a character description in a prompt.
   When a character's look changes mid-story, add a second entry (e.g. `JOSEPH_STRIPPED`).
+- Optional `places` works the same way for recurring locations (`{FURNACE}`); places don't count
+  toward the per-image character limit. Each image is drawn from its prompt alone, so a visible
+  listed character must always be its placeholder (never "the king"), and descriptions must be exact
+  (age, colours), not vague. Names written without braces are a validation error.
 - `seed` is optional; default is `1234 + id`. Same seed + prompt + style = same image.
+- `takes` (1-6) renders the scene N times (seeds `seed + 1000*k`); `pick.py` chooses. `script.py` sets
+  `takes: 3` on shots the drafter flags `difficult` (rules in `common.HARD_SHOTS`: people inside
+  fire/water, counts over two, shots through openings, precise hands). A partial run (`--scenes`)
+  only replaces those scenes; `download()` keeps the others' entries in `images/<story>/story.json`.
 - `quote` is optional and only for words quoted directly from the source (see Content rules).
 - `previous` (set by `--continue-from`) names the prior episode. Recurring characters keep the
   prior episode's exact description - that's what makes a series look like one series. Use
@@ -220,7 +232,7 @@ Never flip a story to `approved` on the user's behalf.
 - Swapping models should only touch `generate.py` + a matching cache job.
 
 **Secrets**
-- `~/.kaggle/kaggle.json`, `.env` (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) and the `ant` profile are
+- `~/.kaggle/kaggle.json`, `.env` (`GEMINI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`) and the `ant` profile are
   credentials. Never copy them into the repo, print them, or commit them. `.env` is gitignored.
 
 ## Gotchas
@@ -238,6 +250,8 @@ Never flip a story to `approved` on the user's behalf.
   retries for ~2 min, then use `--provider claude`.
 - Music: tracks are loudness-levelled before `volume_db`, so never "fix" a quiet track by
   editing the file. Keep `music/` gitignored; only royalty-free tracks (channels are monetized).
+- Groq: stdlib HTTP to its OpenAI-compatible API, default `openai/gpt-oss-120b` (`GROQ_MODEL`).
+  JSON schema output (non-strict: `quote` is optional); falls back to JSON mode if the model lacks it.
 - Claude: default `claude-opus-5-5` (`CLAUDE_MODEL` to change), effort `high`, server-side
   refusal fallback on. Don't send `temperature` (rejected on current Claude models).
 

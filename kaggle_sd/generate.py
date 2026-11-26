@@ -11,6 +11,11 @@ Stories are grouped by model; each model is loaded once.
 The look (style / negative / format) comes from the story's channel profile, uploaded alongside
 as channel__<name>.json. A story's own "style" / "negative" / "format" win.
 
+Takes: a scene with "takes": N (or a render_job.json asking for takes) is rendered N times with
+seeds seed, seed+1000, ...; take 1 becomes scene_XX.png, every take goes to takes/scene_XX_s<seed>.png
+for the human to choose from (python pick.py on the laptop). render_job.json can also limit the
+run to some scenes: {"only": {"<story>": [4, 5]}, "takes": 3}.
+
 Models come from the attached outputs of the one-time cache jobs (kaggle_cache/cache_model.py),
 with Hugging Face in offline mode. If a cache is missing it falls back to downloading (slow).
 """
@@ -55,6 +60,12 @@ for f in glob.glob("/kaggle/input/**/channel__*.json", recursive=True):
     c = json.load(open(f))
     channels[c["name"]] = c
 print("Channel profiles:", ", ".join(sorted(channels)) or "none")
+
+job = {}
+for f in glob.glob("/kaggle/input/**/render_job.json", recursive=True):
+    job = json.load(open(f))
+print("Render job:", job or "all scenes, default takes")
+TAKE_STEP = 1000
 
 stories_by_model = {}
 for f in story_files:   # check everything BEFORE loading a model, so a typo doesn't waste GPU time
@@ -147,7 +158,7 @@ LOADERS = {"sdxl": load_sdxl, "flux2-klein": load_flux2_klein}
 
 
 def fill(text, characters):
-    """Replace {JOSEPH}-style placeholders with the fixed character description."""
+    """Replace {JOSEPH}/{FURNACE}-style placeholders with the fixed character/place description."""
     for name, desc in characters.items():
         text = text.replace("{" + name + "}", desc)
     return text
@@ -166,7 +177,7 @@ for model, stories in stories_by_model.items():
 
     for story in stories:
         story_id = story["story"]
-        chars = story.get("characters", {})
+        chars = {**story.get("characters", {}), **story.get("places", {})}
         channel = channels[story["channel"]]
         style = story.get("style", channel["style"])          # story overrides win
         negative = story.get("negative", channel.get("negative", ""))
@@ -177,19 +188,31 @@ for model, stories in stories_by_model.items():
         print(f"\n=== {story_id} [{story['channel']}, {model}]: {len(story['scenes'])} scenes "
               f"({width}x{height}) ===", flush=True)
         done = []
+        only = (job.get("only") or {}).get(story_id)
         for s in story["scenes"]:
+            if only and s["id"] not in only:
+                continue
             seed = s.get("seed", BASE_SEED + s["id"])
             scene = fill(s["image_prompt"], chars)
             prompt = f"{scene}, {style}" if model == "sdxl" else f"{scene}. {style}."
             scene_negative = f"{negative}, {s['negative']}" if s.get("negative") else negative
-            t2 = time.time()
-            img = render(prompt, scene_negative, width, height, seed)
             name = f"scene_{s['id']:02d}.png"
-            img.save(os.path.join(out_dir, name))
-            if max(hi for _, hi in img.getextrema()) < 8:
-                print(f"  WARNING {name} is black - numeric overflow? (dtype issue)", flush=True)
-            done.append({"id": s["id"], "file": name, "seed": seed, "model": model, "prompt": prompt})
-            print(f"  saved {name} (seed {seed}, {time.time() - t2:.0f}s)", flush=True)
+            takes = max(int(s.get("takes", 1)), int(job.get("takes", 1)))
+            for k in range(takes):
+                take_seed = seed + k * TAKE_STEP
+                t2 = time.time()
+                img = render(prompt, scene_negative, width, height, take_seed)
+                if max(hi for _, hi in img.getextrema()) < 8:
+                    print(f"  WARNING {name} is black - numeric overflow? (dtype issue)", flush=True)
+                if k == 0:
+                    img.save(os.path.join(out_dir, name))
+                if takes > 1:
+                    os.makedirs(os.path.join(out_dir, "takes"), exist_ok=True)
+                    img.save(os.path.join(out_dir, "takes", f"scene_{s['id']:02d}_s{take_seed}.png"))
+                print(f"  saved {name}{f' take {k + 1}/{takes}' if takes > 1 else ''} "
+                      f"(seed {take_seed}, {time.time() - t2:.0f}s)", flush=True)
+            done.append({"id": s["id"], "file": name, "seed": seed, "model": model, "prompt": prompt,
+                         "takes": [seed + k * TAKE_STEP for k in range(takes)]})
 
         # Copy the story next to its images so the laptop has narration + images together
         json.dump(story, open(os.path.join(out_dir, "story.json"), "w"), indent=2)

@@ -109,6 +109,17 @@ def validate_story(story, source_text=None):
             errs.append(f"character name '{name}' must be UPPER_SNAKE_CASE")
         if not isinstance(desc, str) or not desc.strip():
             errs.append(f"character '{name}' needs a visual description")
+    places = story.get("places", {})
+    if not isinstance(places, dict):
+        errs.append("'places' must be an object of NAME: description")
+        places = {}
+    for name, desc in places.items():
+        if not CHAR_NAME.match(name):
+            errs.append(f"place name '{name}' must be UPPER_SNAKE_CASE")
+        if not isinstance(desc, str) or not desc.strip():
+            errs.append(f"place '{name}' needs a visual description")
+        if name in chars:
+            errs.append(f"'{name}' is both a character and a place - rename one")
 
     if not story["scenes"]:
         errs.append("'scenes' is empty")
@@ -134,11 +145,13 @@ def validate_story(story, source_text=None):
             errs.append(f"{where}: 'negative' must be a string")
         if "seed" in s and not isinstance(s["seed"], int):
             errs.append(f"{where}: 'seed' must be an integer")
+        if "takes" in s and not (isinstance(s["takes"], int) and 1 <= s["takes"] <= 6):
+            errs.append(f"{where}: 'takes' must be an integer 1-6")
         if isinstance(s.get("narration"), str) and PLACEHOLDER.search(s["narration"]):
             errs.append(f"{where}: narration contains a {{PLACEHOLDER}} - those are for image prompts only")
         for ph in PLACEHOLDER.findall(s.get("image_prompt") or ""):
-            if ph not in chars:
-                errs.append(f"{where}: image_prompt uses {{{ph}}} but no such character is defined")
+            if ph not in chars and ph not in places:
+                errs.append(f"{where}: image_prompt uses {{{ph}}} but no such character or place is defined")
 
         q = s.get("quote")
         if q is None:
@@ -206,6 +219,21 @@ MODEL_RULES = {
     "flux2-klein": {"max_chars": 2, "char_max_tokens": 40, "clip_window": False, "negatives": False},
 }
 CHAR_MAX_TOKENS = MODEL_RULES["sdxl"]["char_max_tokens"]
+# Shots image models often get wrong, and how to write them (sent with every draft). Shots like
+# these are flagged "difficult" and rendered DIFFICULT_TAKES times so a human can pick (pick.py).
+HARD_SHOTS = [
+    "People INSIDE something (fire, water, smoke, a pit, a cave, a furnace): describe the inside and "
+    "fill the frame with it (\"flames on every side, rising around their legs and bodies\"). Never "
+    "use a place whose description is the OUTSIDE of that thing - the model will draw the outside "
+    "with the people standing in front of it. Give the inside its own places entry if it recurs.",
+    "More than two people where the number matters: say the exact number and tell them apart by a "
+    "named colour each. Leave out extras (guards, servants) unless the moment needs them; if kept, "
+    "make them look nothing like the named people (armour, spears) and put them at the frame's edge.",
+    "Something seen THROUGH an opening (a door, a window, a furnace mouth): the model often puts the "
+    "subject outside the opening instead. Prefer a shot from inside.",
+    "Hands doing something precise, or people touching (binding, embracing, holding a small object).",
+]
+DIFFICULT_TAKES = 3
 FLUX_MAX_WORDS = 300         # FLUX.2 reads 512 tokens; keep well inside it
 NOT_DRAWABLE = ("thinking", "thinks", "remembers", "remembering", "realizes", "realising", "realizing",
                 "decides", "plans", "planning", "intends", "hopes", "wonders", "feels", "imagines",
@@ -243,7 +271,11 @@ def image_problems(story, channel, new_characters=None):
     for s in story.get("scenes", []):
         where = f"scene {s.get('id')}"
         prompt = s.get("image_prompt") or ""
-        used = PLACEHOLDER.findall(prompt)
+        used = [u for u in PLACEHOLDER.findall(prompt) if u in chars]   # places don't count
+        bare = [n for n in {**chars, **story.get("places", {})} if re.search(rf"(?<![{{\w]){re.escape(n)}(?![}}\w])", prompt)]
+        if bare:
+            errs.append(f"{where}: image prompt names {', '.join(bare)} without braces - write "
+                        f"{{{bare[0]}}} so its description is filled in")
         if len(used) > rules["max_chars"]:
             errs.append(f"{where}: image shows {len(used)} named characters ({', '.join(used)}) - {model} "
                         f"blends faces past {rules['max_chars']}; describe the others generically")
@@ -302,6 +334,6 @@ def load_story(story_dir):
 def filled_prompt(scene, story):
     """The scene part of the prompt exactly as generate.py builds it (placeholders replaced)."""
     text = scene.get("image_prompt", "")
-    for name, desc in story.get("characters", {}).items():
+    for name, desc in {**story.get("characters", {}), **story.get("places", {})}.items():
         text = text.replace("{" + name + "}", desc)
     return text

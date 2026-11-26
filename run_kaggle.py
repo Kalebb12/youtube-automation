@@ -8,6 +8,9 @@ Usage:
     python run_kaggle.py                 # all approved stories: upload, run, download
     python run_kaggle.py joseph_part1    # only these (must be approved)
     python run_kaggle.py --download      # just download the latest finished run
+    python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
+                                         # re-render only scenes 4 and 5, 3 takes each to choose
+                                         # from (python pick.py); the other images are kept
 
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
@@ -63,7 +66,7 @@ def username():
     sys.exit("Kaggle username not found: put kaggle.json in ~/.kaggle/ (see README)")
 
 
-def stage_upload(names):
+def stage_upload(names, scenes=None, takes=1):
     """Copy approved (and valid) stories + all channel profiles into UPLOAD_DIR.
     Profiles are flattened to channel__<name>.json because the dataset upload can't
     keep sub-folders as folders. Returns the story ids staged."""
@@ -74,6 +77,9 @@ def stage_upload(names):
             continue
         story = json.load(open(path))
         if story.get("status") != "approved":
+            if story.get("status") != "draft":
+                print(f"  {sid}: status is {story.get('status')!r} - only \"approved\" is rendered "
+                      f"(typo?)")
             skipped.append(sid)
             continue
         errs = validate_story(story)
@@ -101,6 +107,21 @@ def stage_upload(names):
         shutil.copy(path, os.path.join(UPLOAD_DIR, f"{sid}.json"))
     for path in glob.glob(os.path.join(CHANNELS_DIR, "*.json")):
         shutil.copy(path, os.path.join(UPLOAD_DIR, "channel__" + os.path.basename(path)))
+    job = {}
+    if scenes:
+        sid, path = approved[0]
+        ids = {s["id"] for s in json.load(open(path))["scenes"]}
+        if set(scenes) - ids:
+            sys.exit(f"{sid} has no scene(s) {sorted(set(scenes) - ids)}")
+        if not os.path.exists(os.path.join(IMAGES_DIR, sid, "story.json")):
+            sys.exit(f"--scenes needs the rest of {sid} rendered first: run python run_kaggle.py {sid}")
+        job["only"] = {sid: sorted(scenes)}
+    if takes > 1:
+        job["takes"] = takes
+    if job:
+        json.dump(job, open(os.path.join(UPLOAD_DIR, "render_job.json"), "w"))
+        n = sum(len(json.load(open(p))["scenes"]) if not scenes else len(scenes) for _, p in approved)
+        print(f"Render job: {job}  (~{n * max(takes, 1) * 1.5:.0f} min of GPU on FLUX.2 klein)")
     return [sid for sid, _ in approved]
 
 
@@ -228,7 +249,28 @@ def wait_for_kernel(ref):
 
 def download(user):
     os.makedirs(IMAGES_DIR, exist_ok=True)
+    # A partial run (--scenes) only brings back some scenes: keep the record of the others as they
+    # were rendered, so the stale-image check in voice.py/assemble.py stays truthful.
+    before = {}
+    for p in glob.glob(os.path.join(IMAGES_DIR, "*", "story.json")):
+        before[os.path.basename(os.path.dirname(p))] = json.load(open(p))
     sh(KAGGLE, "kernels", "output", f"{user}/{KERNEL_SLUG}", "-p", IMAGES_DIR, "--force")
+    manifest_path = os.path.join(IMAGES_DIR, "manifest.json")
+    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    for sid, done in manifest.items():
+        new_path = os.path.join(IMAGES_DIR, sid, "story.json")
+        if sid not in before or not os.path.exists(new_path):
+            continue
+        rendered = {d["id"] for d in done}
+        new = json.load(open(new_path))
+        old = {s["id"]: s for s in before[sid]["scenes"]}
+        if rendered != {s["id"] for s in new["scenes"]}:
+            new["scenes"] = [s if s["id"] in rendered else old.get(s["id"], s) for s in new["scenes"]]
+            json.dump(new, open(new_path, "w"), indent=2, ensure_ascii=False)
+        for d in done:
+            if len(d.get("takes", [])) > 1:
+                print(f"  {sid} scene {d['id']}: {len(d['takes'])} takes in images/{sid}/takes/ - "
+                      f"choose with: python pick.py {sid} {d['id']} <seed>")
     print(f"\nImages saved in {IMAGES_DIR}")
 
 
@@ -236,6 +278,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stories", nargs="*", help="only these approved stories (default: all approved)")
     ap.add_argument("--download", action="store_true", help="only download the last run")
+    ap.add_argument("--scenes", nargs="+", type=int, metavar="ID",
+                    help="re-render only these scene ids (one story; its other images are kept)")
+    ap.add_argument("--takes", type=int, default=1,
+                    help="render each (selected) scene N times with different seeds, to pick from")
     ap.add_argument("--setup-model", nargs="?", const="__channels__", choices=list(IMAGE_MODELS) + ["__channels__"],
                     metavar="MODEL", help="one-time: cache an image model on Kaggle "
                     f"({' | '.join(IMAGE_MODELS)}; default: every model the channels use)")
@@ -251,7 +297,11 @@ if __name__ == "__main__":
         print("Now run:  python run_kaggle.py")
         sys.exit(0)
     if not args.download:
-        stories = stage_upload(args.stories)      # refuses before touching Kaggle if none approved
+        if args.scenes and len(args.stories) != 1:
+            sys.exit("--scenes needs exactly one story: python run_kaggle.py <story> --scenes 4 5")
+        if not 1 <= args.takes <= 6:
+            sys.exit("--takes must be 1-6 (each take costs ~1.5 min of GPU on FLUX.2 klein)")
+        stories = stage_upload(args.stories, args.scenes, args.takes)  # refuses if none approved
         models = models_for(stories)
         write_metadata(user, models)
         print(f"Stories to generate: {', '.join(stories)}  (models: {', '.join(models)})")

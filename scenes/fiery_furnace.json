@@ -1,79 +1,78 @@
 {
   "story": "fiery_furnace",
   "channel": "bible",
-  "title": "Three Men, One Furnace, and a Fourth Figure",
+  "title": "Four Figures Walk Through the Fiery Furnace",
   "status": "approved",
   "source": {
-    "brief": "Shadrach, Meshach and Abednego refuse to bow to Nebuchadnezzar's golden image, are thrown into the fiery furnace heated seven times hotter, and a fourth figure walks with them in the fire; they come out unburned",
+    "brief": "Shadrach, Meshach and Abednego refuse to bow to Nebuchadnezzar's golden image, are thrown into the fiery furnace heated seven times hotter, and a fourth figure walks with them in the fire; they come out unburned. Treat the three men as one group character.",
     "passage": "Daniel 3:13-28",
     "translation": "KJV"
   },
   "characters": {
-    "NEBUCHADNEZZAR": "Middle-aged king, long curled black beard, tall gold crown, deep purple robe embroidered with gold, gold armbands, stern dark eyes",
-    "THREE_HEBREWS": "Three young Hebrew men, short dark beards, long robes of blue, green and rust red, white head cloths, standing close together"
+    "NEBUCHADNEZZAR": "King about 50, long curled jet-black beard, tall gold crown, deep purple robe with gold trim, gold armbands, stern dark eyes",
+    "THREE_HEBREWS": "Three young men about 20, short dark beards, white head cloths: one in a blue robe, one in a green robe, one in a rust-red robe",
+    "FOURTH_FIGURE": "a fourth man in a plain white robe, bareheaded, calm, walking a little apart from the others"
+  },
+  "places": {
+    "THRONE_HALL": "a vast Babylonian throne hall with glazed blue brick walls, a gold throne on a raised stone dais, tall bronze torches, a towering golden statue seen through a wide arched doorway",
+    "FURNACE": "a huge domed furnace of dark red brick in a sunlit stone courtyard, one wide arched mouth at ground level full of roaring orange flame",
+    "FURNACE_INSIDE": "the inside of a huge dark red brick furnace: curved brick walls and a brick floor, roaring orange flames on every side filling the whole space"
   },
   "scenes": [
     {
       "id": 1,
       "refs": [
-        "Daniel 3:13",
-        "Daniel 3:14"
+        "Daniel 3:13-14"
       ],
-      "narration": "King Nebuchadnezzar was in a fury. Three men, Shadrach, Meshach and Abednego, had refused to worship his golden image.",
-      "image_prompt": "{NEBUCHADNEZZAR} rising from a carved stone throne, one arm thrust out pointing down at the floor before him, jaw clenched, eyes narrowed in anger, a vast Babylonian throne hall of glazed blue brick, a towering golden statue visible through a great arched doorway behind the throne. Low-angle shot, harsh midday sun streaming through the doorway, gold statue gleaming, deep shadows across the hall"
+      "narration": "Nebuchadnezzar raged, and ordered Shadrach, Meshach and Abed-nego brought before him.",
+      "image_prompt": "{NEBUCHADNEZZAR} seated on the gold throne, pointing angrily with a raised hand at {THREE_HEBREWS}, all three standing side by side below the dais, in {THRONE_HALL}. Wide low-angle shot, warm torchlight"
     },
     {
       "id": 2,
       "refs": [
         "Daniel 3:15"
       ],
-      "narration": "Bow when the music plays, he warned, or be thrown into a burning furnace. Who is the god who could save you from my hands?",
-      "image_prompt": "{NEBUCHADNEZZAR} leaning forward on his throne, one fist raised and clenched, the other hand pointing sideways toward a distant orange glow, lips pulled back in a scowl, the throne hall, robed musicians holding harps and horns lowered along the wall behind him. Medium close-up, warm daylight mixed with a flickering orange glow from the side"
+      "narration": "Was it true they would not serve his gods, nor worship his golden image? Bow when the music plays, he warned, or be thrown that same hour into a burning fiery furnace.",
+      "image_prompt": "{NEBUCHADNEZZAR} standing at the edge of the dais, one arm stretched toward the golden statue, while {THREE_HEBREWS} stand below him seen from behind, in {THRONE_HALL}. Over-the-shoulder shot from behind the three men, warm torchlight"
     },
     {
       "id": 3,
       "refs": [
-        "Daniel 3:16",
-        "Daniel 3:17",
-        "Daniel 3:18"
+        "Daniel 3:17"
       ],
-      "narration": "Their God could deliver them, they said. “But if not, be it known unto thee, O king, that we will not serve thy gods.”",
-      "image_prompt": "{THREE_HEBREWS} standing upright side by side on the stone floor, heads level, hands open at their sides, facing a distant throne without bowing, while rows of courtiers around them kneel low, the wide blue-brick throne hall, golden pillars, the king small on his throne at the far end. Wide shot, bright, even daylight from high windows",
+      "narration": "They answered, “If it be so, our God whom we serve is able to deliver us from the burning fiery furnace.”",
+      "image_prompt": "{THREE_HEBREWS}, all three standing upright side by side with heads raised, calmly facing {NEBUCHADNEZZAR} who sits on the gold throne behind them, in {THRONE_HALL}. Medium shot, soft torchlight on the three men",
       "quote": {
-        "text": "But if not, be it known unto thee, O king, that we will not serve thy gods.",
-        "ref": "Daniel 3:18",
+        "text": "If it be so, our God whom we serve is able to deliver us from the burning fiery furnace.",
+        "ref": "Daniel 3:17",
         "translation": "KJV"
       }
     },
     {
       "id": 4,
       "refs": [
-        "Daniel 3:19",
-        "Daniel 3:20",
-        "Daniel 3:21",
-        "Daniel 3:22",
-        "Daniel 3:23"
+        "Daniel 3:19-21"
       ],
-      "narration": "His face changed. He had the furnace heated seven times hotter. His strongest soldiers threw the three in bound, and the flames killed those soldiers.",
-      "image_prompt": "{THREE_HEBREWS} bound with ropes at the wrists, fully clothed in their robes and head cloths, being pushed forward by muscular soldiers in bronze helmets toward a roaring furnace opening, a huge brick furnace with an arched mouth, flames billowing out, a stone ramp leading up to it. High-angle shot, blinding orange firelight, heat shimmer, dark smoke rising"
+      "narration": "Full of fury, Nebuchadnezzar ordered the furnace heated seven times hotter. His mightiest soldiers bound the three men in their garments and cast them into the flames.",
+      "image_prompt": "{NEBUCHADNEZZAR} pointing at the furnace as {THREE_HEBREWS}, exactly three men, hands bound by rope, walk toward {FURNACE}, flames roaring high, two guards in grey armour with spears at the far edge of the frame. Wide shot, bright daylight and blazing orange firelight",
+      "takes": 3
     },
     {
       "id": 5,
       "refs": [
-        "Daniel 3:24",
         "Daniel 3:25"
       ],
-      "narration": "The king sprang up. Three bound men had gone in. Now he saw four, loose, walking unhurt in the fire, the fourth like the Son of God.",
-      "image_prompt": "Four upright robed men walking freely inside the furnace, ropes gone, the fourth man a tall plain robed figure beside the other three strolling calmly through the flames, arms loose at their sides, seen as dark outlines against the fire, the interior of the great brick furnace, walls of roaring flame on every side. Silhouette shot, intense white-orange firelight behind the figures, outlining them in black"
+      "narration": "Then the king saw four men walking loose in the fire, unhurt, and the fourth looked like a son of God.",
+      "image_prompt": "{THREE_HEBREWS} and {FOURTH_FIGURE}, four men in all, walking loose and unhurt side by side through {FURNACE_INSIDE}, flames rising around their legs and bodies, no ropes. Medium shot from inside the fire, intense orange firelight on calm faces",
+      "takes": 3
     },
     {
       "id": 6,
       "refs": [
-        "Daniel 3:26",
-        "Daniel 3:27"
+        "Daniel 3:26-27"
       ],
-      "narration": "He called them out. Not a hair was singed, not a coat changed, not even the smell of fire on them.",
-      "image_prompt": "{THREE_HEBREWS} stepping out of the furnace mouth, {NEBUCHADNEZZAR} standing at left with hands raised in astonishment, the three walking down the stone ramp with clean robes and neat head cloths, while the king stares wide-eyed and robed officials crowd behind him, leaning close, the base of the brick furnace, embers glowing in its arched opening. Medium shot, fading orange firelight blending with soft late afternoon sun"
+      "narration": "Nebuchadnezzar called them out. They emerged without a singed hair, their coats unchanged, and the king praised their God.",
+      "image_prompt": "{THREE_HEBREWS}, all three stepping out of the arched mouth of {FURNACE} unhurt, robes untouched, while {NEBUCHADNEZZAR} stands near the mouth with both arms raised. Wide shot, bright daylight, low fire glowing behind them"
     }
   ]
 }

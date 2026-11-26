@@ -62,6 +62,8 @@ you add a model.</li>
 <li><strong>Drafting model (pick one or both):</strong>
 <ul>
 <li>Gemini (free): create a key at https://aistudio.google.com/apikey and put <code>GEMINI_API_KEY=...</code> in <code>.env</code></li>
+<li>Groq (free): create a key at https://console.groq.com/keys and put <code>GROQ_API_KEY=...</code> in <code>.env</code>;
+add <code>LLM_PROVIDER=groq</code> to <code>.env</code> to make it the default (model: <code>openai/gpt-oss-120b</code>, change with <code>GROQ_MODEL</code>)</li>
 <li>Claude (paid, ~$0.05-0.10 per draft): <code>ant auth login</code>, or <code>ANTHROPIC_API_KEY=...</code> in <code>.env</code>;
 add <code>LLM_PROVIDER=claude</code> to <code>.env</code> to make it the default
 <code>.env</code> is gitignored. Never commit it.</li>
@@ -83,8 +85,8 @@ any quoted words are checked word for word against it (the Bible channel allows 
 problems listed, up to 3 tries.</li>
 <li><strong>Series:</strong> <code>--continue-from joseph_part1</code> reuses the previous episode's characters word for word
 (so Joseph looks the same) and tells the model what already happened. Use it for every part after the first.</li>
-<li>Options: <code>--provider claude|gemini</code>, <code>--id my_story</code>, <code>--scenes 6</code>, <code>--model &lt;name&gt;</code>
-(<code>--list-models [--provider claude]</code> shows yours). Drafts over the channel's length are sent back to shorten.</li>
+<li>Options: <code>--provider gemini|groq|claude</code>, <code>--id my_story</code>, <code>--scenes 6</code>, <code>--model &lt;name&gt;</code>
+(<code>--list-models [--provider claude|groq]</code> shows yours). Drafts over the channel's length are sent back to shorten.</li>
 </ul>
 <p><strong>Review step (required):</strong> open the file, check every fact against the source, edit freely,
 then change <code>&quot;status&quot;: &quot;draft&quot;</code> to <code>&quot;status&quot;: &quot;approved&quot;</code>. <code>script.py</code> won't overwrite an approved

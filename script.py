@@ -1,16 +1,18 @@
 """
 Runs ON YOUR LAPTOP. Stage 0: drafts a story (scenes/<id>.json) with an LLM:
-Gemini (free tier, default) or Claude (paid, Anthropic API).
+Gemini (free tier, default), Groq (free tier) or Claude (paid, Anthropic API).
 
 Usage:
     python script.py --channel bible  --passage "Genesis 37:1-11" --brief "Joseph's dreams, part 1"
     python script.py --channel horror --brief "a lighthouse keeper hears knocking from below"
     python script.py --channel horror --brief "retell this" --source-file stories/tale.txt
     python script.py --provider claude --channel bible --passage "Genesis 37:12-24" --brief "Joseph part 2"
-    python script.py --list-models [--provider claude]
+    python script.py --provider groq --channel horror --brief "a lighthouse keeper hears knocking"
+    python script.py --list-models [--provider claude|groq]
 
 Keys are read from the environment or from .env (gitignored):
   gemini: GEMINI_API_KEY (free: https://aistudio.google.com/apikey)
+  groq:   GROQ_API_KEY (free: https://console.groq.com/keys)
   claude: ANTHROPIC_API_KEY, or an `ant auth login` profile (no key needed)
 Default provider: LLM_PROVIDER from env/.env, else gemini.
 The narrator voice, rules, quote policy and target length all come from channels/<channel>.json.
@@ -21,16 +23,18 @@ The result is written with "status": "draft". Read it, fix anything, then set
 "status": "approved" - only approved stories are sent to the GPU.
 Refuses to overwrite an approved story unless you pass --force.
 """
-import argparse, json, os, re, sys, time, urllib.parse, urllib.request
+import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import clip_tokens
-from common import (FLUX_MAX_WORDS, MODEL_RULES, SCENES_DIR, channel_names, image_model,
+from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, image_model,
                     image_problems, load_channel, load_dotenv, story_setting, validate_story)
 
 load_dotenv()
-PROVIDERS = ("gemini", "claude")
+PROVIDERS = ("gemini", "groq", "claude")
 DEFAULT_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").lower()
 DEFAULT_MODELS = {"gemini": os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+                  "groq": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
                   "claude": os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")}
+GROQ_URL = "https://api.groq.com/openai/v1"
 # Claude models that accept server-side refusal fallbacks (fallbacks="default")
 CLAUDE_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
                           "claude-fable-5-2", "claude-fable-5-1"}
@@ -48,6 +52,11 @@ SCHEMA = {
             "properties": {"name": {"type": "string", "description": "UPPER_SNAKE_CASE"},
                            "description": {"type": "string"}},
             "required": ["name", "description"]}},
+        "places": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"name": {"type": "string", "description": "UPPER_SNAKE_CASE"},
+                           "description": {"type": "string"}},
+            "required": ["name", "description"]}},
         "scenes": {"type": "array", "items": {
             "type": "object",
             "properties": {
@@ -59,8 +68,10 @@ SCHEMA = {
                              "setting": {"type": "string"},
                              "camera": {"type": "string", "enum": None},   # filled from CAMERAS
                              "lighting": {"type": "string"},
-                             "avoid": {"type": "array", "items": {"type": "string"}}},
-                         "required": ["subject", "action", "setting", "camera", "lighting", "avoid"]},
+                             "avoid": {"type": "array", "items": {"type": "string"}},
+                             "difficult": {"type": "boolean"}},
+                         "required": ["subject", "action", "setting", "camera", "lighting", "avoid",
+                                      "difficult"]},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "quote": {"type": "object",
                           "properties": {"text": {"type": "string"}, "ref": {"type": "string"},
@@ -68,7 +79,7 @@ SCHEMA = {
                           "required": ["text", "ref", "translation"]}},
             "required": ["narration", "shot", "refs"]}},
     },
-    "required": ["title", "characters", "scenes"],
+    "required": ["title", "characters", "places", "scenes"],
 }
 
 
@@ -162,6 +173,7 @@ def build_prompt(channel, brief, source_label, source_text, n_scenes, word_budge
     if previous and model == "sdxl":
         char_costs = ("\n  Series characters already cost: " + ", ".join(
             f"{{{k}}}={clip_tokens.count(v)}" for k, v in previous["characters"].items()) + " tokens.")
+    hard_shots = "\n".join(f"- {h}" for h in HARD_SHOTS)
     guidance = channel.get("image_guidance") or []
     image_guidance = ("CHANNEL IMAGE RULES:\n" + "\n".join(f"- {g}" for g in guidance)) if guidance else ""
     rules = "\n".join(f"- {r}" for r in channel["story_rules"])
@@ -192,16 +204,30 @@ FORMAT RULES:
 - refs: the source references (e.g. "Genesis 37:3") each scene draws on; [] when there is no source.
 - title: short, specific, curiosity-driven, no clickbait lies.
 
-IMAGES - treat these as seriously as the narration: each scene is ONE still image made by Stable
-Diffusion XL, and the images are most of what the viewer sees.
+IMAGES - treat these as seriously as the narration: each scene is ONE still image made by
+{"Stable Diffusion XL" if model == "sdxl" else "FLUX.2"}, and the images are most of what the viewer sees.
 - characters: every recurring person, name in UPPER_SNAKE_CASE, description = {char_rule}, most
-  distinctive first (age + gender, hair, face, clothing colours). Make characters easy to tell apart.
+  distinctive first. Be exact, never vague: a precise age ("about 50", not "middle-aged"), hair and
+  beard colour and shape, named clothing colours, headwear, one signature prop. Vague words get
+  redrawn differently in every image. Make characters easy to tell apart.
   If someone's look changes mid-story, add a second entry (e.g. JOSEPH_STRIPPED).
-- shot (one per scene) - the picture of THIS scene's key moment:
+  A group shown together may be ONE entry (e.g. THREE_FRIENDS) - its description must start with the
+  exact count ("Three young men: ...") and give each member a different, named clothing colour.
+- places: every location seen in more than one scene (a palace hall, a furnace, a well), name in
+  UPPER_SNAKE_CASE, description = 15-30 words of fixed visible facts: size, shape, materials, colours,
+  inside or outdoors. Every scene at that place uses its {PLACE} placeholder in setting, so it looks
+  the same each time; consecutive scenes at one place must show the same place, not a new version.
+  [] if no place recurs.
+- Any listed character who is visible anywhere in a shot - even in the background, even "listening" -
+  MUST appear as their {NAME} placeholder; never "the king" or "the men" for someone in characters.
+  When the moment depends on how many people are in it, say the exact number in action
+  ("all three men", "four men walking side by side").
+- shot (one per scene) - the picture of THIS scene's key moment (each image is drawn from its prompt
+  alone - the model never sees the other scenes, so continuity only comes from placeholders):
   - subject: {subject_rule} Never write a character's description out - only the placeholder.
   - action: a concrete, visible pose or action ("kneeling at the rim of a dry well, reaching down").
     Only what a camera can see: no thoughts, plans, feelings-as-words, sounds, or time passing.
-  - setting: the place plus one or two concrete details.
+  - setting: the {PLACE} placeholder if the place is listed, plus one or two concrete details.
   - camera: vary it - never the same framing in two consecutive scenes. Scene 1 is the hook and the
     thumbnail: make it the most striking image.
   - lighting: time of day and quality of light, matching the mood.
@@ -210,8 +236,12 @@ Diffusion XL, and the images are most of what the viewer sees.
     smaller, softly out of focus, in plain muted clothing unlike any named character's colours - and
     only as many as the moment needs. Never let extras look like a named character.{surface_rule}
   - avoid: {avoid_rule}
+  - difficult: true if the shot is one of the HARD SHOTS below (it will be rendered several times
+    so a human can pick the best); false otherwise.
   - No art-style words (the channel appends its own style) and no text, letters or captions.
 - {budget_rule}{char_costs}
+HARD SHOTS - image models often get these wrong; write them this way and mark them difficult:
+{hard_shots}
 {image_guidance}"""
     user = f"BRIEF: {brief}\n"
     if previous:
@@ -223,6 +253,9 @@ Diffusion XL, and the images are most of what the viewer sees.
                  f"\nSERIES CHARACTERS - reuse these for anyone who appears again: same NAME, description "
                  f"copied exactly, word for word. Only add new entries for people not listed here.\n"
                  f"{chars}\n")
+        if previous.get("places"):
+            user += ("SERIES PLACES - same rule, copied exactly:\n"
+                     + "\n".join(f"- {k}: {v}" for k, v in previous["places"].items()) + "\n")
     if source_text:
         user += (f"\nSOURCE ({source_label}) - retell this faithfully; it is the only source of facts:\n"
                  f"<<<\n{source_text}\n>>>\n")
@@ -311,12 +344,76 @@ def call_claude(model, system, user):
         return {"_raw": text}
 
 
+def _groq_request(path, body=None):
+    key = os.environ.get("GROQ_API_KEY")
+    if not key:
+        sys.exit("GROQ_API_KEY is not set. Get a free key at https://console.groq.com/keys, then put\n"
+                 "  GROQ_API_KEY=... in .env")
+    req = urllib.request.Request(
+        GROQ_URL + path, data=json.dumps(body).encode() if body is not None else None,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                 "User-Agent": "story-pipeline/1.0"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return json.loads(r.read())
+
+
+def call_groq(model, system, user):
+    """Groq's OpenAI-compatible chat API (free tier). JSON-schema output where the model
+    supports it, else plain JSON mode with the schema spelled out in the system prompt."""
+    schema_fmt = {"type": "json_schema",
+                  "json_schema": {"name": "story", "schema": SCHEMA, "strict": False}}
+    json_fmt = {"type": "json_object"}
+    fmt, sys_text = schema_fmt, system
+    for wait in (10, 30, 60, None):      # free tier: rate limits (429) are per minute
+        body = {"model": model, "temperature": 0.7, "max_completion_tokens": 16000,
+                "response_format": fmt,
+                "messages": [{"role": "system", "content": sys_text},
+                             {"role": "user", "content": user}]}
+        try:
+            r = _groq_request("/chat/completions", body)
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:800]
+            if e.code == 400 and fmt is schema_fmt and "json_schema" in detail:
+                print("  Groq: this model can't do JSON schemas - using JSON mode instead")
+                fmt = json_fmt
+                sys_text = (system + "\n\nReply with ONLY a JSON object matching this JSON schema:\n"
+                            + json.dumps(SCHEMA))
+                continue
+            if e.code == 400 and "json_validate_failed" in detail:
+                return {"_raw": "output didn't match the JSON schema: " + detail}
+            if e.code in (429, 500, 503) and wait:
+                wait = max(wait, int(float(e.headers.get("retry-after") or 0)))
+                print(f"  Groq busy ({e.code}) - retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            hint = {401: "\nCheck GROQ_API_KEY in .env.",
+                    404: "\nModel not found - python script.py --provider groq --list-models, then --model.",
+                    413: "\nPrompt too big for this model's free-tier limit - try another --model.",
+                    429: "\nFree-tier rate limit hit - wait a few minutes, or try another --model."
+                    }.get(e.code, "")
+            sys.exit(f"Groq API error {e.code}: {detail}{hint}")
+        except urllib.error.URLError as e:
+            sys.exit(f"Groq: network error ({e.reason}) - check your internet connection.")
+    choice = r["choices"][0]
+    if choice.get("finish_reason") == "length":
+        return {"_raw": "response cut off at max_completion_tokens"}
+    text = choice["message"].get("content") or ""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return {"_raw": text}
+
+
 def call_llm(provider, model, system, user):
-    return (call_claude if provider == "claude" else call_gemini)(model, system, user)
+    return {"claude": call_claude, "groq": call_groq}.get(provider, call_gemini)(model, system, user)
 
 
 def list_models(provider):
-    if provider == "claude":
+    if provider == "groq":
+        for m in sorted(_groq_request("/models")["data"], key=lambda m: m["id"]):
+            print(m["id"])
+    elif provider == "claude":
         import anthropic
         client = anthropic.Anthropic()
         for m in client.models.list():
@@ -331,23 +428,35 @@ def list_models(provider):
 
 def to_story(raw, story_id, channel, source, previous=None):
     story = {"story": story_id, "channel": channel["name"], "title": raw.get("title", "").strip(),
-             "status": "draft", "source": source, "characters": {}, "scenes": []}
+             "status": "draft", "source": source, "characters": {}, "places": {}, "scenes": []}
     for c in raw.get("characters") or []:
         name = re.sub(r"[^A-Z0-9_]", "_", str(c.get("name", "")).upper()).strip("_")
         if name:
             story["characters"][name] = str(c.get("description", "")).strip()
+    for p in raw.get("places") or []:
+        name = re.sub(r"[^A-Z0-9_]", "_", str(p.get("name", "")).upper()).strip("_")
+        if name and name not in story["characters"]:
+            story["places"][name] = str(p.get("description", "")).strip()
     if previous:
+        for name, desc in previous.get("places", {}).items():   # recurring places look the same too
+            if name in story["places"]:
+                story["places"][name] = desc
         # Series consistency: recurring characters keep the previous episode's exact description
         for name, desc in previous["characters"].items():
             if name in story["characters"]:
                 story["characters"][name] = desc
         story["previous"] = previous["story"]
-    used = {ph for sc in raw.get("scenes") or [] for ph in re.findall(r"\{([^{}]*)\}", str((sc.get("shot") or {}).get("subject", "")))}
+    used = {ph for sc in raw.get("scenes") or [] for k in ("subject", "action", "setting")
+            for ph in re.findall(r"\{([^{}]*)\}", str((sc.get("shot") or {}).get(k, "")))}
     if previous:
         # A series character used in a shot but not re-listed: bring their description along
         for name in sorted(used - set(story["characters"])):
             if name in previous["characters"]:
                 story["characters"][name] = previous["characters"][name]
+            elif name in previous.get("places", {}):
+                story["places"][name] = previous["places"][name]
+    if not story["places"]:
+        del story["places"]
     for i, s in enumerate(raw.get("scenes") or [], 1):
         scene = {"id": i, "refs": s.get("refs") or [],
                  "narration": " ".join(str(s.get("narration", "")).split()),
@@ -355,6 +464,8 @@ def to_story(raw, story_id, channel, source, previous=None):
         avoid = [str(a).strip() for a in (s.get("shot") or {}).get("avoid") or [] if str(a).strip()]
         if avoid and MODEL_RULES[image_model(story, channel)]["negatives"]:
             scene["negative"] = ", ".join(avoid[:3])
+        if (s.get("shot") or {}).get("difficult"):
+            scene["takes"] = DIFFICULT_TAKES     # rendered several times; a human picks (pick.py)
         if s.get("quote"):
             scene["quote"] = s["quote"]
         story["scenes"].append(scene)
@@ -377,8 +488,8 @@ def main(argv=None):
     ap.add_argument("--scenes", type=int, help="number of scenes (default: from target duration)")
     ap.add_argument("--provider", choices=PROVIDERS, default=DEFAULT_PROVIDER,
                     help=f"LLM to draft with (default {DEFAULT_PROVIDER}; set LLM_PROVIDER in .env to change)")
-    ap.add_argument("--model", help="model id (default: gemini %s, claude %s)"
-                    % (DEFAULT_MODELS["gemini"], DEFAULT_MODELS["claude"]))
+    ap.add_argument("--model", help="model id (default: gemini %s, groq %s, claude %s)"
+                    % (DEFAULT_MODELS["gemini"], DEFAULT_MODELS["groq"], DEFAULT_MODELS["claude"]))
     ap.add_argument("--force", action="store_true", help="overwrite even an approved story")
     ap.add_argument("--list-models", action="store_true", help="list models available for --provider")
     args = ap.parse_args(argv)

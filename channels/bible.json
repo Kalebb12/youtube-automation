@@ -7,7 +7,7 @@
     "tone": "reverent but vivid and human; plain modern English; short spoken sentences; no preaching"
   },
   "story_rules": [
-    "Retell the passage faithfully: every event, speaker and detail must come from the given text.",
+    "Retell the passage faithfully: every event, speaker and detail must match the text.",
     "Do not invent events, dialogue, motives, names, numbers or doctrine. If the text doesn't say it, leave it out.",
     "You may add sensory scene-setting only if it cannot be mistaken for a fact the passage doesn't state.",
     "Open with a hook drawn from the story itself, not a question to the viewer.",
@@ -16,20 +16,18 @@
     "Neutral and respectful toward all faiths; no denominational claims."
   ],
   "max_quotes": 1,
-  "quote_translations": [
-    "KJV",
-    "ASV",
-    "WEB"
-  ],
+  "quote_translations": ["KJV", "ASV", "WEB"],
   "passage_translation": "kjv",
   "image_model": "flux2-klein",
-  "style": "biblical illustration, painterly digital art, warm cinematic lighting, ancient Middle East setting, rich earthy colours, detailed, soft volumetric light",
-  "negative": "text, watermark, logo, signature, modern clothing, modern buildings, blurry, low quality, deformed hands, extra fingers, extra limbs, distorted face",
+  "style": "flat 2D storybook illustration, simple shapes, soft gouache texture, limited warm earthy palette, clean outlines, minimal facial detail, ancient Middle East setting, clear foreground and background layers",
+  "negative": "text, watermark, logo, signature, photorealistic, 3d render, modern clothing, modern buildings, blurry, low quality, detailed faces, extra fingers, extra limbs, deformed hands, cluttered background",
   "image_guidance": [
     "Period-accurate ancient Near East only: robes, tunics, head cloths, sandals, tents, stone, clay, flocks; nothing modern.",
     "No halos, glowing auras, angels or depictions of God unless the passage describes a visible appearance.",
     "Modest clothing for everyone; violence implied, never shown (no blood, no wounds).",
-    "Show emotion through posture and faces: a clenched jaw, a turned back, hands raised."
+    "Show emotion through posture and silhouette: bowed head, turned back, raised arms, figures far apart or close together.",
+    "Keep each recurring character visually identical across scenes: same robe colour, beard, headwear and props.",
+    "Hands hidden in sleeves or at rest where possible; favour medium and wide shots over close-ups."
   ],
   "voice": {
     "engine": "kokoro",
