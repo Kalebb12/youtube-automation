@@ -154,6 +154,19 @@ def validate_story(story, source_text=None):
                 errs.append(f"{where}: image_prompt uses {{{ph}}} but no such character or place is defined")
 
         q = s.get("quote")
+        # Words in quotation marks are presented as the source's own words, so they must be a
+        # recorded (and therefore checked) quote - a paraphrase in quote marks misquotes the source.
+        qtext = _norm(q["text"]) if isinstance(q, dict) and isinstance(q.get("text"), str) else ""
+        # “double”, "straight" and ‘single’ quotes (’ alone is usually an apostrophe, so it only
+        # closes a quote that ‘ opened and that ends at punctuation or a space)
+        spans = re.findall(r"“([^”]+)”|\"([^\"]+)\"|‘(.+?)’(?=[\s.,;:!?)]|$)", s.get("narration") or "")
+        for span in spans:
+            span = (next(x for x in span if x),) * 2
+            said = _norm(span[0] or span[1])
+            if said and not (qtext and (said in qtext or qtext in said)):
+                errs.append(f"{where}: narration has words in quotation marks that aren't a recorded "
+                            f"quote (\"{(span[0] or span[1])[:60]}\") - quote the source exactly and "
+                            f"fill 'quote', or paraphrase WITHOUT quotation marks")
         if q is None:
             continue
         quotes += 1
@@ -231,7 +244,11 @@ HARD_SHOTS = [
     "make them look nothing like the named people (armour, spears) and put them at the frame's edge.",
     "Something seen THROUGH an opening (a door, a window, a furnace mouth): the model often puts the "
     "subject outside the opening instead. Prefer a shot from inside.",
-    "Hands doing something precise, or people touching (binding, embracing, holding a small object).",
+    "Hands doing something precise, or people touching (binding, embracing, holding a small object). "
+    "A character whose description holds a prop (a staff, a crook) AND gestures in the shot often gets a "
+    "third hand: say which hand does what (\"right arm stretched out, left hand gripping the crook\").",
+    "Light sources and objects in old settings: name the period item exactly (\"a small clay oil lamp in "
+    "a wall niche\", \"a burning torch\"). A bare \"lamp\" or \"light\" can come out as a modern bulb.",
 ]
 DIFFICULT_TAKES = 3
 FLUX_MAX_WORDS = 300         # FLUX.2 reads 512 tokens; keep well inside it

@@ -223,6 +223,9 @@ def upload_scenes(user):
     sys.exit("Dataset never became ready - check kaggle.com/datasets")
 
 
+STALE_STATUS_MIN = 3   # minutes during which an old run's cancel/error status is ignored
+
+
 def wait_for_kernel(ref):
     start, warned = time.time(), False
     while True:
@@ -239,10 +242,13 @@ def wait_for_kernel(ref):
             print("  NOTE: still waiting for a free GPU. Either Kaggle's T4s are busy (try off-peak)\n"
                   "  or this week's GPU quota is used up (kaggle.com -> Settings -> Accelerator usage).\n"
                   "  Ctrl+C is safe; the job keeps its place - run --download later.", flush=True)
-        if "cancel" in status:
+        if ("cancel" in status or "error" in status) and mins < STALE_STATUS_MIN:
+            # Right after a push Kaggle can still report the PREVIOUS version's end state
+            pass
+        elif "cancel" in status:
             sys.exit(f"Job was cancelled (on kaggle.com, or Kaggle dropped it from the queue). "
                      f"Nothing was generated - just run again.")
-        if "error" in status:
+        elif "error" in status:
             sys.exit(f"Run failed - open kaggle.com/code/{ref} and check the log")
         time.sleep(30)
 

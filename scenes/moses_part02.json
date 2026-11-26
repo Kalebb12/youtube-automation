@@ -1,0 +1,87 @@
+{
+  "story": "moses_part02",
+  "channel": "bible",
+  "title": "Moses Part 2: Drawn Out of the Water",
+  "status": "draft",
+  "source": {
+    "brief": "Moses, Part 2 of 22. A Levite woman bears a son, hides him three months, puts him in an ark of bulrushes among the flags by the river; his sister watches; Pharaoh's daughter finds him, has compassion; the sister fetches the child's mother as nurse; Pharaoh's daughter names him Moses. Title must include 'Part 2'.",
+    "passage": "Exodus 2:1-10",
+    "translation": "KJV"
+  },
+  "characters": {
+    "NEW_KING": "Pharaoh about 50, clean-shaven, blue-and-gold striped nemes headdress, white linen robe, broad gold collar, holding a gold crook",
+    "MOTHER": "Hebrew woman about 28, dark braided hair under a cream headscarf, plain undyed linen dress",
+    "SISTER": "Hebrew girl about 12, dark hair in one long braid, plain sky-blue dress, barefoot",
+    "PHARAOH_DAUGHTER": "Egyptian princess about 20, straight black bob with a thin gold circlet, white pleated linen gown, broad turquoise-and-gold collar",
+    "MAID": "Egyptian maid about 20, short black hair, plain white linen dress"
+  },
+  "places": {
+    "PALACE_HALL": "a vast Egyptian palace hall: painted limestone columns, sandstone floor, a gold throne on a low dais, tall bronze torches, an open colonnade looking out over the Nile",
+    "RIVER_BANK": "the bank of the Nile: tall green papyrus reeds and bulrushes at the water's edge, mud flats, calm blue water, palm trees on the far shore"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "Exodus 2:1",
+        "Exodus 2:2",
+        "Exodus 2:3"
+      ],
+      "narration": "A Levite woman bore a son and hid him three months. When she could hide him no longer, she made him an ark of bulrushes.",
+      "image_prompt": "{MOTHER} kneeling at the water's edge, gently setting a small woven reed ark with a sleeping baby inside among the tall reeds, in {RIVER_BANK}. Medium shot, soft early-morning light",
+      "takes": 3
+    },
+    {
+      "id": 2,
+      "refs": [
+        "Exodus 2:3",
+        "Exodus 2:4"
+      ],
+      "narration": "She sealed it with slime and pitch and set it among the reeds by the river. His sister watched from far off.",
+      "image_prompt": "{SISTER} half-hidden among tall reeds, watching a small reed ark resting among the bulrushes in the distance, in {RIVER_BANK}. Wide shot from behind the girl, morning light"
+    },
+    {
+      "id": 3,
+      "refs": [
+        "Exodus 2:5",
+        "Exodus 2:6"
+      ],
+      "narration": "Pharaoh's daughter came to wash. She saw the ark, sent her maid to fetch it, and opened it. The baby wept.",
+      "image_prompt": "{PHARAOH_DAUGHTER} standing in the shallows while {MAID} lifts a small reed ark out of the bulrushes, Egyptian handmaidens walking along the bank behind them, in {RIVER_BANK}. High-angle shot, bright morning sun",
+      "takes": 3
+    },
+    {
+      "id": 4,
+      "refs": [
+        "Exodus 2:6"
+      ],
+      "narration": "She had compassion on him. “This is one of the Hebrews' children,” she said.",
+      "image_prompt": "{PHARAOH_DAUGHTER} kneeling beside the open reed ark, gazing tenderly at a crying baby boy wrapped in linen inside it, in {RIVER_BANK}. Medium close-up, warm sunlight",
+      "takes": 3,
+      "quote": {
+        "text": "This is one of the Hebrews' children",
+        "ref": "Exodus 2:6",
+        "translation": "KJV"
+      }
+    },
+    {
+      "id": 5,
+      "refs": [
+        "Exodus 2:7",
+        "Exodus 2:8"
+      ],
+      "narration": "His sister asked: shall I call a Hebrew nurse? Go, said the princess. And the girl called the child's own mother.",
+      "image_prompt": "{SISTER} standing before {PHARAOH_DAUGHTER}, the girl looking up and pointing back toward the village, the princess nodding, in {RIVER_BANK}. Medium shot, warm afternoon light"
+    },
+    {
+      "id": 6,
+      "refs": [
+        "Exodus 2:9",
+        "Exodus 2:10"
+      ],
+      "narration": "His mother nursed him. When he grew, she brought him to Pharaoh's daughter, who named him Moses, for she drew him out of the water.",
+      "image_prompt": "{MOTHER} holding the hand of a small boy about four with dark curly hair in a plain linen tunic, presenting him to {PHARAOH_DAUGHTER} who reaches out to him, in {PALACE_HALL}. Wide shot, warm torchlight"
+    }
+  ],
+  "previous": "moses_part01"
+}

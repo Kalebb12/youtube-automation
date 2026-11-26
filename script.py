@@ -215,11 +215,11 @@ IMAGES - treat these as seriously as the narration: each scene is ONE still imag
   exact count ("Three young men: ...") and give each member a different, named clothing colour.
 - places: every location seen in more than one scene (a palace hall, a furnace, a well), name in
   UPPER_SNAKE_CASE, description = 15-30 words of fixed visible facts: size, shape, materials, colours,
-  inside or outdoors. Every scene at that place uses its {PLACE} placeholder in setting, so it looks
+  inside or outdoors. Every scene at that place uses its {{PLACE}} placeholder in setting, so it looks
   the same each time; consecutive scenes at one place must show the same place, not a new version.
   [] if no place recurs.
 - Any listed character who is visible anywhere in a shot - even in the background, even "listening" -
-  MUST appear as their {NAME} placeholder; never "the king" or "the men" for someone in characters.
+  MUST appear as their {{NAME}} placeholder; never "the king" or "the men" for someone in characters.
   When the moment depends on how many people are in it, say the exact number in action
   ("all three men", "four men walking side by side").
 - shot (one per scene) - the picture of THIS scene's key moment (each image is drawn from its prompt
@@ -227,7 +227,7 @@ IMAGES - treat these as seriously as the narration: each scene is ONE still imag
   - subject: {subject_rule} Never write a character's description out - only the placeholder.
   - action: a concrete, visible pose or action ("kneeling at the rim of a dry well, reaching down").
     Only what a camera can see: no thoughts, plans, feelings-as-words, sounds, or time passing.
-  - setting: the {PLACE} placeholder if the place is listed, plus one or two concrete details.
+  - setting: the {{PLACE}} placeholder if the place is listed, plus one or two concrete details.
   - camera: vary it - never the same framing in two consecutive scenes. Scene 1 is the hook and the
     thumbnail: make it the most striking image.
   - lighting: time of day and quality of light, matching the mood.
@@ -455,6 +455,14 @@ def to_story(raw, story_id, channel, source, previous=None):
                 story["characters"][name] = previous["characters"][name]
             elif name in previous.get("places", {}):
                 story["places"][name] = previous["places"][name]
+    if previous:
+        # Carry every series character/place forward, even ones this episode doesn't show, so a
+        # later episode (which only sees this one) still has them
+        for name, desc in previous["characters"].items():
+            story["characters"].setdefault(name, desc)
+        for name, desc in previous.get("places", {}).items():
+            if name not in story["characters"]:
+                story["places"].setdefault(name, desc)
     if not story["places"]:
         del story["places"]
     for i, s in enumerate(raw.get("scenes") or [], 1):

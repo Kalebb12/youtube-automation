@@ -157,7 +157,9 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
   only replaces those scenes; `download()` keeps the others' entries in `images/<story>/story.json`.
 - `quote` is optional and only for words quoted directly from the source (see Content rules).
 - `previous` (set by `--continue-from`) names the prior episode. Recurring characters keep the
-  prior episode's exact description - that's what makes a series look like one series. Use
+  prior episode's exact description - that's what makes a series look like one series.
+  All of the prior episode's characters and places are carried forward, even ones this episode
+  doesn't show, so a character who sits out one part keeps their look in the next. Use
   `--continue-from` for every episode after the first.
 - Scenes are drafted as a structured `shot` (subject, action, setting, camera, lighting, avoid) and
   composed into `image_prompt` in priority order; on SDXL `avoid` becomes the scene's `negative`.
@@ -189,7 +191,8 @@ Never flip a story to `approved` on the user's behalf.
 - **Direct quotes** must come from **public-domain translations/texts only** (Bible: KJV,
   ASV or World English Bible — never NIV/ESV/NLT) and must be **marked as quotes**: inside
   quotation marks in the narration *and* recorded in the scene's `quote` field.
-  With `--passage`, quotes are checked word for word against the fetched text.
+  With `--passage`, quotes are checked word for word against the fetched text. Any words in
+  quotation marks in narration must be the recorded quote - a paraphrase in quotes is an error.
 - Per-channel rules (quote limits, rating, tone) live in the profile's `story_rules`.
 - Narrator voice only. No AI avatar posing as a pastor or giving spiritual counsel
   (YouTube won't monetize AI personas on sensitive topics).
