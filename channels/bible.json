@@ -53,9 +53,5 @@
     "fade_in": 2,
     "fade_out": 3,
     "duck": true
-  },
-  "video": {
-    "prompt": "gentle, slow, subtle natural movement: robes and hair stirring in a light breeze, dust or smoke drifting, small natural gestures; static camera; the flat 2D storybook look stays unchanged",
-    "fill": "pingpong"
   }
 }

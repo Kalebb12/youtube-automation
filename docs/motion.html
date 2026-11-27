@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#settings">Settings</a></li><li><a href="#ai-video-clips-wan-2-2">AI video clips (Wan2.2)</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#settings">Settings</a></li><li><a href="#ai-video-clips-tried-dropped">AI video clips (tried, dropped)</a></li></ul></nav>
       <article>
 <h1 id="motion-camera-moves-parallax-crossfades">Motion: camera moves, parallax, crossfades<a class="anchor" href="#motion-camera-moves-parallax-crossfades" aria-label="Link to this section">#</a></h1>
 <p>Every scene is a still image, but none of them sits still. <code>assemble.py</code> (using <code>motion.py</code>) turns
@@ -106,73 +106,22 @@ image for depth, plus the one-time model download).</p>
 <pre><code class="language-bash">python assemble.py fiery_furnace --strength 1.4 --transition dissolve --transition-s 1.0
 python assemble.py fiery_furnace --flat            # no parallax
 </code></pre>
-<h2 id="ai-video-clips-wan-2-2">AI video clips (Wan2.2)<a class="anchor" href="#ai-video-clips-wan-2-2" aria-label="Link to this section">#</a></h2>
-<p>Optionally, each scene's image can become a short <strong>video clip</strong> where things actually move: cloth
-in the wind, drifting smoke, small gestures. It's made on Kaggle's free T4 with <strong>Wan2.2 TI2V-5B</strong>
-(Apache 2.0, image-to-video), then <code>assemble.py</code> runs the usual camera move over the clip instead
-of the still. Scenes without a clip keep the depth-parallax move, so you can mix both.</p>
-<pre><code class="language-bash">python run_kaggle.py --setup-model wan22-5b            # ONE TIME: two cache notebooks (~13 GB + ~11 GB)
-python run_kaggle.py --animate moses_part01            # a clip per scene -> images/moses_part01/clips/
-python run_kaggle.py --animate moses_part01 --scenes 3 # redo one clip
-python run_kaggle.py --animate --download              # re-download the last clip run
-python assemble.py moses_part01                        # uses the clips
-python assemble.py moses_part01 --stills               # ignore them
-</code></pre>
+<h2 id="ai-video-clips-tried-dropped">AI video clips (tried, dropped)<a class="anchor" href="#ai-video-clips-tried-dropped" aria-label="Link to this section">#</a></h2>
+<p>In November 2026 we built and ran real AI video for every scene: <strong>Wan2.2 TI2V-5B</strong> (Apache 2.0,
+image-to-video) on Kaggle, a 3.3-second clip per image with the camera move on top. It worked - style kept,
+faces stable, no black frames - but it wasn't worth it:</p>
 <ul>
-<li><strong>Order:</strong> images first (<code>run_kaggle.py &lt;story&gt;</code>), then <code>--animate</code>. Clips that are already up to
-date (same image, prompt and settings) are skipped, so re-running only makes what changed.</li>
-<li><strong>Prompt:</strong> the scene's image prompt + the scene's own <code>&quot;animate&quot;</code> text (optional) + the channel's
-<code>video.prompt</code> motion style + the channel style. Ask for <em>gentle</em> motion and a <em>static camera</em>: the
-camera move is added on the laptop.</li>
-<li><strong>Clip length vs scene length:</strong> a clip is 81 frames at 24 fps (3.3 s); scenes run 7-10 s. With
-<code>fill: &quot;pingpong&quot;</code> the clip plays forward, then backward, and so on, which suits ambient motion. <code>&quot;hold&quot;</code> plays once
-and freezes on the last frame; <code>&quot;slow&quot;</code> stretches it over the whole scene (blended frames).</li>
-<li><strong>Stale clips:</strong> if a scene's image is re-rendered, its old clip is ignored (the still is used) and
-<code>assemble.py</code> tells you to re-animate it.</li>
-<li><strong>Review:</strong> watch every clip. Video models can warp faces and hands or invent motion; set
-<code>&quot;animate&quot;: false</code> on a scene to keep it still, or redo it with a different <code>seed</code>.</li>
+<li><strong>Cost:</strong> 10 minutes of GPU per clip even on T4 x2 (two at once): six clips took 33.5 minutes, so about
+45 minutes of the ~30 h weekly quota per Short instead of ~10.</li>
+<li><strong>Result:</strong> the motion a 5B model makes on a free T4 is subtle (dust, cloth, a small gesture), and 3.3 s
+has to stretch over 9-11 s scenes by playing forward and back. Next to depth parallax it added little.</li>
+<li><strong>Memory:</strong> it used 13.9 of the T4's 15 GB, so longer or sharper clips weren't possible.</li>
 </ul>
-<p>Per scene, in <code>scenes/&lt;story&gt;.json</code>:</p>
-<pre><code class="language-json">{&quot;id&quot;: 3, &quot;animate&quot;: &quot;the baby's basket rocks gently on the water, reeds sway&quot;, ...}
-{&quot;id&quot;: 4, &quot;animate&quot;: false, ...}      // no clip: still + parallax
-</code></pre>
-<p>Settings: defaults &lt; channel <code>&quot;video&quot;</code> &lt; story <code>&quot;video&quot;</code>.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Default</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr><td><code>prompt</code></td><td>gentle, static camera</td><td>Motion style added to every clip prompt (the profiles set their own).</td></tr>
-<tr><td><code>negative</code></td><td>fast motion, morphing, ...</td><td>What the video model should avoid (Wan uses a negative prompt).</td></tr>
-<tr><td><code>width</code>, <code>height</code></td><td><code>480</code>, <code>832</code></td><td>Clip size, multiples of 32 (swapped for <code>long</code>). Wan's native 704x1280 costs roughly 4x the GPU time.</td></tr>
-<tr><td><code>frames</code></td><td><code>81</code></td><td>Length in frames, 4k+1 (49 = 2 s, 81 = 3.3 s, 121 = 5 s).</td></tr>
-<tr><td><code>fps</code></td><td><code>24</code></td><td>Wan2.2 5B is trained at 24 fps.</td></tr>
-<tr><td><code>steps</code>, <code>guidance</code></td><td><code>20</code>, <code>5.0</code></td><td>Denoising steps and guidance scale.</td></tr>
-<tr><td><code>guidance_until</code></td><td><code>0.5</code></td><td>Use guidance (two model passes per step) only for this fraction of the steps; the rest take one pass. <code>1</code> = every step (slower).</td></tr>
-<tr><td><code>fill</code></td><td><code>&quot;pingpong&quot;</code></td><td><code>pingpong</code> | <code>hold</code> | <code>slow</code>: how a short clip fills a long scene.</td></tr>
-<tr><td><code>speed</code></td><td><code>1.0</code></td><td>Playback rate of the clip in the video (<code>0.6</code> = calmer).</td></tr>
-</tbody>
-</table></div>
-<h3 id="how-it-fits-on-a-t4">How it fits on a T4<a class="anchor" href="#how-it-fits-on-a-t4" aria-label="Link to this section">#</a></h3>
-<p>All of Wan2.2 5B is 34 GB as published, over Kaggle's 20 GB cap per notebook output, and the official
-script asks for 24 GB of GPU memory. So:</p>
-<ul>
-<li>Two cache notebooks: <code>wan22-5b-cache</code> (transformer converted from fp32 to <strong>fp16</strong>, 10 GB, plus the
-fp32 VAE) and <code>wan22-5b-text-cache</code> (the UMT5-XXL text encoder, bf16, 11 GB).</li>
-<li>The clip job (<code>kaggle_video/animate.py</code>, Kaggle notebook <code>scene-animator</code>) runs on <strong>T4 x2</strong>. It encodes
-every prompt first and frees the text encoder, then puts a full copy of the transformer and VAE on <em>each</em>
-GPU, so two clips are made at the same time.</li>
-<li>Clips are saved one by one; a failed clip is logged and the rest continue.</li>
-</ul>
-<p><strong>Measured on one Kaggle T4</strong> (2026-11-27, 480x832, 81 frames, 30 steps, guidance on every step): <strong>14 minutes
-per clip</strong>, peak GPU memory 13.6 GB of 15. The current defaults (20 steps, guidance for half of them) do about half
-the work per clip, and T4 x2 makes two at once, so expect roughly 3-4 minutes of wall time per clip. That still
-needs confirming on a real run: the log prints minutes and peak memory per clip. Bigger sizes risk running out of
-memory. If clips come out black, the fp16 transformer overflowed (the log says so).</p>
+<p>The whole feature (<code>run_kaggle.py --animate</code>, <code>kaggle_video/animate.py</code>, the two Wan cache notebooks,
+clip playback in <code>assemble.py</code>) is kept in git history at commit <code>c69ce33</code>. To bring it back:
+<code>git checkout c69ce33 -- run_kaggle.py assemble.py motion.py common.py kaggle_cache kaggle_video</code> (then re-add
+the drafting changes made since). The Kaggle caches <code>wan22-5b-cache</code> and <code>wan22-5b-text-cache</code> may still exist
+on your account.</p>
 
       </article>
     </main>

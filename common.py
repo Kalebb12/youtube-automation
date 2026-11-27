@@ -203,11 +203,6 @@ def validate_story(story, source_text=None):
     for sc in story["scenes"]:
         if isinstance(sc, dict) and sc.get("move") not in (None, "zoom_in", "zoom_out", "pan_left", "pan_right"):
             errs.append(f"scene {sc.get('id')}: 'move' must be zoom_in, zoom_out, pan_left or pan_right")
-        if isinstance(sc, dict) and "animate" in sc and not (
-                sc["animate"] is False or (isinstance(sc["animate"], str) and sc["animate"].strip())):
-            errs.append(f"scene {sc.get('id')}: 'animate' must be a motion description or false")
-    errs += video_problems(story.get("video"), "video")
-    errs += video_problems(channel.get("video"), f"channel '{channel['name']}' video")
     m = story.get("music")
     if m is not None:
         if not isinstance(m, dict):
@@ -350,86 +345,6 @@ def image_problems(story, channel, new_characters=None):
         if nn > ct.MAX_TOKENS:
             errs.append(f"{where}: negative prompt is {nn} CLIP tokens, limit {ct.MAX_TOKENS} - shorten 'avoid'")
     return errs
-
-
-# ---------- Video clips (image-to-video on Kaggle, see kaggle_video/animate.py) ----------
-VIDEO_MODELS = ("wan22-5b",)
-VIDEO_FILLS = ("pingpong", "hold", "slow")
-# Wan2.2 TI2V-5B: sides must be multiples of 32, frames 4k+1, trained at 24 fps.
-# 480x832 / 81 frames (3.4 s) is the T4-friendly size; its native 704x1280 is ~4x the GPU time.
-VIDEO_DEFAULTS = {
-    "model": "wan22-5b",
-    "width": 480, "height": 832,          # for "short"; swapped for "long"
-    "frames": 81, "fps": 24,
-    "steps": 20, "guidance": 5.0,
-    "guidance_until": 0.5,                # guidance (2 passes/step) only for this fraction of steps
-    "prompt": "gentle, slow, subtle natural movement, static camera",
-    "negative": "fast motion, camera shake, zoom, cuts, morphing, distorted faces, extra limbs, "
-                "flicker, text, watermark, blurry, low quality, static frozen picture",
-    "fill": "pingpong",                   # clip shorter than the scene: pingpong | hold | slow
-    "speed": 1.0,                         # clip playback rate in the video (0.5 = half speed)
-}
-VIDEO_TYPES = {"model": str, "width": int, "height": int, "frames": int, "fps": int, "steps": int,
-               "guidance": (int, float), "guidance_until": (int, float), "prompt": str, "negative": str, "fill": str,
-               "speed": (int, float)}
-# Settings that change the clip itself (a clip made with other values is out of date)
-VIDEO_RENDER_KEYS = ("model", "width", "height", "frames", "fps", "steps", "guidance", "guidance_until")
-
-
-def video_problems(v, where):
-    if v is None:
-        return []
-    if not isinstance(v, dict):
-        return [f"'{where}' must be an object"]
-    errs = []
-    for k, val in v.items():
-        if k not in VIDEO_TYPES:
-            errs.append(f"{where}: unknown setting '{k}' (known: {', '.join(VIDEO_TYPES)})")
-        elif not isinstance(val, VIDEO_TYPES[k]) or isinstance(val, bool):
-            errs.append(f"{where}: '{k}' has the wrong type")
-    if v.get("model", VIDEO_MODELS[0]) not in VIDEO_MODELS:
-        errs.append(f"{where}: 'model' must be one of {VIDEO_MODELS}")
-    if v.get("fill", "pingpong") not in VIDEO_FILLS:
-        errs.append(f"{where}: 'fill' must be one of {VIDEO_FILLS}")
-    for k in ("width", "height"):
-        if isinstance(v.get(k), int) and v[k] % 32:
-            errs.append(f"{where}: '{k}' must be a multiple of 32")
-    gu = v.get("guidance_until")
-    if isinstance(gu, (int, float)) and not isinstance(gu, bool) and not 0 < gu <= 1:
-        errs.append(f"{where}: 'guidance_until' must be between 0 and 1 (1 = every step)")
-    if isinstance(v.get("frames"), int) and (v["frames"] < 5 or (v["frames"] - 1) % 4):
-        errs.append(f"{where}: 'frames' must be 4k+1 (49, 81, 121...)")
-    return errs
-
-
-def video_settings(story, channel):
-    """Clip settings: defaults < channel "video" < story "video". Width/height swap for "long"."""
-    v = dict(VIDEO_DEFAULTS)
-    for layer in (channel.get("video"), story.get("video")):
-        if layer:
-            v.update({k: val for k, val in layer.items() if k in VIDEO_TYPES})
-    if story_setting(story, channel, "format", "short") == "long" and v["width"] < v["height"]:
-        v["width"], v["height"] = v["height"], v["width"]
-    return v
-
-
-def clip_prompt(scene, story, channel, video):
-    """What the video model is asked for: the picture's content, the scene's own motion
-    (its "animate" text), the channel's motion style, then the channel's look."""
-    parts = [filled_prompt(scene, story).rstrip(". ")]
-    if isinstance(scene.get("animate"), str):
-        parts.append(scene["animate"].strip().rstrip("."))
-    parts += [video["prompt"].rstrip("."), story.get("style", channel["style"]).rstrip(".")]
-    return ". ".join(p for p in parts if p) + "."
-
-
-def file_sha(path):
-    import hashlib
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while chunk := f.read(1 << 20):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 # ---------- Stories ----------

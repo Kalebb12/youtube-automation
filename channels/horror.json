@@ -49,9 +49,5 @@
     "fade_in": 3,
     "fade_out": 4,
     "duck": true
-  },
-  "video": {
-    "prompt": "slow, creeping, subtle movement: fog drifting, light flickering, shadows shifting; static camera; nothing jumps or cuts",
-    "fill": "pingpong"
   }
 }

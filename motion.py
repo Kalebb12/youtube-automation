@@ -6,10 +6,7 @@ Runs ON YOUR LAPTOP (CPU). Turns a still image into a slow, moving shot for asse
     background, so the still reads as a real camera move;
   - an eased camera move per scene (zoom in / zoom out / pan left / pan right), never the
     same move twice in a row;
-  - frames are written straight into ffmpeg (no temp images);
-  - or, when the scene has a video clip (images/<story>/clips/, from run_kaggle.py --animate), the
-    same camera move over the clip's frames instead of the still (no depth parallax: the clip
-    has its own motion). A clip shorter than the scene is filled per the "video" "fill" setting.
+  - frames are written straight into ffmpeg (no temp images).
 
 Depth maps are cached next to the images (images/<story>/depth/scene_XX.npy).
 The depth model (~100 MB) downloads once into models/.
@@ -98,63 +95,16 @@ def _ease(t):
     return t * t * (3 - 2 * t)          # smoothstep: starts and ends gently
 
 
-def load_video(path):
-    """All frames of a (short) clip as BGR arrays, and its frame rate."""
+def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings):
+    """Write a silent clip of `seconds` with an eased camera move + depth parallax."""
     import cv2
-    cap = cv2.VideoCapture(path)
-    rate = cap.get(cv2.CAP_PROP_FPS) or 24.0
-    frames = []
-    while True:
-        ok, f = cap.read()
-        if not ok:
-            break
-        frames.append(f)
-    cap.release()
-    if not frames:
-        sys.exit(f"Could not read any frames from {path}")
-    return frames, rate
-
-
-def clip_time(t, length, fill, speed):
-    """Position (s) in a clip of `length` s for scene time t.
-    pingpong: forwards, backwards, forwards...  hold: play once, then freeze on the last frame.
-    slow: stretch the clip over the whole scene (fill_s = scene length, set by render_clip)."""
-    u = t * speed
-    if fill == "hold":
-        return min(u, length)
-    if fill == "slow":
-        return u
-    u %= 2 * length
-    return u if u <= length else 2 * length - u
-
-
-def clip_frame(frames, rate, pos):
-    """Frame at time pos, blending the two nearest frames (smooth at slow speeds)."""
-    import cv2
-    x = min(max(pos * rate, 0.0), len(frames) - 1.0)
-    i = int(x)
-    a = x - i
-    if a < 1e-3 or i + 1 >= len(frames):
-        return frames[i]
-    return cv2.addWeighted(frames[i], 1 - a, frames[i + 1], a, 0)
-
-
-def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, video=None):
-    """Write a silent clip of `seconds` with an eased camera move + depth parallax.
-    video: (frames, rate, fill, speed) to move over a clip's frames instead of the still."""
-    import cv2
-    src = cv2.imread(img_path) if video is None else video[0][0]
+    src = cv2.imread(img_path)
     # cover the output frame plus a margin, keeping aspect
     cw, ch = int(w * (1 + MARGIN)), int(h * (1 + MARGIN))
     s = max(cw / src.shape[1], ch / src.shape[0])
     base = cv2.resize(src, (round(src.shape[1] * s), round(src.shape[0] * s)), interpolation=cv2.INTER_CUBIC)
     bh, bw = base.shape[:2]
-    if video is not None:
-        vframes, rate, fill, speed = video
-        vlen = (len(vframes) - 1) / rate
-        if fill == "slow":                      # stretch the clip over the scene, never speed it up
-            speed = min(speed, vlen / max(seconds, 1e-6))
-    if depth is None or not settings["parallax"] or video is not None:
+    if depth is None or not settings["parallax"]:
         dep = np.full((bh, bw), 0.5, np.float32)
     else:
         dep = cv2.resize(depth, (bw, bh), interpolation=cv2.INTER_LINEAR)
@@ -191,9 +141,6 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, v
             shift = par * drift
             mx = mx - d * shift
             my = my - d * shift * 0.25 * (1 if move.startswith("zoom") else 0)
-            if video is not None:
-                cur = clip_frame(vframes, rate, clip_time(f / fps, vlen, fill, speed))
-                base = cv2.resize(cur, (bw, bh), interpolation=cv2.INTER_CUBIC)
             frame = cv2.remap(base, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
             proc.stdin.write(frame.tobytes())
         proc.stdin.close()

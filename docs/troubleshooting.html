@@ -95,20 +95,6 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong>FLUX.2 klein is slow</strong> - the T4 has no native bf16, so it's emulated; 4 steps keep it bearable.
 <strong><code>WARNING scene_XX.png is black</code></strong> - numeric overflow; tell Claude, the dtype may need changing.</p>
 <p><strong>Black images</strong> - fp16 VAE overflow; the pipeline uses <code>madebyollin/sdxl-vae-fp16-fix</code> for this.</p>
-<h3 id="video-clips">Video clips (<code>run_kaggle.py --animate</code>)<a class="anchor" href="#video-clips" aria-label="Link to this section">#</a></h3>
-<p><strong><code>Job was cancelled</code> straight away</strong> (<code>cancel_requested</code> at 0.0 min) - seen twice on the T4 x2 machine
-(2026-11-27); not yet known whether Kaggle refuses T4 x2 for the account at times. If it keeps happening, set
-<code>ANIM_ACCELERATOR = None</code> in <code>run_kaggle.py</code> to use a single T4: <code>animate.py</code> uses however many GPUs it
-gets (one clip at a time on one T4).</p>
-<p><strong><code>Expected all tensors to be on the same device</code></strong> - fixed in <code>animate.py</code> (prompt embeddings are moved
-to each GPU).</p>
-<p><strong><code>frames are black/NaN</code></strong> - the fp16 transformer overflowed. Not seen so far.</p>
-<p><strong>Out of memory</strong> - each GPU holds the transformer and VAE together (13.6 GB of 15 at 480x832 / 81 frames).
-Bigger <code>width</code>/<code>height</code>/<code>frames</code> may not fit. If only decoding runs out, the job parks the transformer in RAM
-for it and says so in the log.</p>
-<p><strong>The clip invents motion</strong> (a baby passed between people, a figure walking off) - make the scene's
-<code>animate</code> text specific (&quot;they stand still, only the lamp flame flickers&quot;), use <code>&quot;fill&quot;: &quot;hold&quot;</code>, or set
-<code>&quot;animate&quot;: false</code> for that scene. Then <code>python run_kaggle.py --animate &lt;story&gt; --scenes N</code>.</p>
 <h2 id="laptop-voice-py-assemble-py">Laptop (<code>voice.py</code> / <code>assemble.py</code>)<a class="anchor" href="#laptop-voice-py-assemble-py" aria-label="Link to this section">#</a></h2>
 <p><strong><code>kaggle: No such file or directory</code></strong> - run with the venv active, or call <code>.venv/bin/python</code>;
 <code>run_kaggle.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>
