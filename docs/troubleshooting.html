@@ -39,9 +39,22 @@ is now <code>gemini-3.8-flash</code>.)</p>
 <p><strong><code>Gemini busy (503) - retrying...</code> then <code>Gemini is overloaded</code></strong>
 The free tier is often saturated. <code>script.py</code> retries for ~2 minutes. Try another <code>--model</code>,
 try later, or use <code>--provider groq</code> (free) or <code>--provider claude</code>.</p>
-<p><strong><code>Groq busy (429)</code> / <code>Groq API error 413</code></strong>
-Groq's free tier limits tokens per minute. <code>script.py</code> waits and retries; if it still fails, wait a few
-minutes or pick another model (<code>python script.py --provider groq --list-models</code>, then <code>--model</code>).</p>
+<p><strong><code>Groq busy (429)</code> / <code>Groq per-minute token limit - waiting 60s...</code></strong>
+Groq's free tier allows about 8,000 tokens a minute, and one draft with the default <code>gpt-oss-120b</code> uses
+nearly all of it (about 3,000 of prompt plus about 4,000 of the model's own reasoning). So every retry and the
+picture check wait about a minute: a Groq draft takes several minutes. That's normal. If it still fails,
+wait a few minutes or pick another model (<code>python script.py --provider groq --list-models</code>, then <code>--model</code>).</p>
+<p><strong><code>name 'David' written as a plain word</code></strong>
+The draft named a character in an image prompt without the <code>{DAVID}</code> placeholder, so the image model
+wouldn't know who that is. It's retried automatically. Groq does this often; if all three tries fail, use
+Gemini or Claude, or fix the prompt by hand.</p>
+<p><strong><code>character X: start with exact age and sex</code></strong>
+A new character's description must begin with an exact age (&quot;a man about fifty&quot;, &quot;a sixteen-year-old
+boy&quot;). Vague ages (&quot;a youth&quot;) get drawn at any age, and a boy can come out bearded.</p>
+<p><strong><code>PICTURE DOESN'T MATCH THE STORY - scene N: ...</code></strong>
+The picture check (critic pass) found a shot that contradicts its narration: roles reversed, someone
+standing who has fallen, and so on. It's retried. If doubts remain after the last try, the draft is saved and
+the doubts are listed at the end: fix those shots before approving. <code>--no-critic</code> skips the check.</p>
 <p><strong><code>Claude: no valid credentials</code></strong>
 Run <code>ant auth login</code>, or put <code>ANTHROPIC_API_KEY=...</code> in <code>.env</code>. OAuth logins expire; log in again.</p>
 <p><strong><code>attempt 1: N problem(s): ...</code> then success</strong>
@@ -82,6 +95,20 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong>FLUX.2 klein is slow</strong> - the T4 has no native bf16, so it's emulated; 4 steps keep it bearable.
 <strong><code>WARNING scene_XX.png is black</code></strong> - numeric overflow; tell Claude, the dtype may need changing.</p>
 <p><strong>Black images</strong> - fp16 VAE overflow; the pipeline uses <code>madebyollin/sdxl-vae-fp16-fix</code> for this.</p>
+<h3 id="video-clips">Video clips (<code>run_kaggle.py --animate</code>)<a class="anchor" href="#video-clips" aria-label="Link to this section">#</a></h3>
+<p><strong><code>Job was cancelled</code> straight away</strong> (<code>cancel_requested</code> at 0.0 min) - seen twice on the T4 x2 machine
+(2026-11-27); not yet known whether Kaggle refuses T4 x2 for the account at times. If it keeps happening, set
+<code>ANIM_ACCELERATOR = None</code> in <code>run_kaggle.py</code> to use a single T4: <code>animate.py</code> uses however many GPUs it
+gets (one clip at a time on one T4).</p>
+<p><strong><code>Expected all tensors to be on the same device</code></strong> - fixed in <code>animate.py</code> (prompt embeddings are moved
+to each GPU).</p>
+<p><strong><code>frames are black/NaN</code></strong> - the fp16 transformer overflowed. Not seen so far.</p>
+<p><strong>Out of memory</strong> - each GPU holds the transformer and VAE together (13.6 GB of 15 at 480x832 / 81 frames).
+Bigger <code>width</code>/<code>height</code>/<code>frames</code> may not fit. If only decoding runs out, the job parks the transformer in RAM
+for it and says so in the log.</p>
+<p><strong>The clip invents motion</strong> (a baby passed between people, a figure walking off) - make the scene's
+<code>animate</code> text specific (&quot;they stand still, only the lamp flame flickers&quot;), use <code>&quot;fill&quot;: &quot;hold&quot;</code>, or set
+<code>&quot;animate&quot;: false</code> for that scene. Then <code>python run_kaggle.py --animate &lt;story&gt; --scenes N</code>.</p>
 <h2 id="laptop-voice-py-assemble-py">Laptop (<code>voice.py</code> / <code>assemble.py</code>)<a class="anchor" href="#laptop-voice-py-assemble-py" aria-label="Link to this section">#</a></h2>
 <p><strong><code>kaggle: No such file or directory</code></strong> - run with the venv active, or call <code>.venv/bin/python</code>;
 <code>run_kaggle.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>

@@ -25,8 +25,8 @@ Refuses to overwrite an approved story unless you pass --force.
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import clip_tokens
-from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, image_model,
-                    image_problems, load_channel, load_dotenv, story_setting, validate_story)
+from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, filled_prompt,
+                    image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story)
 
 load_dotenv()
 PROVIDERS = ("gemini", "groq", "claude")
@@ -63,6 +63,7 @@ SCHEMA = {
                 "narration": {"type": "string"},
                 "shot": {"type": "object",
                          "properties": {
+                             "pose": {"type": "string"},
                              "subject": {"type": "string"},
                              "action": {"type": "string"},
                              "setting": {"type": "string"},
@@ -70,8 +71,8 @@ SCHEMA = {
                              "lighting": {"type": "string"},
                              "avoid": {"type": "array", "items": {"type": "string"}},
                              "difficult": {"type": "boolean"}},
-                         "required": ["subject", "action", "setting", "camera", "lighting", "avoid",
-                                      "difficult"]},
+                         "required": ["pose", "subject", "action", "setting", "camera", "lighting",
+                                      "avoid", "difficult"]},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "quote": {"type": "object",
                           "properties": {"text": {"type": "string"}, "ref": {"type": "string"},
@@ -90,11 +91,16 @@ SCHEMA["properties"]["scenes"]["items"]["properties"]["shot"]["properties"]["cam
 
 
 def compose_prompt(shot, model="sdxl"):
-    """Build the image prompt in priority order: who, doing what, where, framing, light.
+    """Build the image prompt in priority order: body position, who, doing what, where, framing, light.
+    The pose leads because a long character description ("a giant warrior in bronze armour...")
+    otherwise wins and the model draws its default (standing) whatever the action says.
     SDXL gets comma-separated phrases; FLUX.2 (an LLM text encoder) gets sentences.
     The channel style is appended later by generate.py."""
     clean = lambda p: " ".join(str(p or "").split()).strip(" ,.")
+    pose = clean(shot.get("pose"))
     who = f"{clean(shot.get('subject'))} {clean(shot.get('action'))}".strip()
+    if pose:
+        who = f"{pose}, {who}" if who else pose
     if model == "sdxl":
         parts = [who, shot.get("setting"), shot.get("camera"), shot.get("lighting")]
         return ", ".join(clean(p) for p in parts if clean(p))
@@ -206,11 +212,12 @@ FORMAT RULES:
 
 IMAGES - treat these as seriously as the narration: each scene is ONE still image made by
 {"Stable Diffusion XL" if model == "sdxl" else "FLUX.2"}, and the images are most of what the viewer sees.
-- characters: every recurring person, name in UPPER_SNAKE_CASE, description = {char_rule}, most
-  distinctive first. Be exact, never vague: a precise age ("about 50", not "middle-aged"), hair and
-  beard colour and shape, named clothing colours, headwear, one signature prop. Vague words get
-  redrawn differently in every image. Make characters easy to tell apart.
-  If someone's look changes mid-story, add a second entry (e.g. JOSEPH_STRIPPED).
+- characters: every recurring person, name in UPPER_SNAKE_CASE, description = {char_rule}. START with
+  exact age and sex ("a sixteen-year-old boy", "a man about fifty"; never "a youth"), then face and hair
+  (under twenty: "beardless, smooth young face"), clothing colours, headwear, one prop. Appearance only,
+  no pose. Make characters easy to tell apart. If a look changes mid-story, add a second entry
+  (JOSEPH_STRIPPED) - also for body states: lying, fallen, dead, asleep or bound gets its own entry that
+  starts with that state ("GOLIATH_FALLEN: a giant warrior lying flat on his face, ...").
   A group shown together may be ONE entry (e.g. THREE_FRIENDS) - its description must start with the
   exact count ("Three young men: ...") and give each member a different, named clothing colour.
 - places: every location seen in more than one scene (a palace hall, a furnace, a well), name in
@@ -224,7 +231,10 @@ IMAGES - treat these as seriously as the narration: each scene is ONE still imag
   ("all three men", "four men walking side by side").
 - shot (one per scene) - the picture of THIS scene's key moment (each image is drawn from its prompt
   alone - the model never sees the other scenes, so continuity only comes from placeholders):
-  - subject: {subject_rule} Never write a character's description out - only the placeholder.
+  - pose: the main subject's body position, 2-6 words ("kneeling at the water", "lying flat face-down").
+    It goes first in the prompt; it must match the narration's moment.
+  - subject: {subject_rule} Only placeholders: never a description, never a name as a plain word
+    ("David") anywhere in the shot.
   - action: a concrete, visible pose or action ("kneeling at the rim of a dry well, reaching down").
     Only what a camera can see: no thoughts, plans, feelings-as-words, sounds, or time passing.
   - setting: the {{PLACE}} placeholder if the place is listed, plus one or two concrete details.
@@ -235,6 +245,9 @@ IMAGES - treat these as seriously as the narration: each scene is ONE still imag
     large in the frame, clearly the focus. Any crowd, guards or onlookers stay in the BACKGROUND -
     smaller, softly out of focus, in plain muted clothing unlike any named character's colours - and
     only as many as the moment needs. Never let extras look like a named character.{surface_rule}
+  - distance and size: show them with the camera, not words like "far below": where the camera is
+    ("from high on the hillside") and how much of the frame each figure fills ("a tiny distant figure").
+  - who does what to whom (giver, receiver) must match the narration and source exactly.
   - avoid: {avoid_rule}
   - difficult: true if the shot is one of the HARD SHOTS below (it will be rendered several times
     so a human can pick the best); false otherwise.
@@ -262,7 +275,7 @@ HARD SHOTS - image models often get these wrong; write them this way and mark th
     return system, user
 
 
-def call_gemini(model, system, user):
+def call_gemini(model, system, user, schema=None):
     try:
         from google import genai
         from google.genai import types
@@ -279,7 +292,7 @@ def call_gemini(model, system, user):
                 model=model, contents=user,
                 config=types.GenerateContentConfig(
                     system_instruction=system, temperature=0.7,
-                    response_mime_type="application/json", response_json_schema=SCHEMA))
+                    response_mime_type="application/json", response_json_schema=schema or SCHEMA))
             break
         except errors.APIError as e:
             if e.code in (429, 500, 503) and wait:
@@ -300,7 +313,7 @@ def call_gemini(model, system, user):
         return {"_raw": r.text}
 
 
-def call_claude(model, system, user):
+def call_claude(model, system, user, schema=None):
     try:
         import anthropic
     except ImportError:
@@ -311,7 +324,8 @@ def call_claude(model, system, user):
         model=model, max_tokens=16000, system=system,
         messages=[{"role": "user", "content": user}],
         output_config={"effort": "high",
-                       "format": {"type": "json_schema", "schema": CLAUDE_SCHEMA}},
+                       "format": {"type": "json_schema",
+                                  "schema": _strict(schema) if schema else CLAUDE_SCHEMA}},
     )
     if model in CLAUDE_FALLBACK_MODELS:
         # Server-side fallback: if a safety classifier declines, the API retries on a fallback model
@@ -357,16 +371,18 @@ def _groq_request(path, body=None):
         return json.loads(r.read())
 
 
-def call_groq(model, system, user):
+def call_groq(model, system, user, schema=None, light=False):
     """Groq's OpenAI-compatible chat API (free tier). JSON-schema output where the model
     supports it, else plain JSON mode with the schema spelled out in the system prompt."""
+    schema = schema or SCHEMA
     schema_fmt = {"type": "json_schema",
-                  "json_schema": {"name": "story", "schema": SCHEMA, "strict": False}}
+                  "json_schema": {"name": "story", "schema": schema, "strict": False}}
     json_fmt = {"type": "json_object"}
     fmt, sys_text = schema_fmt, system
     for wait in (10, 30, 60, None):      # free tier: rate limits (429) are per minute
         body = {"model": model, "temperature": 0.7, "max_completion_tokens": 16000,
                 "response_format": fmt,
+                **({"reasoning_effort": "low"} if light and model.startswith("openai/gpt-oss") else {}),
                 "messages": [{"role": "system", "content": sys_text},
                              {"role": "user", "content": user}]}
         try:
@@ -378,10 +394,16 @@ def call_groq(model, system, user):
                 print("  Groq: this model can't do JSON schemas - using JSON mode instead")
                 fmt = json_fmt
                 sys_text = (system + "\n\nReply with ONLY a JSON object matching this JSON schema:\n"
-                            + json.dumps(SCHEMA))
+                            + json.dumps(schema))
                 continue
             if e.code == 400 and "json_validate_failed" in detail:
                 return {"_raw": "output didn't match the JSON schema: " + detail}
+            # Free tier: ~8000 tokens/minute, and one draft (prompt + the model's reasoning) uses most
+            # of it - a retry or the picture check right after is refused (413/429) until the minute passes
+            if e.code == 413 and "tokens per minute" in detail and wait:
+                print("  Groq per-minute token limit - waiting 60s...")
+                time.sleep(60)
+                continue
             if e.code in (429, 500, 503) and wait:
                 wait = max(wait, int(float(e.headers.get("retry-after") or 0)))
                 print(f"  Groq busy ({e.code}) - retrying in {wait}s...")
@@ -405,8 +427,11 @@ def call_groq(model, system, user):
         return {"_raw": text}
 
 
-def call_llm(provider, model, system, user):
-    return {"claude": call_claude, "groq": call_groq}.get(provider, call_gemini)(model, system, user)
+def call_llm(provider, model, system, user, schema=None, light=False):
+    """light: a simpler job (the picture check) - Groq's reasoning models think less."""
+    if provider == "groq":
+        return call_groq(model, system, user, schema, light)
+    return {"claude": call_claude}.get(provider, call_gemini)(model, system, user, schema)
 
 
 def list_models(provider):
@@ -480,6 +505,81 @@ def to_story(raw, story_id, channel, source, previous=None):
     return story
 
 
+# ---------- Checks beyond the schema ----------
+_NUM = (r"\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
+        r"sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred")
+AGE = re.compile(rf"\b({_NUM})([- ]({_NUM}))?[- ](year|month|week|day)s?[- ]old\b|\babout ({_NUM})\b|"
+                 r"\bin (his|her|their) (late |early |mid-)?(teens|twenties|thirties|forties|fifties|sixties|"
+                 r"seventies|eighties|nineties)\b|\b(newborn|infant|baby)\b", re.I)
+PERSON = re.compile(r"\b(man|men|woman|women|boy|boys|girl|girls|youth|child|children|king|queen|prince|"
+                    r"princess|warrior|shepherd|priest|soldier|slave|servant|giant|brother|brothers|sister|"
+                    r"midwife|midwives|mother|father|son|daughter|maid|keeper|guard|lady|lord|elder|old)\b", re.I)
+
+
+def age_problems(story, names):
+    """People must start with an exact age: "a youth" or "a young man" is redrawn at any age."""
+    errs = []
+    for n in names:
+        desc = story["characters"].get(n, "")
+        if PERSON.search(desc) and not AGE.search(" ".join(desc.split()[:12])):
+            errs.append(f"character {n}: start with exact age and sex (\"a man about fifty\")")
+    return errs
+
+
+CRITIC_SCHEMA = {
+    "type": "object",
+    "properties": {"problems": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"scene": {"type": "integer"}, "problem": {"type": "string"}, "fix": {"type": "string"}},
+        "required": ["scene", "problem", "fix"]}}},
+    "required": ["problems"],
+}
+
+CRITIC_SYSTEM = """You check the pictures of a narrated video before they are drawn. Each scene's picture is
+generated by an image model from its IMAGE PROMPT ALONE. A picture is ONE still moment: the narration
+often covers several moments, and showing any single one of them is correct.
+
+Report a scene ONLY if its picture would CONTRADICT the narration or the source - something a viewer
+would see as wrong:
+- who does what to whom is reversed or wrong (the receiver shown giving, the wrong person acting);
+- a body state is wrong for the moment shown (standing or fighting when he has fallen or is dead;
+  awake when asleep);
+- a person's look contradicts their character description or the source (a beard on a beardless boy,
+  an adult where the source has a baby, the wrong number of people where the number matters);
+- something shown is impossible in the story (an event that hasn't happened yet or never happens,
+  a modern object).
+
+These are NOT problems - never report them:
+- the picture shows one moment and leaves out other moments, people or objects from the narration;
+- a person far away looks small (perspective), or a giant shown in the distance;
+- plausible setting details the source doesn't mention (walls, rocks, tents, light, weather);
+- a prop at rest (a sling on the ground after it was used);
+- wording, style, camera choice, or anything you would merely do differently.
+
+Most good drafts have NO problems: return an empty list unless you are sure. For each real problem, give
+a one-sentence fix in terms of the shot (pose, subject, action, setting, camera) or the character list."""
+
+
+def critique(provider, model, story, source_text):
+    """Second opinion on the shots: does each picture show what the narration says? -> problem list."""
+    chars = "\n".join(f"- {k}: {v}" for k, v in {**story["characters"], **story.get("places", {})}.items())
+    scenes = "\n\n".join(
+        f"SCENE {s['id']} (refs: {', '.join(s.get('refs') or []) or 'none'})\n"
+        f"NARRATION: {s['narration']}\n"
+        f"IMAGE PROMPT (placeholders): {s['image_prompt']}\n"
+        f"AS THE MODEL READS IT: {filled_prompt(s, story)}" for s in story["scenes"])
+    user = f"CHARACTERS AND PLACES:\n{chars}\n\nSCENES:\n{scenes}\n"
+    if source_text:
+        user += f"\nSOURCE (the only source of facts):\n<<<\n{source_text}\n>>>\n"
+    raw = call_llm(provider, model, CRITIC_SYSTEM, user, schema=CRITIC_SCHEMA, light=True)
+    if "_raw" in raw:
+        print("  (image check returned no usable answer - skipped)")
+        return []
+    ids = {s["id"] for s in story["scenes"]}
+    return [f"scene {p.get('scene')}: {str(p.get('problem', '')).strip()} FIX: {str(p.get('fix', '')).strip()}"
+            for p in raw.get("problems") or [] if p.get("scene") in ids and str(p.get("problem", "")).strip()]
+
+
 def slugify(text):
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50] or "story"
 
@@ -500,6 +600,8 @@ def main(argv=None):
                     % (DEFAULT_MODELS["gemini"], DEFAULT_MODELS["groq"], DEFAULT_MODELS["claude"]))
     ap.add_argument("--force", action="store_true", help="overwrite even an approved story")
     ap.add_argument("--list-models", action="store_true", help="list models available for --provider")
+    ap.add_argument("--no-critic", action="store_true",
+                    help="skip the second pass that checks each image prompt against its narration")
     args = ap.parse_args(argv)
 
     args.model = args.model or DEFAULT_MODELS[args.provider]
@@ -546,7 +648,7 @@ def main(argv=None):
             sys.exit(f"scenes/{args.id}.json is APPROVED - not overwriting it. Use --force, or a new --id.")
 
     print(f"Asking {args.provider}/{args.model} for {n_scenes} scenes, ~{word_budget} words ({channel['display_name']})...")
-    story, errs = None, []
+    story, errs, critic_only = None, [], False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         msg = user if not errs else (user + "\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS - fix all of them:\n"
                                      + "\n".join(f"- {e}" for e in errs))
@@ -559,6 +661,7 @@ def main(argv=None):
             errs = validate_story(story, source_text=source_text if args.passage else None)
             new_chars = [k for k in story["characters"] if not previous or k not in previous["characters"]]
             errs += image_problems(story, channel, new_characters=new_chars)
+            errs += age_problems(story, new_chars)
             cams = [(sc.get("shot") or {}).get("camera") for sc in raw.get("scenes") or []]
             errs += [f"scenes {i} and {i + 1} both use '{c}' - vary the camera"
                      for i, (c, d) in enumerate(zip(cams, cams[1:]), 1) if c and c == d]
@@ -568,12 +671,19 @@ def main(argv=None):
                             f"to fit {target} seconds - shorten it")
             if len(story["scenes"]) != n_scenes:
                 errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
+        critic_only = False
+        if not errs and not args.no_critic:
+            print("  checking each picture against its narration...")
+            errs = [f"PICTURE DOESN'T MATCH THE STORY - {c}" for c in
+                    critique(args.provider, args.model, story, source_text)]
+            critic_only = bool(errs)
         if not errs:
             break
         print(f"  attempt {attempt}: {len(errs)} problem(s): " + "; ".join(errs[:4]))
-    if errs:
+    if errs and not critic_only:
         sys.exit(f"{args.provider} didn't produce a valid story after "
                  f"{MAX_ATTEMPTS} tries:\n  " + "\n  ".join(errs))
+    leftover = errs     # only picture/narration doubts left: save the draft, but say so
 
     out = os.path.join(SCENES_DIR, f"{story['story']}.json")
     if os.path.exists(out) and not args.id:
@@ -593,6 +703,10 @@ def main(argv=None):
     print(f"  characters: {', '.join(story['characters'])}")
     for s in story["scenes"]:
         print(f"\n  [{s['id']}] {s['narration']}")
+    if leftover:
+        print("\nThe picture check still has doubts - fix these shots before approving:")
+        for e in leftover:
+            print(f"  - {e.split(' - ', 1)[-1]}")
     print("\nNext: read it (check every fact against the source), edit if needed, then set "
           "\"status\": \"approved\" and run python run_kaggle.py")
 

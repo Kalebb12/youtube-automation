@@ -35,6 +35,7 @@ Works for any niche: each channel is a profile in <code>channels/</code> (<code>
 <pre><code>python script.py --channel bible --passage &quot;Daniel 3:13-28&quot; --brief &quot;the fiery furnace&quot; # 0. draft
 #   read scenes/&lt;id&gt;.json, fix it, set &quot;status&quot;: &quot;approved&quot;                              #    YOU review
 python run_kaggle.py                                                                     # 1. images (Kaggle GPU)
+python run_kaggle.py --animate &lt;story&gt;                                                   #    optional: video clips (Kaggle GPU)
 python voice.py                                                                          # 2. narration (laptop)
 python assemble.py                                                                       # 3. video (laptop)
 </code></pre>

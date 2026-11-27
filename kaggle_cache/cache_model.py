@@ -12,10 +12,15 @@ below set, as its own Kaggle notebook (one cache notebook per model).
   flux2-klein  ~16 GB -> models/flux2-klein/..., models/flux2-klein/CACHE_OK.json
                        (black-forest-labs/FLUX.2-klein-4B diffusers folders; skips the duplicate
                         single-file flux-2-klein-4b.safetensors and sample images)
+  wan22-5b     ~13 GB -> models/wan22-5b/...   Wan2.2 TI2V-5B (Apache 2.0) transformer + VAE + scheduler.
+                       The repo's transformer is fp32 (20 GB); it is converted to fp16 (10 GB) one
+                       shard at a time in /tmp, so the output stays under Kaggle's 20 GB cap.
+  wan22-5b-text ~11 GB -> models/wan22-5b-text/...  its UMT5-XXL text encoder (bf16) + tokenizer.
+                       A separate notebook because all of Wan2.2 5B together is >20 GB even in fp16.
 
 CACHE_OK.json is written last, only if every required file downloaded.
 """
-import json, os, socket, subprocess, sys, time
+import json, os, shutil, socket, subprocess, sys, time
 
 MODEL = "sdxl"   # run_kaggle.py rewrites this line for each cache notebook
 
@@ -50,6 +55,27 @@ MODELS = {
                      "text_encoder/model-00002-of-00002.safetensors",
                      "vae/diffusion_pytorch_model.safetensors"],
     },
+    "wan22-5b": {
+        "out": "wan22-5b",
+        "repos": {
+            "": ("Wan-AI/Wan2.2-TI2V-5B-Diffusers", [
+                "model_index.json", "scheduler/*", "transformer/*", "vae/*"]),
+        },
+        "convert": {"transformer/": "float16"},   # *.safetensors under these folders, fp32 -> fp16
+        "required": ["model_index.json", "scheduler/scheduler_config.json", "transformer/config.json",
+                     "transformer/diffusion_pytorch_model.safetensors.index.json",
+                     *[f"transformer/diffusion_pytorch_model-0000{i}-of-00005.safetensors" for i in range(1, 6)],
+                     "vae/diffusion_pytorch_model.safetensors"],
+    },
+    "wan22-5b-text": {
+        "out": "wan22-5b-text",
+        "repos": {
+            "": ("Wan-AI/Wan2.2-TI2V-5B-Diffusers", ["text_encoder/*", "tokenizer/*"]),
+        },
+        "required": ["text_encoder/config.json", "text_encoder/model-00001-of-00003.safetensors",
+                     "text_encoder/model-00002-of-00003.safetensors",
+                     "text_encoder/model-00003-of-00003.safetensors", "tokenizer/tokenizer_config.json"],
+    },
 }
 if MODEL not in MODELS:
     sys.exit(f"Unknown MODEL '{MODEL}' (known: {', '.join(MODELS)})")
@@ -74,12 +100,45 @@ from huggingface_hub import snapshot_download
 
 ROOT = os.path.join("/kaggle/working/models", spec["out"])
 
+convert = spec.get("convert", {})
+
+
+def converted(path):
+    """Weights to store in a smaller dtype (downloaded to /tmp, converted, written to ROOT)."""
+    return path.endswith(".safetensors") and any(path.startswith(d) for d in convert)
+
+
+def download_converted(repo, dest):
+    """fp32 shards one at a time: download to /tmp, cast floats, save to dest, delete. Keeps both
+    the /kaggle/working output (20 GB cap) and RAM (one ~5 GB shard) small."""
+    import torch
+    from huggingface_hub import HfApi, hf_hub_download
+    from safetensors.torch import load_file, save_file
+    tmp = "/tmp/convert"
+    for f in sorted(HfApi().list_repo_files(repo)):
+        if not converted(f):
+            continue
+        dtype = getattr(torch, next(v for d, v in convert.items() if f.startswith(d)))
+        t = time.time()
+        src = hf_hub_download(repo, f, local_dir=tmp)
+        tensors = {k: (v.to(dtype) if v.is_floating_point() else v) for k, v in load_file(src).items()}
+        os.makedirs(os.path.dirname(os.path.join(dest, f)), exist_ok=True)
+        save_file(tensors, os.path.join(dest, f), metadata={"format": "pt"})
+        del tensors
+        os.remove(src)
+        print(f"  converted {f} -> {dtype} ({time.time() - t:.0f}s)", flush=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 t0 = time.time()
 files = {}
 for sub, (repo, patterns) in spec["repos"].items():
     dest = os.path.join(ROOT, sub)
     print(f"Downloading {repo} -> {dest}", flush=True)
-    snapshot_download(repo_id=repo, local_dir=dest, allow_patterns=patterns)
+    ignore = [d + "*.safetensors" for d in convert] or None
+    snapshot_download(repo_id=repo, local_dir=dest, allow_patterns=patterns, ignore_patterns=ignore)
+    if convert:
+        download_converted(repo, dest)
     for root, _, fnames in os.walk(dest):
         if "/.cache" in root:          # huggingface_hub's bookkeeping, not model files
             continue

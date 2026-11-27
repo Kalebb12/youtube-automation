@@ -1,0 +1,96 @@
+{
+  "story": "david_goliath",
+  "channel": "bible",
+  "title": "David and Goliath",
+  "status": "approved",
+  "source": {
+    "brief": "David and Goliath, a standalone Short: the giant's daily challenge, Israel afraid, the shepherd boy David volunteers, refuses Saul's armour, five smooth stones, one sling stone, the giant falls. Faithful to the text; no invented dialogue.",
+    "passage": "1 Samuel 17:4-50",
+    "translation": "KJV"
+  },
+  "characters": {
+    "GOLIATH": "a giant warrior over nine feet tall, thick black beard, bronze helmet, bronze scale armour, bronze shin guards, a huge bronze-tipped spear with a beam-thick shaft",
+    "DAVID": "a ruddy, beardless shepherd youth about sixteen, curly reddish-brown hair, plain undyed wool tunic with a leather belt, leather sandals, a small leather shepherd's bag at his hip",
+    "SAUL": "a tall king about fifty, greying black beard, deep-blue robe, simple gold circlet crown",
+    "GOLIATH_FALLEN": "a giant warrior lying flat on his face on the ground, arms spread, bronze helmet, bronze scale armour, bronze shin guards"
+  },
+  "places": {
+    "VALLEY_OF_ELAH": "a broad dry valley with a narrow stony brook along its floor, gentle brown hills rising on both sides"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "1 Samuel 17:4",
+        "1 Samuel 17:5",
+        "1 Samuel 17:6",
+        "1 Samuel 17:7"
+      ],
+      "narration": "A champion came out of the Philistine camp: Goliath of Gath, six cubits and a span tall, armoured in brass, his spear like a weaver's beam.",
+      "image_prompt": "{GOLIATH} standing alone on the floor of {VALLEY_OF_ELAH}, spear raised, a shield bearer in a plain tunic walking ahead of him carrying a large round bronze shield, Philistine tents on the far hill. Low-angle wide shot, harsh midday sun",
+      "animate": "dust blows across the valley floor, heat haze shimmers, the giant stands still"
+    },
+    {
+      "id": 2,
+      "refs": [
+        "1 Samuel 17:8",
+        "1 Samuel 17:9",
+        "1 Samuel 17:10",
+        "1 Samuel 17:11"
+      ],
+      "narration": "Choose a man, he shouted, and let him fight me. When Saul and all Israel heard it, they were dismayed and greatly afraid.",
+      "image_prompt": "Israelite soldiers in simple tunics and leather caps crouching behind a low stone wall on a hillside, shrinking back and looking down at {GOLIATH} small and far below on the floor of {VALLEY_OF_ELAH}. Wide shot from behind the soldiers, midday sun",
+      "animate": "the soldiers shift uneasily behind the wall, dust drifts in the wind"
+    },
+    {
+      "id": 3,
+      "refs": [
+        "1 Samuel 17:17",
+        "1 Samuel 17:23",
+        "1 Samuel 17:32"
+      ],
+      "narration": "Young David, sent with food for his brothers, heard the giant's words. He told Saul: your servant will go and fight this Philistine.",
+      "image_prompt": "{DAVID} standing before {SAUL}, who sits on a plain wooden stool inside a large goat-hair tent, the boy's right hand pressed to his chest, the king leaning forward. Medium shot, warm light through the tent opening",
+      "animate": "the tent cloth ripples gently, light shifts through the opening"
+    },
+    {
+      "id": 4,
+      "refs": [
+        "1 Samuel 17:38",
+        "1 Samuel 17:39",
+        "1 Samuel 17:40"
+      ],
+      "narration": "Saul dressed him in his own armour, but David could not go in it, and put it off. He chose five smooth stones out of the brook.",
+      "image_prompt": "{DAVID}, a beardless boy with a smooth young face, kneeling at the narrow stony brook of {VALLEY_OF_ELAH}, his right hand lifting one smooth round stone from the shallow water, his left hand resting on the leather bag at his hip, a wooden shepherd's staff lying on the bank beside him. Medium shot, soft morning light",
+      "animate": "the brook's water ripples and glints around the stones",
+      "seed": 1238
+    },
+    {
+      "id": 5,
+      "refs": [
+        "1 Samuel 17:42",
+        "1 Samuel 17:45"
+      ],
+      "narration": "The giant disdained him. David answered, “Thou comest to me with a sword, and with a spear, and with a shield: but I come to thee in the name of the LORD of hosts.”",
+      "quote": {
+        "text": "Thou comest to me with a sword, and with a spear, and with a shield: but I come to thee in the name of the LORD of hosts",
+        "ref": "1 Samuel 17:45",
+        "translation": "KJV"
+      },
+      "image_prompt": "{DAVID} seen from behind, standing small in the foreground on the floor of {VALLEY_OF_ELAH} with a leather sling hanging from his right hand, facing {GOLIATH} who towers in the middle distance. Wide shot from low behind the boy, late morning sun",
+      "animate": "dust blows across the valley, the boy's tunic and hair stir in the wind"
+    },
+    {
+      "id": 6,
+      "refs": [
+        "1 Samuel 17:48",
+        "1 Samuel 17:49",
+        "1 Samuel 17:50"
+      ],
+      "narration": "David ran to meet him, and slung one stone. It sank into the giant's forehead, and he fell upon his face. There was no sword in David's hand.",
+      "image_prompt": "{GOLIATH_FALLEN} on the dry stony floor of {VALLEY_OF_ELAH}, seen from the side, his whole huge body stretched out flat, his spear fallen in the dust beside him, a small leather sling lying in the foreground. Wide low shot, late afternoon light, long shadows",
+      "animate": "dust settles slowly over the valley, dry grass stirs, long shadows",
+      "seed": 2240
+    }
+  ]
+}

@@ -35,6 +35,8 @@ run_kaggle.py ── approved stories + channels/*.json ──▶ bible-scenes d
                                                           ├─ attaches <model>-cache output(s)
                                                           └─ writes /kaggle/working/<story>/*.png
 images/<story>/ ◀── kaggle kernels output ────────────────┘
+      ├─▶ run_kaggle.py --animate ── images ─────────────▶ scene-animator (T4, Wan2.2 TI2V-5B)
+      │     images/<story>/clips/scene_XX.mp4 ◀──────────────┘  (optional: clips per scene)
       ├─▶ voice.py     Kokoro TTS (CPU)        → images/<story>/audio/scene_XX.wav
       ├─▶ assemble.py  parallax moves + crossfades + subtitles + music → images/<story>/<story>.mp4
       └─▶ [next] upload
@@ -54,12 +56,13 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | `script.py` | laptop | Stage 0. Gemini, Groq or Claude (`--provider`, schema-constrained JSON) drafts `scenes/<id>.json` from a brief, optional `--passage` (KJV via bible-api.com), `--source-file`, `--continue-from <prev episode>`. Validates (incl. word budget); retries with the errors. |
 | `run_kaggle.py` | laptop | Controller. Stages **approved** stories + channel profiles, uploads, pushes the GPU job, polls, downloads. No AI here. |
 | `kaggle_sd/generate.py` | Kaggle GPU | Groups stories by image model (`flux2-klein` / `sdxl`), loads each once from its cache, renders every scene with its channel's style. |
+| `kaggle_video/animate.py` | Kaggle GPU | Image-to-video clips (Wan2.2 TI2V-5B): encodes all prompts, frees the text encoder, then fp16 transformer + fp32 VAE with CPU offload. Reads `animate_job.json` (built on the laptop) + flattened `<story>__scene_XX.png`. |
 | `kaggle_cache/cache_model.py` | Kaggle CPU | One-time job **per model**: downloads only the files that model needs (FLUX.2 klein ~16 GB, SDXL ~7 GB) and saves them as job output. `run_kaggle.py` pushes a copy with the `MODEL` line set as `<model>-cache`. |
 | `clip_tokens.py` | laptop | Exact CLIP token counter (stdlib BPE + SDXL's merges.txt) for SDXL's 77-token window. |
 | `pick.py` | laptop | Choose between takes of a scene (`takes/scene_XX_s<seed>.png`); records the seed in `scenes/`. |
 | `voice.py` | laptop | Kokoro TTS (kokoro-onnx, CPU) per scene, voice from the profile. Cached by text+voice+speed. |
 | `assemble.py` | laptop | Per scene a silent moving clip (`motion.py`), xfade crossfades, fade in/out, burned-in subtitles, narration + music (`music.py`), loudness-normalised mp4. |
-| `motion.py` | laptop | Depth parallax (Depth Anything V2 Small, ONNX, CPU; cached per image) + eased camera moves, frames piped into ffmpeg. |
+| `motion.py` | laptop | Depth parallax (Depth Anything V2 Small, ONNX, CPU; cached per image) + eased camera moves, frames piped into ffmpeg. Over a scene's video clip instead of the still when there is one (fill: pingpong/hold/slow). |
 | `music.py` | laptop | Music: track pool/moods/rotation, layered mix settings, ducking. CLI: `list`, `preview` (audio-only, ~20 s), `set`. |
 | `common.py` | laptop | Shared: `.env` loading, channel loading, story schema validation, story loading, scene timing constants, ffmpeg helpers. |
 | `scenes/*.json` | — | Stories. Source of truth for narration. |
@@ -74,7 +77,8 @@ tables), keep the sidebar list identical on every page, and check internal links
 `README.md` is only a short pointer to the docs.
 
 Generated, never hand-edited or committed: `kaggle_sd/kernel-metadata.json`,
-`kaggle_cache/kernel-metadata.json`, `.kaggle_upload/` (the staged dataset).
+`kaggle_cache/kernel-metadata.json`, `kaggle_video/kernel-metadata.json`, `.kaggle_upload/` (the staged
+dataset), `.kaggle_animate/` and `.kaggle_animate_out/` (the clip job's upload and download).
 
 ## Commands
 
@@ -90,6 +94,8 @@ python run_kaggle.py --setup-model [flux2-klein|sdxl]   # ONE TIME per model: ca
 python run_kaggle.py [story ...]         # approved stories → generate → download
 python run_kaggle.py --download          # re-download the last finished run
 python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each
+python run_kaggle.py --setup-model wan22-5b   # ONE TIME: video model, two cache notebooks
+python run_kaggle.py --animate <story> [--scenes 3]   # clips per scene → images/<story>/clips/ (skips up-to-date)
 python pick.py <story> [scene seed]      # list takes / choose one
 python voice.py [story]                  # narration → images/<story>/audio/
 python assemble.py [story]               # → images/<story>/<story>.mp4
@@ -120,6 +126,7 @@ Logs for a failed run: kaggle.com → Your Work → Code → `bible-scene-genera
 | `motion` | motion.py, assemble.py | `parallax`, `strength`, `zoom`, `transition` (xfade name), `transition_s`, `fade_in`, `fade_out` |
 | `music_mood` | assemble.py (hint) | what to put in `music/<channel>/` |
 | `music` | music.py, assemble.py | house mix: `pick` (rotate/first), `volume_db`, `fade_in`/`fade_out`, `duck`, `start`, `mood`, `track` |
+| `video` | run_kaggle.py --animate, assemble.py | clip settings (`common.VIDEO_DEFAULTS`): `prompt` (motion style), `negative`, `width`/`height`, `frames`, `fps`, `steps`, `guidance`, `fill`, `speed` |
 
 Adding a niche = adding a profile. Code changes should never hard-code a niche.
 
@@ -161,11 +168,19 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
   All of the prior episode's characters and places are carried forward, even ones this episode
   doesn't show, so a character who sits out one part keeps their look in the next. Use
   `--continue-from` for every episode after the first.
-- Scenes are drafted as a structured `shot` (subject, action, setting, camera, lighting, avoid) and
-  composed into `image_prompt` in priority order; on SDXL `avoid` becomes the scene's `negative`.
+- Scenes are drafted as a structured `shot` (pose, subject, action, setting, camera, lighting, avoid) and
+  composed into `image_prompt` in priority order, pose first; on SDXL `avoid` becomes the scene's `negative`.
+  Character descriptions start with exact age and sex; body states (fallen, asleep, dead) get their own
+  entry (`GOLIATH_FALLEN`). Names written as plain words ("David") are an image error.
+- After a draft passes validation, `script.py` runs a critic pass (same model, `CRITIC_SYSTEM`): each
+  prompt vs its narration + source, only real contradictions (roles reversed, wrong body state, wrong look).
+  Its problems go back as retry errors; leftovers are printed, the draft still saved. `--no-critic` skips it.
 - A scene may pin its camera move: `"move": "zoom_in" | "zoom_out" | "pan_left" | "pan_right"`
   (default: that cycle, so neighbours never match).
-- Optional per-story overrides of the profile: `image_model`, `motion`, `style`, `negative`, `format`, `voice`, `speed`,
+- `animate` (optional): extra motion text for the scene's video clip, or `false` for no clip.
+  Clips are recorded in `images/<story>/clips/clips.json` with the image's sha256; `assemble.py`
+  ignores a clip whose image changed since.
+- Optional per-story overrides of the profile: `image_model`, `motion`, `video`, `style`, `negative`, `format`, `voice`, `speed`,
   `music` (same keys as the profile's `music`; `"track": "none"` = silent). Precedence:
   defaults < channel `music` < story `music` < `assemble.py` flags.
 - `common.validate_story()` is the schema. `script.py` and `run_kaggle.py` both enforce it.
@@ -222,7 +237,8 @@ Never flip a story to `approved` on the user's behalf.
 - Never download weights inside `generate.py` in the normal path. Cache them via the
   `<model>-cache` job and attach with `kernel_sources` (only the models the approved stories need).
   `HF_HUB_OFFLINE=1` enforces this. Kaggle job output is capped at ~20 GB per notebook, so one
-  cache notebook per model.
+  cache notebook per model, or several when a model is bigger (`CACHE_PARTS`: Wan2.2 5B =
+  `wan22-5b` (transformer converted fp32→fp16 + VAE) + `wan22-5b-text` (UMT5 text encoder)).
 - Only files in `/kaggle/working/` come back to the laptop.
 - `/kaggle/input` is fetched lazily; `generate.py` pre-reads the weights sequentially before
   loading (8 min → ~30 s). Don't remove that.
@@ -230,7 +246,7 @@ Never flip a story to `approved` on the user's behalf.
   keep sub-folders). `generate.py` checks every story's channel before loading the model.
 
 **Models and licences** (channels are monetized)
-- OK: SDXL 1.0, Z-Image Turbo (Apache 2.0), FLUX.2 klein 4B (Apache 2.0).
+- OK: SDXL 1.0, Z-Image Turbo (Apache 2.0), FLUX.2 klein 4B (Apache 2.0), Wan2.2 TI2V-5B (Apache 2.0).
 - Not OK: FLUX.1 dev, FLUX.2 dev, or anything else with a non-commercial licence.
 - Swapping models should only touch `generate.py` + a matching cache job.
 
@@ -255,6 +271,11 @@ Never flip a story to `approved` on the user's behalf.
   editing the file. Keep `music/` gitignored; only royalty-free tracks (channels are monetized).
 - Groq: stdlib HTTP to its OpenAI-compatible API, default `openai/gpt-oss-120b` (`GROQ_MODEL`).
   JSON schema output (non-strict: `quote` is optional); falls back to JSON mode if the model lacks it.
+  Free tier ~8000 tokens/minute and one draft uses ~8000 (~4000 of them reasoning), so a retry or the
+  critic right after gets 413 "tokens per minute": `call_groq` waits 60 s and retries. The critic runs
+  with `reasoning_effort: low`. Groq drafts break image rules most (plain names, swapped roles).
+- Video clips: two jobs pushed with `--accelerator NvidiaTeslaT4` (T4 x2) were cancelled at 0.0 min
+  (cause unknown). If it recurs, set `ANIM_ACCELERATOR = None` in `run_kaggle.py`; `animate.py` adapts to the GPU count.
 - Claude: default `claude-opus-5-5` (`CLAUDE_MODEL` to change), effort `high`, server-side
   refusal fallback on. Don't send `temperature` (rejected on current Claude models).
 
@@ -271,7 +292,7 @@ Never flip a story to `approved` on the user's behalf.
 - [x] Image model switch: FLUX.2 klein 4B (per-channel `image_model`, per-model caches); SDXL kept
 - [x] Image-focused drafting: structured shots, per-model budgets/rules, channel `image_guidance`
 - [ ] Character reference images with FLUX.2 klein (`image=`) for cross-episode faces
-- [ ] Wan2.2 image-to-video for the hook scene only (TI2V-5B needs ~24 GB even offloaded; T4 has 16 GB - test first)
+- [x] Wan2.2 TI2V-5B image-to-video clips per scene (`--animate`): on one T4, 14 min/clip at 480x832x81, 30 steps, peak 13.6 GB (fp16 OK, no black frames). Now T4 x2 (one clip per GPU), 20 steps, guidance for the first half only - speed to be confirmed
 - [ ] Try Z-Image Turbo (needs fp32→fp16 conversion: 33 GB repo exceeds the 20 GB cache limit)
 - [ ] Narration in Nigerian Pidgin / Yoruba / Igbo
 

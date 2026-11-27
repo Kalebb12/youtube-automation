@@ -20,3 +20,6 @@ scenes/dataset-metadata.json
 kaggle.json
 .env
 .kaggle_cache/
+kaggle_video/kernel-metadata.json
+.kaggle_animate/
+.kaggle_animate_out/

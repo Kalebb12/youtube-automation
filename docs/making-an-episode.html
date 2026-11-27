@@ -87,12 +87,15 @@ image model (see <a href="images.html">images</a>).</li>
 <li>The draft is checked: placeholders point at real characters, quotes are marked and appear
 word for word in the passage, no paraphrase sits inside quotation marks (that would misquote the source), the narration fits the channel's <code>target_duration_s</code>, and the
 image rules hold (characters per image, nothing a camera can't see, varied cameras, prompt
-length). Problems go back to the model with the exact issue (up to 3 tries).</li>
+length, no names written as plain words, exact ages). Problems go back to the model with the exact issue (up to 3 tries).
+Then a picture check: the same model compares each shot with its narration and the source and reports
+contradictions (roles reversed, wrong body state), which are also sent back. See <a href="images.html#checks-before-the-gpu">images</a>.</li>
 <li><code>scenes/fiery_furnace.json</code> is written with <code>&quot;status&quot;: &quot;draft&quot;</code>.</li>
 </ol>
 <p><strong>Which provider?</strong> Gemini is free but its free tier is often overloaded (503) - <code>script.py</code> retries
-for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, <code>GROQ_API_KEY</code>) and usually fast,
-but its free tier has per-minute token limits. Claude costs about $0.05-0.10 per draft and answers in under a
+for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, <code>GROQ_API_KEY</code>), but each
+draft uses its whole per-minute allowance, so retries wait a minute each, and its drafts break the image rules more
+often (plain names, swapped roles). Use it as a fallback and check its drafts closely. Claude costs about $0.05-0.10 per draft and answers in under a
 minute. Put <code>LLM_PROVIDER=groq</code> or <code>LLM_PROVIDER=claude</code> in <code>.env</code> to make it the default.</p>
 <h2 id="2-review-it-required">2. Review it (required)<a class="anchor" href="#2-review-it-required" aria-label="Link to this section">#</a></h2>
 <p>Open <code>scenes/fiery_furnace.json</code> next to the passage. Check:</p>
@@ -121,6 +124,9 @@ the GPU job, polls every 30 s, then downloads <code>images/fiery_furnace/scene_0
 </ul>
 <p>Look at the images. To redo one, add <code>&quot;seed&quot;: 555</code> (any number) to that scene, or adjust its
 <code>image_prompt</code>, and run again.</p>
+<p><strong>Optional: video clips.</strong> Once the images are right, <code>python run_kaggle.py --animate fiery_furnace</code>
+turns each one into a short Wan2.2 clip on Kaggle (one-time setup: <code>--setup-model wan22-5b</code>).
+<code>assemble.py</code> then uses them. Watch every clip. See <a href="motion.html#ai-video-clips-wan-2-2">motion</a>.</p>
 <h2 id="4-narration">4. Narration<a class="anchor" href="#4-narration" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python voice.py fiery_furnace
 </code></pre>
@@ -158,6 +164,10 @@ that contradicts the narration.</p>
 <tr>
 <td>an image prompt, seed, character description</td>
 <td><code>run_kaggle.py</code> + <code>assemble.py</code> (voice is cached)</td>
+</tr>
+<tr>
+<td>an image (with video clips)</td>
+<td><code>run_kaggle.py</code>, then <code>run_kaggle.py --animate</code> (only changed clips are re-made), then <code>assemble.py</code></td>
 </tr>
 <tr>
 <td>the voice or speed</td>

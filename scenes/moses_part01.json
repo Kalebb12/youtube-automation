@@ -53,7 +53,8 @@
       ],
       "narration": "Then he told the Hebrew midwives, Shiphrah and Puah: if a son is born, kill him. A daughter may live.",
       "image_prompt": "{NEW_KING} seated upright on the gold throne, his whole body visible, pointing down sternly at {MIDWIVES}, both women in plain brown robes standing side by side at the foot of the dais, seen from behind them, in {PALACE_HALL}. Wide over-the-shoulder shot, torchlight",
-      "takes": 3
+      "takes": 3,
+      "seed": 3238
     },
     {
       "id": 5,
@@ -64,7 +65,8 @@
       ],
       "narration": "But the midwives feared God and saved the boys alive. Asked why, they said Hebrew women gave birth before a midwife arrived.",
       "image_prompt": "{MIDWIVES} standing side by side and smiling, one of them cradling a single newborn boy wrapped in white linen, in a small mud-brick room lit only by a small clay oil lamp in a wall niche. Medium shot, warm flickering lamplight",
-      "takes": 3
+      "takes": 3,
+      "seed": 3239
     },
     {
       "id": 6,
@@ -78,7 +80,8 @@
         "ref": "Exodus 1:22",
         "translation": "KJV"
       },
-      "takes": 3
+      "takes": 3,
+      "seed": 2240
     }
   ]
 }

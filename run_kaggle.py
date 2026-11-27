@@ -12,10 +12,18 @@ Usage:
                                          # re-render only scenes 4 and 5, 3 takes each to choose
                                          # from (python pick.py); the other images are kept
 
+Video clips (image-to-video, Wan2.2 TI2V-5B; images must exist first):
+    python run_kaggle.py --setup-model wan22-5b        # ONE TIME: two cache notebooks (~13 + ~11 GB)
+    python run_kaggle.py --animate moses_part01        # a clip per scene -> images/<story>/clips/
+    python run_kaggle.py --animate moses_part01 --scenes 1   # just these (always re-made)
+    python run_kaggle.py --animate --download          # re-download the last finished clip run
+  Clips already up to date (same image, prompt and settings) are skipped.
+
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
-from common import CHANNELS_DIR, IMAGE_MODELS, image_model, image_problems, load_channel, validate_story
+from common import (CHANNELS_DIR, IMAGE_MODELS, VIDEO_MODELS, VIDEO_RENDER_KEYS, clip_prompt, file_sha,
+                    image_model, image_problems, load_channel, validate_story, video_settings)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES_DIR = os.path.join(HERE, "scenes")
@@ -26,8 +34,19 @@ DATASET_SLUG = "bible-scenes"
 KERNEL_SLUG = "bible-scene-generator"
 CACHE_SRC = os.path.join(HERE, "kaggle_cache", "cache_model.py")
 CACHE_BUILD = os.path.join(HERE, ".kaggle_cache")   # one generated notebook folder per model
-CACHE_SLUGS = {"sdxl": "sdxl-model-cache", "flux2-klein": "flux2-klein-cache"}
-CACHE_SIZES = {"sdxl": "~7 GB, ~10 min", "flux2-klein": "~16 GB, ~15-25 min"}
+CACHE_SLUGS = {"sdxl": "sdxl-model-cache", "flux2-klein": "flux2-klein-cache",
+               "wan22-5b": "wan22-5b-cache", "wan22-5b-text": "wan22-5b-text-cache"}
+CACHE_SIZES = {"sdxl": "~7 GB, ~10 min", "flux2-klein": "~16 GB, ~15-25 min",
+               "wan22-5b": "~13 GB, ~30-40 min (downloads 23 GB, converts to fp16)",
+               "wan22-5b-text": "~11 GB, ~15-20 min"}
+# A model whose weights exceed one notebook's 20 GB output is cached in several notebooks
+CACHE_PARTS = {"wan22-5b": ["wan22-5b", "wan22-5b-text"]}
+ANIM_KERNEL_DIR = os.path.join(HERE, "kaggle_video")
+ANIM_UPLOAD_DIR = os.path.join(HERE, ".kaggle_animate")      # staged clip job (images + job file)
+ANIM_DOWNLOAD_DIR = os.path.join(HERE, ".kaggle_animate_out")
+ANIM_DATASET_SLUG = "scene-animator-inputs"
+ANIM_KERNEL_SLUG = "scene-animator"
+ANIM_ACCELERATOR = "NvidiaTeslaT4"    # Kaggle's "GPU T4 x2": animate.py runs one clip per GPU (None = default T4)
 CACHE_MARKER = "CACHE_OK.json"
 
 
@@ -187,6 +206,11 @@ def require_cache(user, models):
 
 
 def setup_model(user, model):
+    for part in CACHE_PARTS.get(model, [model]):
+        setup_cache(user, part)
+
+
+def setup_cache(user, model):
     if cache_ready(user, model):
         print(f"{model}: cache already exists - nothing to do.")
         return
@@ -205,15 +229,15 @@ def setup_model(user, model):
              f"check the log at kaggle.com/code/{user}/{CACHE_SLUGS[model]}")
 
 
-def upload_scenes(user):
-    ref = f"{user}/{DATASET_SLUG}"
+def upload_scenes(user, upload_dir=UPLOAD_DIR, slug=DATASET_SLUG):
+    ref = f"{user}/{slug}"
     exists = subprocess.run([KAGGLE, "datasets", "status", ref],
                             capture_output=True, text=True).returncode == 0
     if exists:
-        sh(KAGGLE, "datasets", "version", "-p", UPLOAD_DIR,
-           "-m", time.strftime("scenes %Y-%m-%d %H:%M"))
+        sh(KAGGLE, "datasets", "version", "-p", upload_dir,
+           "-m", time.strftime("upload %Y-%m-%d %H:%M"))
     else:
-        sh(KAGGLE, "datasets", "create", "-p", UPLOAD_DIR)
+        sh(KAGGLE, "datasets", "create", "-p", upload_dir)
     print("Waiting for Kaggle to process the dataset...")
     for _ in range(40):
         out = sh(KAGGLE, "datasets", "status", ref, check=False).lower()
@@ -280,6 +304,121 @@ def download(user):
     print(f"\nImages saved in {IMAGES_DIR}")
 
 
+# ---------- Video clips ----------
+def clip_specs(sid, scenes=None):
+    """What the clip job should make for one approved, rendered story. Skips scenes with
+    "animate": false and clips already up to date, unless the scene is named in `scenes`."""
+    path = os.path.join(SCENES_DIR, f"{sid}.json")
+    if not os.path.exists(path):
+        sys.exit(f"No such story in scenes/: {sid}")
+    story = json.load(open(path))
+    if story.get("status") != "approved":
+        sys.exit(f"{sid} is not approved - review it and set \"status\": \"approved\" first")
+    channel = load_channel(story["channel"])
+    errs = validate_story(story)
+    if errs:
+        sys.exit(f"{sid} is invalid:\n  " + "\n  ".join(errs))
+    ids = {s["id"] for s in story["scenes"]}
+    if scenes and set(scenes) - ids:
+        sys.exit(f"{sid} has no scene(s) {sorted(set(scenes) - ids)}")
+    v = video_settings(story, channel)
+    have = load_clip_manifest(sid)
+    specs, skipped = [], []
+    for s in story["scenes"]:
+        if scenes and s["id"] not in scenes:
+            continue
+        if s.get("animate") is False and not scenes:
+            continue
+        img = os.path.join(IMAGES_DIR, sid, f"scene_{s['id']:02d}.png")
+        if not os.path.exists(img):
+            sys.exit(f"Missing {img} - make the images first: python run_kaggle.py {sid}")
+        spec = {"story": sid, "scene": s["id"], "image": f"{sid}__scene_{s['id']:02d}.png",
+                "prompt": clip_prompt(s, story, channel, v), "negative": v["negative"],
+                "seed": s.get("seed", 1234 + s["id"]), "image_sha": file_sha(img),
+                **{k: v[k] for k in VIDEO_RENDER_KEYS}}
+        old = have.get(s["id"])
+        if not scenes and old and all(old.get(k) == spec[k] for k in spec if k != "image") \
+                and os.path.exists(os.path.join(IMAGES_DIR, sid, "clips", old["file"])):
+            skipped.append(s["id"])
+            continue
+        specs.append((img, spec))
+    if skipped:
+        print(f"  {sid}: clips for scenes {skipped} are up to date - skipped")
+    return specs
+
+
+def load_clip_manifest(sid):
+    p = os.path.join(IMAGES_DIR, sid, "clips", "clips.json")
+    return {int(k): v for k, v in json.load(open(p)).items()} if os.path.exists(p) else {}
+
+
+def animate(user, names, scenes=None):
+    if not names:
+        sys.exit("Name the stories to animate: python run_kaggle.py --animate <story> [...]")
+    if scenes and len(names) != 1:
+        sys.exit("--scenes needs exactly one story: python run_kaggle.py --animate <story> --scenes 1 2")
+    specs = [x for sid in names for x in clip_specs(sid, scenes)]
+    if not specs:
+        print("Every clip is up to date - nothing sent to the GPU.")
+        return False
+    models = sorted({sp["model"] for _, sp in specs})
+    shutil.rmtree(ANIM_UPLOAD_DIR, ignore_errors=True)
+    os.makedirs(ANIM_UPLOAD_DIR)
+    for img, sp in specs:
+        shutil.copy(img, os.path.join(ANIM_UPLOAD_DIR, sp["image"]))
+    json.dump({"model": models[0], "clips": [sp for _, sp in specs]},
+              open(os.path.join(ANIM_UPLOAD_DIR, "animate_job.json"), "w"), indent=2, ensure_ascii=False)
+    json.dump({"title": ANIM_DATASET_SLUG, "id": f"{user}/{ANIM_DATASET_SLUG}",
+               "licenses": [{"name": "CC0-1.0"}]},
+              open(os.path.join(ANIM_UPLOAD_DIR, "dataset-metadata.json"), "w"), indent=2)
+    parts = [p for m in models for p in CACHE_PARTS.get(m, [m])]
+    json.dump({"id": f"{user}/{ANIM_KERNEL_SLUG}", "title": ANIM_KERNEL_SLUG,
+               "code_file": "animate.py", "language": "python", "kernel_type": "script",
+               "is_private": True, "enable_gpu": True, "enable_internet": True,
+               "dataset_sources": [f"{user}/{ANIM_DATASET_SLUG}"], "competition_sources": [],
+               "kernel_sources": [f"{user}/{CACHE_SLUGS[p]}" for p in parts]},
+              open(os.path.join(ANIM_KERNEL_DIR, "kernel-metadata.json"), "w"), indent=2)
+    first = specs[0][1]
+    print(f"Clips to make: {len(specs)}  ({first['width']}x{first['height']}, {first['frames']} frames, "
+          f"{first['steps']} steps). GPU time per clip is printed in the log after the first one.")
+    require_cache(user, parts)
+    upload_scenes(user, ANIM_UPLOAD_DIR, ANIM_DATASET_SLUG)
+    sh(KAGGLE, "kernels", "push", "-p", ANIM_KERNEL_DIR,
+       *(["--accelerator", ANIM_ACCELERATOR] if ANIM_ACCELERATOR else []))
+    print(f"Clip job started on {'T4 x2' if ANIM_ACCELERATOR else 'the default GPU'} "
+          f"(model load ~5 min, then one clip per GPU at a time).")
+    time.sleep(20)
+    wait_for_kernel(f"{user}/{ANIM_KERNEL_SLUG}")
+    return True
+
+
+def download_clips(user):
+    """Fetch the clip job's output into a scratch folder, then move clips into images/<story>/clips/
+    and merge their records into clips.json (a partial run keeps the other scenes' clips)."""
+    shutil.rmtree(ANIM_DOWNLOAD_DIR, ignore_errors=True)
+    os.makedirs(ANIM_DOWNLOAD_DIR)
+    sh(KAGGLE, "kernels", "output", f"{user}/{ANIM_KERNEL_SLUG}", "-p", ANIM_DOWNLOAD_DIR, "--force")
+    mpath = os.path.join(ANIM_DOWNLOAD_DIR, "clips_manifest.json")
+    if not os.path.exists(mpath):
+        sys.exit(f"No clips in the job output - check the log at kaggle.com/code/{user}/{ANIM_KERNEL_SLUG}")
+    for sid, entries in json.load(open(mpath)).items():
+        dest = os.path.join(IMAGES_DIR, sid, "clips")
+        os.makedirs(dest, exist_ok=True)
+        have = load_clip_manifest(sid)
+        for e in entries:
+            src = os.path.join(ANIM_DOWNLOAD_DIR, sid, "clips", e["file"])
+            if os.path.exists(src):
+                shutil.move(src, os.path.join(dest, e["file"]))
+                have[e["scene"]] = e
+                print(f"  {sid}/clips/{e['file']}  ({e.get('seconds_gpu', 0) / 60:.1f} min of GPU)")
+        json.dump({str(k): have[k] for k in sorted(have)}, open(os.path.join(dest, "clips.json"), "w"),
+                  indent=2, ensure_ascii=False)
+    log = glob.glob(os.path.join(ANIM_DOWNLOAD_DIR, "*.log"))
+    if log:
+        shutil.copy(log[0], os.path.join(IMAGES_DIR, os.path.basename(log[0])))
+    print(f"\nClips saved in images/<story>/clips/ - python assemble.py uses them")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stories", nargs="*", help="only these approved stories (default: all approved)")
@@ -288,9 +427,12 @@ if __name__ == "__main__":
                     help="re-render only these scene ids (one story; its other images are kept)")
     ap.add_argument("--takes", type=int, default=1,
                     help="render each (selected) scene N times with different seeds, to pick from")
-    ap.add_argument("--setup-model", nargs="?", const="__channels__", choices=list(IMAGE_MODELS) + ["__channels__"],
-                    metavar="MODEL", help="one-time: cache an image model on Kaggle "
-                    f"({' | '.join(IMAGE_MODELS)}; default: every model the channels use)")
+    ap.add_argument("--setup-model", nargs="?", const="__channels__",
+                    choices=list(IMAGE_MODELS) + list(VIDEO_MODELS) + ["__channels__"],
+                    metavar="MODEL", help="one-time: cache a model on Kaggle "
+                    f"({' | '.join(IMAGE_MODELS + VIDEO_MODELS)}; default: every image model the channels use)")
+    ap.add_argument("--animate", action="store_true",
+                    help="make video clips from the stories' images (Wan2.2 image-to-video)")
     args = ap.parse_args()
 
     user = username()
@@ -300,7 +442,13 @@ if __name__ == "__main__":
              for p in glob.glob(os.path.join(CHANNELS_DIR, "*.json"))})
         for m in wanted:
             setup_model(user, m)
-        print("Now run:  python run_kaggle.py")
+        print("Now run:  python run_kaggle.py" + (" --animate <story>" if args.setup_model in VIDEO_MODELS else ""))
+        sys.exit(0)
+    if args.animate:
+        if args.takes != 1:
+            sys.exit("--takes is for images; clips are made once per scene")
+        if args.download or animate(user, args.stories, args.scenes):
+            download_clips(user)
         sys.exit(0)
     if not args.download:
         if args.scenes and len(args.stories) != 1:

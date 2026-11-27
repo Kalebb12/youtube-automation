@@ -10,6 +10,10 @@ out to black. Subtitles are timed from the narration and burned in. Format comes
 channel profile (story "format" overrides). Background music comes from music/<channel>/
 (see music.py for tracks, moods, volume, ducking, previews).
 
+If a scene has a video clip (images/<story>/clips/scene_XX.mp4, from run_kaggle.py --animate) made
+from its current image, the camera move runs over the clip instead of the still; a clip shorter
+than the scene is filled per the "video" "fill" setting (pingpong / hold / slow).
+
 Usage:
     python assemble.py                      # every story in images/
     python assemble.py joseph_part1         # just one
@@ -17,12 +21,13 @@ Usage:
     python assemble.py --no-music
     python assemble.py --flat               # no depth parallax (plain Ken Burns)
     python assemble.py --transition dissolve --transition-s 1.0
+    python assemble.py --stills             # ignore video clips, use the still images
 """
-import argparse, glob, os, shutil, sys, textwrap
+import argparse, glob, json, os, shutil, sys, textwrap
 import motion
 import music as bgm
 from common import SCENE_LEAD_IN as LEAD_IN, SCENE_TAIL as TAIL
-from common import duration, load_story, run, story_dirs, story_setting
+from common import clip_prompt, duration, file_sha, load_story, run, story_dirs, story_setting, video_settings
 
 # ---------- Look (keep fixed so every video matches) ----------
 FPS = 30
@@ -82,7 +87,23 @@ def write_ass(path, events, w, h, fmt):
 
 
 # ---------- Video ----------
-def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None):
+def scene_clip(story_dir, story, channel, scene, records, video):
+    """The scene's clip path if one exists and was made from the image as it is now, else None."""
+    rec = records.get(str(scene["id"]))
+    path = os.path.join(story_dir, "clips", f"scene_{scene['id']:02d}.mp4")
+    if not rec or not os.path.exists(path) or scene.get("animate") is False:
+        return None
+    img = os.path.join(story_dir, f"scene_{scene['id']:02d}.png")
+    if rec.get("image_sha") != file_sha(img):
+        print(f"  NOTE: scene {scene['id']:02d}'s clip was made from an older image - using the still. "
+              f"Refresh: python run_kaggle.py --animate {story['story']} --scenes {scene['id']}")
+        return None
+    if rec.get("prompt") != clip_prompt(scene, story, channel, video):
+        print(f"  NOTE: scene {scene['id']:02d}'s clip prompt changed since the clip was made (using it anyway)")
+    return path
+
+
+def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None, use_clips=True):
     story, channel = load_story(story_dir)
     sid = os.path.basename(story_dir)
     fmt = story_setting(story, channel, "format", "short")
@@ -121,17 +142,25 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     total = t
 
     # 1. one silent moving clip per scene; all but the last run T longer to overlap the crossfade
+    vid = video_settings(story, channel)
+    rec_path = os.path.join(story_dir, "clips", "clips.json")
+    records = json.load(open(rec_path)) if use_clips and os.path.exists(rec_path) else {}
     clips = []
     for i, (s, length) in enumerate(zip(scenes, lengths)):
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
-        depth = None
-        if mov["parallax"]:
-            depth = motion.depth_map(img, os.path.join(story_dir, "depth", f"scene_{s['id']:02d}.npy"))
         move = motion.move_for(s, i)
+        src = scene_clip(story_dir, story, channel, s, records, vid) if records else None
+        depth, video = None, None
+        if src:
+            frames, rate = motion.load_video(src)
+            video = (frames, rate, vid["fill"], float(vid["speed"]))
+        elif mov["parallax"]:
+            depth = motion.depth_map(img, os.path.join(story_dir, "depth", f"scene_{s['id']:02d}.npy"))
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
-        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov)
+        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, video)
         clips.append(clip)
-        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}", flush=True)
+        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}"
+              + (f"  + video clip ({(len(frames) - 1) / rate:.1f}s, {vid['fill']})" if src else ""), flush=True)
 
     # 2. narration on the same timeline (identical gaps), as one track
     voice = os.path.join(work, "voice.wav")
@@ -179,9 +208,11 @@ if __name__ == "__main__":
     ap.add_argument("--strength", type=float, help="parallax strength (1.0 default)")
     ap.add_argument("--transition", help="crossfade style: fade, dissolve, fadeblack, smoothleft, circleopen, ...")
     ap.add_argument("--transition-s", type=float, help="crossfade length (s)")
+    ap.add_argument("--stills", action="store_true", help="ignore video clips; animate the stills only")
     args = ap.parse_args()
 
     mo = {"parallax": False if args.flat else None, "strength": args.strength,
           "transition": args.transition, "transition_s": args.transition_s}
     for d in story_dirs(args.stories):
-        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo)
+        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo,
+                       use_clips=not args.stills)
