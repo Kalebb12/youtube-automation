@@ -16,6 +16,12 @@ seeds seed, seed+1000, ...; take 1 becomes scene_XX.png, every take goes to take
 for the human to choose from (python pick.py on the laptop). render_job.json can also limit the
 run to some scenes: {"only": {"<story>": [4, 5]}, "takes": 3}.
 
+Character references (FLUX.2 klein only): the laptop uploads approved portraits as
+ref__<channel>__<NAME>.png plus refs_map.json {"<story>": {"<scene id>": [file, ...]}}; those scenes
+are rendered with the portraits as reference images (image=[...]) so faces and clothes match.
+A portrait job (render_job.json "refs": [{channel, name, prompt, seed, takes}], model in "model")
+renders takes to /kaggle/working/refs/<channel>/<NAME>_s<seed>.png - it needs no stories.
+
 Models come from the attached outputs of the one-time cache jobs (kaggle_cache/cache_model.py),
 with Hugging Face in offline mode. If a cache is missing it falls back to downloading (slow).
 """
@@ -52,8 +58,6 @@ def is_story(path):
 
 story_files = [f for f in sorted(glob.glob("/kaggle/input/**/*.json", recursive=True)) if is_story(f)]
 print(f"Found {len(story_files)} story file(s):", *story_files, sep="\n  ")
-if not story_files:
-    sys.exit("No story JSON files found under /kaggle/input")
 
 channels = {}
 for f in glob.glob("/kaggle/input/**/channel__*.json", recursive=True):
@@ -64,8 +68,16 @@ print("Channel profiles:", ", ".join(sorted(channels)) or "none")
 job = {}
 for f in glob.glob("/kaggle/input/**/render_job.json", recursive=True):
     job = json.load(open(f))
-print("Render job:", job or "all scenes, default takes")
+print("Render job:", {k: v for k, v in job.items() if k != "refs"} or "all scenes, default takes")
 TAKE_STEP = 1000
+ref_jobs = job.get("refs") or []
+if not story_files and not ref_jobs:
+    sys.exit("No story JSON files found under /kaggle/input")
+ref_map, REF_DIR = {}, None
+for f in glob.glob("/kaggle/input/**/refs_map.json", recursive=True):
+    ref_map, REF_DIR = json.load(open(f)), os.path.dirname(f)
+if ref_map:
+    print("Character references:", {sid: sum(len(v) for v in m.values()) for sid, m in ref_map.items()})
 
 stories_by_model = {}
 for f in story_files:   # check everything BEFORE loading a model, so a typo doesn't waste GPU time
@@ -76,6 +88,9 @@ for f in story_files:   # check everything BEFORE loading a model, so a typo doe
     if model not in HUB:
         sys.exit(f"{f}: unknown image_model '{model}' (known: {', '.join(HUB)})")
     stories_by_model.setdefault(model, []).append(story)
+if ref_jobs:
+    stories_by_model.setdefault(job.get("model", "flux2-klein"), [])
+    print(f"Portrait job: {len(ref_jobs)} character(s) on {job.get('model', 'flux2-klein')}")
 print("Models needed:", {m: [s["story"] for s in v] for m, v in stories_by_model.items()})
 
 # ---------- Find cached models (before importing diffusers: offline mode is read at import) ----------
@@ -107,6 +122,31 @@ import torch
 assert torch.cuda.is_available(), "No GPU - check enable_gpu in kernel-metadata.json"
 
 
+def _sliced_attention():
+    """The T4 (compute 7.5) has no bf16 flash/memory-efficient attention, so PyTorch uses the plain
+    'math' kernel, which builds the whole attention matrix at once. With reference images the
+    sequence roughly doubles and that matrix needs ~5 GB more than the T4 has (OOM). Computing it in
+    slices of queries gives the same result with a few hundred MB per slice. Only on such GPUs and
+    only for long sequences."""
+    import torch.nn.functional as F
+    if torch.cuda.get_device_capability(0)[0] >= 8:
+        return
+    sdpa, SLICE = F.scaled_dot_product_attention, 1024
+
+    def sliced(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, **kw):
+        L = query.shape[-2]
+        if L <= 2 * SLICE or attn_mask is not None or is_causal or query.dtype != torch.bfloat16:
+            return sdpa(query, key, value, attn_mask=attn_mask, dropout_p=dropout_p, is_causal=is_causal,
+                        scale=scale, **kw)
+        return torch.cat([sdpa(query[..., i:i + SLICE, :], key, value, dropout_p=dropout_p, scale=scale, **kw)
+                          for i in range(0, L, SLICE)], dim=-2)
+    F.scaled_dot_product_attention = sliced
+    print("Attention: sliced (no bf16 memory-efficient kernel on this GPU)", flush=True)
+
+
+_sliced_attention()
+
+
 def pre_read(root):
     """/kaggle/input is fetched lazily and mmap loading reads it in small random chunks (~8 min
     for SDXL). Reading each weight file once, front to back, pulls it into RAM (~30 s)."""
@@ -130,7 +170,7 @@ def load_sdxl(root):
         pipe.vae.enable_slicing()
     pipe.set_progress_bar_config(disable=True)
 
-    def render(prompt, negative, width, height, seed):
+    def render(prompt, negative, width, height, seed, refs=None):    # SDXL takes no reference images
         return pipe(prompt=prompt, negative_prompt=negative, width=width, height=height,
                     num_inference_steps=30, guidance_scale=6.5,
                     generator=torch.Generator("cuda").manual_seed(seed)).images[0]
@@ -147,14 +187,38 @@ def load_flux2_klein(root):
     pipe.enable_model_cpu_offload()      # transformer (7.8 GB) + Qwen3 text encoder (8 GB) > one T4
     pipe.set_progress_bar_config(disable=True)
 
-    def render(prompt, negative, width, height, seed):
-        # distilled 4-step model: no CFG, so no negative prompt
-        return pipe(prompt=prompt, width=width, height=height, guidance_scale=1.0,
+    def render(prompt, negative, width, height, seed, refs=None):
+        # distilled 4-step model: no CFG, so no negative prompt. refs: PIL portraits -> image=[...]
+        extra = {"image": refs} if refs else {}
+        return pipe(prompt=prompt, width=width, height=height, guidance_scale=1.0, **extra,
                     num_inference_steps=4, generator=torch.Generator("cuda").manual_seed(seed)).images[0]
     return pipe, render
 
 
 LOADERS = {"sdxl": load_sdxl, "flux2-klein": load_flux2_klein}
+
+
+REF_AREA = 512 * 768      # each reference adds its own tokens: keep them small (T4 time and memory)
+
+
+def load_ref(name):
+    from PIL import Image
+    img = Image.open(os.path.join(REF_DIR, name)).convert("RGB")
+    k = (REF_AREA / (img.width * img.height)) ** 0.5
+    if k < 1:
+        img = img.resize((max(16, round(img.width * k / 16) * 16), max(16, round(img.height * k / 16) * 16)),
+                         Image.LANCZOS)
+    return img
+
+
+def ref_prompt(prompt, names):
+    """Tell the model what the reference images are for; the prompt still sets pose and scene."""
+    if not names:
+        return prompt
+    which = "; ".join(f"image {k + 1} is the look of the {'first' if k == 0 else 'second'} named person"
+                      for k in range(len(names)))
+    return (f"Character reference images ({which}): keep each person's face, hair, build and clothing "
+            f"exactly as shown, in a new scene and pose. {prompt}")
 
 
 def fill(text, characters):
@@ -174,6 +238,18 @@ for model, stories in stories_by_model.items():
         pre_read(root)
     pipe, render = LOADERS[model](root)
     print(f"Model {model} loaded in {time.time() - t1:.0f}s", flush=True)
+
+    for r in (ref_jobs if model == job.get("model", "flux2-klein") else []):
+        out_dir = os.path.join(OUT_ROOT, "refs", r["channel"])
+        os.makedirs(out_dir, exist_ok=True)
+        w, h = 896, 1152                       # portrait: less tall than a Short, so the face is drawn large
+        for k in range(int(r.get("takes", 3))):
+            seed = r["seed"] + k * TAKE_STEP
+            t2 = time.time()
+            img = render(r["prompt"], "", w, h, seed)
+            img.save(os.path.join(out_dir, f"{r['name']}_s{seed}.png"))
+            print(f"  portrait {r['channel']}/{r['name']} take {k + 1} (seed {seed}, {time.time() - t2:.0f}s)",
+                  flush=True)
 
     for story in stories:
         story_id = story["story"]
@@ -195,13 +271,17 @@ for model, stories in stories_by_model.items():
             seed = s.get("seed", BASE_SEED + s["id"])
             scene = fill(s["image_prompt"], chars)
             prompt = f"{scene}, {style}" if model == "sdxl" else f"{scene}. {style}."
+            ref_files = (ref_map.get(story_id) or {}).get(str(s["id"])) or []
+            refs = [load_ref(f) for f in ref_files] if ref_files and model == "flux2-klein" else None
+            if refs:
+                prompt = ref_prompt(prompt, ref_files)
             scene_negative = f"{negative}, {s['negative']}" if s.get("negative") else negative
             name = f"scene_{s['id']:02d}.png"
             takes = max(int(s.get("takes", 1)), int(job.get("takes", 1)))
             for k in range(takes):
                 take_seed = seed + k * TAKE_STEP
                 t2 = time.time()
-                img = render(prompt, scene_negative, width, height, take_seed)
+                img = render(prompt, scene_negative, width, height, take_seed, refs)
                 if max(hi for _, hi in img.getextrema()) < 8:
                     print(f"  WARNING {name} is black - numeric overflow? (dtype issue)", flush=True)
                 if k == 0:
@@ -210,8 +290,10 @@ for model, stories in stories_by_model.items():
                     os.makedirs(os.path.join(out_dir, "takes"), exist_ok=True)
                     img.save(os.path.join(out_dir, "takes", f"scene_{s['id']:02d}_s{take_seed}.png"))
                 print(f"  saved {name}{f' take {k + 1}/{takes}' if takes > 1 else ''} "
-                      f"(seed {take_seed}, {time.time() - t2:.0f}s)", flush=True)
+                      f"(seed {take_seed}, {time.time() - t2:.0f}s"
+                      f"{', refs ' + '+'.join(f.split('__')[-1][:-4] for f in ref_files) if refs else ''})", flush=True)
             done.append({"id": s["id"], "file": name, "seed": seed, "model": model, "prompt": prompt,
+                         "refs": ref_files if refs else [],
                          "takes": [seed + k * TAKE_STEP for k in range(takes)]})
 
         # Copy the story next to its images so the laptop has narration + images together

@@ -57,7 +57,10 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | `kaggle_cache/cache_model.py` | Kaggle CPU | One-time job **per model**: downloads only the files that model needs (FLUX.2 klein ~16 GB, SDXL ~7 GB) and saves them as job output. `run_kaggle.py` pushes a copy with the `MODEL` line set as `<model>-cache`. |
 | `clip_tokens.py` | laptop | Exact CLIP token counter (stdlib BPE + SDXL's merges.txt) for SDXL's 77-token window. |
 | `pick.py` | laptop | Choose between takes of a scene (`takes/scene_XX_s<seed>.png`); records the seed in `scenes/`. |
-| `voice.py` | laptop | Kokoro TTS (kokoro-onnx, CPU) per scene, voice from the profile. Cached by text+voice+speed. |
+| `takes.py` | laptop | N takes (default 3) of every/some scenes via `run_kaggle.py --takes`, one contact sheet (`takes/sheet.jpg`), choose by number (interactive or `--choose 4=2`); uses `pick.choose()`. |
+| `refs.py` | laptop | Character portraits for FLUX.2 klein reference images: `make` (Kaggle takes), `pick`, `list`. Approved portraits in `refs/<channel>/<NAME>.png` + `.json` (description it was made from) - committed; takes in `refs/<channel>/takes/` (ignored). |
+| `make_episode.py` | laptop | Approved story -> video: renders only missing/stale scenes (retries when Kaggle cancels: `run_kaggle.py` exits 3), stops for human steps (draft, unpicked takes, missing portraits), then voice.py + assemble.py. |
+| `voice.py` | laptop | Kokoro TTS (kokoro-onnx, CPU) per scene, voice from the profile, `pronounce` respellings applied for the voice only. Cached by text+voice+speed. Then listens back (faster-whisper base.en, CPU): word timings -> `audio/scene_XX.words.json` for captions, and lists words that sound different (compared by consonant skeleton). |
 | `assemble.py` | laptop | Per scene a silent moving clip (`motion.py`), xfade crossfades, fade in/out, burned-in subtitles, narration + music (`music.py`), loudness-normalised mp4. |
 | `motion.py` | laptop | Depth parallax (Depth Anything V2 Small, ONNX, CPU; cached per image) + eased camera moves, frames piped into ffmpeg. |
 | `music.py` | laptop | Music: track pool/moods/rotation, layered mix settings, ducking. CLI: `list`, `preview` (audio-only, ~20 s), `set`. |
@@ -91,6 +94,9 @@ python run_kaggle.py [story ...]         # approved stories → generate → dow
 python run_kaggle.py --download          # re-download the last finished run
 python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each
 python pick.py <story> [scene seed]      # list takes / choose one
+python takes.py <story> [--scenes 4 6] [--takes 3] [--no-render] [--choose 4=2]   # contact sheet, choose by number
+python refs.py list|make|pick <story> [NAME seed] [--redo NAME]   # character portraits (references)
+python make_episode.py <story> [--retries 3 --wait 30]   # images (only what's needed) -> voice -> video
 python voice.py [story]                  # narration → images/<story>/audio/
 python assemble.py [story]               # → images/<story>/<story>.mp4
 python music.py list | preview <story> | set <story> [--track f.mp3 --volume-db -16 --start 10 --no-duck]
@@ -120,6 +126,9 @@ Logs for a failed run: kaggle.com → Your Work → Code → `bible-scene-genera
 | `motion` | motion.py, assemble.py | `parallax`, `strength`, `zoom`, `transition` (xfade name), `transition_s`, `fade_in`, `fade_out` |
 | `music_mood` | assemble.py (hint) | what to put in `music/<channel>/` |
 | `music` | music.py, assemble.py | house mix: `pick` (rotate/first), `volume_db`, `fade_in`/`fade_out`, `duck`, `start`, `mood`, `track` |
+| `pronounce` | voice.py | `{"Jochebed": "Yokebed"}` respellings for the voice only; story `pronounce` adds to it |
+| `captions` | assemble.py | `{"words": 6, "highlight": false}`; `highlight` true = gold current word (or an ASS colour) |
+| `references` | run_kaggle.py, make_episode.py | `true` = draw scenes with characters' approved portraits as FLUX.2 klein reference images (`refs.py`) |
 
 Adding a niche = adding a profile. Code changes should never hard-code a niche.
 
@@ -170,7 +179,7 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
   Its problems go back as retry errors; leftovers are printed, the draft still saved. `--no-critic` skips it.
 - A scene may pin its camera move: `"move": "zoom_in" | "zoom_out" | "pan_left" | "pan_right"`
   (default: that cycle, so neighbours never match).
-- Optional per-story overrides of the profile: `image_model`, `motion`, `style`, `negative`, `format`, `voice`, `speed`,
+- Optional per-story overrides of the profile: `image_model`, `motion`, `references`, `captions`, `pronounce`, `style`, `negative`, `format`, `voice`, `speed`,
   `music` (same keys as the profile's `music`; `"track": "none"` = silent). Precedence:
   defaults < channel `music` < story `music` < `assemble.py` flags.
 - `common.validate_story()` is the schema. `script.py` and `run_kaggle.py` both enforce it.
@@ -263,6 +272,15 @@ Never flip a story to `approved` on the user's behalf.
   Free tier ~8000 tokens/minute and one draft uses ~8000 (~4000 of them reasoning), so a retry or the
   critic right after gets 413 "tokens per minute": `call_groq` waits 60 s and retries. The critic runs
   with `reasoning_effort: low`. Groq drafts break image rules most (plain names, swapped roles).
+- faster-whisper's own audio decoder breaks on some PyAV versions (`metadata_errors`); `voice.py`
+  decodes with ffmpeg to 16 kHz floats instead. Whisper spells rare names by sound ("Shifra"), so the
+  pronunciation check compares consonant skeletons (`voice.sound_key`), not spellings.
+- Reference images: the portrait's face is what the model copies. A vague age ("a shepherd youth")
+  gave a bearded David in every portrait; "a sixteen-year-old boy, beardless, ..." fixed it. Portraits
+  render at 896x1152 (face larger than at 768x1344).
+- T4 + bf16 has no memory-efficient attention: PyTorch builds the whole attention matrix. With two
+  reference images that OOMed (5.2 GB extra). `generate.py` slices attention by queries on GPUs with
+  compute < 8 (exact; same result). Don't remove `_sliced_attention()`.
 - Claude: default `claude-opus-5-5` (`CLAUDE_MODEL` to change), effort `high`, server-side
   refusal fallback on. Don't send `temperature` (rejected on current Claude models).
 
@@ -272,13 +290,15 @@ Never flip a story to `approved` on the user's behalf.
 - [x] `voice.py`: Kokoro TTS per scene → `images/<story>/audio/scene_XX.wav`
 - [x] `assemble.py`: depth-parallax camera moves, crossfades, fade in/out, music bed
 - [x] Music tools: pools/moods/rotation, levelling, ducking, fades, `music.py preview`/`set`
-- [x] Captions: burned-in subtitles, timed from TTS durations (Whisper word timings would be tighter)
+- [x] Captions: burned-in subtitles timed from Whisper word timings (optional current-word highlight)
+- [x] Pronunciation check (listen-back) + per-channel `pronounce` respellings
+- [x] `make_episode.py` (one command, Kaggle retries) and `takes.py` (contact sheet, choose by number)
 - [x] Channel profiles; `script.py` drafts stories (Gemini or Claude); draft → approved gate
 - [x] Series continuity: `--continue-from` reuses characters across episodes
 - [ ] Upload via YouTube Data API (private by default, human approves publish)
 - [x] Image model switch: FLUX.2 klein 4B (per-channel `image_model`, per-model caches); SDXL kept
 - [x] Image-focused drafting: structured shots, per-model budgets/rules, channel `image_guidance`
-- [ ] Character reference images with FLUX.2 klein (`image=`) for cross-episode faces
+- [x] Character reference images with FLUX.2 klein (`image=`): `refs.py` portraits, `"references": true`
 - [-] AI video clips per scene (Wan2.2 TI2V-5B): built and run, then DROPPED (2026-11-27) - 10 min of GPU per
   clip even on T4 x2 (six clips 33.5 min, peak 13.9/15 GB), motion too subtle to beat depth parallax.
   Kept in git history at `c69ce33` (see docs/motion.html). Don't re-propose without a new model or GPU.

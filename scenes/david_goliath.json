@@ -10,7 +10,7 @@
   },
   "characters": {
     "GOLIATH": "a giant warrior over nine feet tall, thick black beard, bronze helmet, bronze scale armour, bronze shin guards, a huge bronze-tipped spear with a beam-thick shaft",
-    "DAVID": "a ruddy, beardless shepherd youth about sixteen, curly reddish-brown hair, plain undyed wool tunic with a leather belt, leather sandals, a small leather shepherd's bag at his hip",
+    "DAVID": "a sixteen-year-old boy, beardless, smooth young face, ruddy cheeks, curly reddish-brown hair, undyed wool tunic, leather belt, leather shepherd's bag at his hip",
     "SAUL": "a tall king about fifty, greying black beard, deep-blue robe, simple gold circlet crown",
     "GOLIATH_FALLEN": "a giant warrior lying flat on his face on the ground, arms spread, bronze helmet, bronze scale armour, bronze shin guards"
   },
@@ -86,5 +86,6 @@
       "image_prompt": "{GOLIATH_FALLEN} on the dry stony floor of {VALLEY_OF_ELAH}, seen from the side, his whole huge body stretched out flat, his spear fallen in the dust beside him, a small leather sling lying in the foreground. Wide low shot, late afternoon light, long shadows",
       "seed": 2240
     }
-  ]
+  ],
+  "references": true
 }

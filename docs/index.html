@@ -37,6 +37,8 @@ Works for any niche: each channel is a profile in <code>channels/</code> (<code>
 python run_kaggle.py                                                                     # 1. images (Kaggle GPU)
 python voice.py                                                                          # 2. narration (laptop)
 python assemble.py                                                                       # 3. video (laptop)
+python make_episode.py &lt;story&gt;                                                           # or 1-3 in one go
+python takes.py &lt;story&gt;                                                                  # optional: 3 pictures per scene, you choose
 </code></pre>
 <p>Final video: <code>images/&lt;story&gt;/&lt;story&gt;.mp4</code>.</p>
 <p><strong>Guides:</strong> <a href="making-an-episode.html">making an episode</a> ·
@@ -112,6 +114,8 @@ python assemble.py [story]           # -&gt; images/&lt;story&gt;/&lt;story&gt;.
 <li>Voice and speed come from the channel profile (<code>voice.py --voices</code> lists Kokoro voices;
 <code>--voice am_michael</code> to try one). First run downloads the voice model (~350 MB) once.</li>
 <li>Narration is cached and read from <code>scenes/</code>, so fixing a typo doesn't need a GPU re-run.</li>
+<li><code>voice.py</code> also listens back to each scene (a small speech-recognition model, CPU): it times every word
+for the captions and lists names that came out sounding wrong. Fix one with the profile's <code>pronounce</code> map.</li>
 <li>Each image stays up exactly as long as its narration as a slow camera move with <strong>depth parallax</strong>
 (near things move against the background), <strong>crossfading</strong> into the next, with a fade in from and
 out to black, and burned-in subtitles. Tune with <code>--strength</code>, <code>--transition</code>, <code>--flat</code>. See <a href="motion.html">motion</a>.</li>

@@ -34,6 +34,16 @@ def set_seed(path, scene_id, seed):
         f.write("\n")
 
 
+def choose(story, scene, seed):
+    """Make the take with `seed` the scene's image, and record the seed so re-renders reproduce it."""
+    src = os.path.join(IMAGES_DIR, story, "takes", f"scene_{scene:02d}_s{seed}.png")
+    shutil.copy(src, os.path.join(IMAGES_DIR, story, f"scene_{scene:02d}.png"))
+    # Record the choice in the story (source of truth) and in the rendered copy (so the
+    # stale-image check in voice.py/assemble.py agrees the image matches the story).
+    set_seed(os.path.join(SCENES_DIR, f"{story}.json"), scene, seed)
+    set_seed(os.path.join(IMAGES_DIR, story, "story.json"), scene, seed)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("story")
@@ -55,12 +65,7 @@ def main():
     if args.seed not in takes.get(args.scene, []):
         sys.exit(f"No take with seed {args.seed} for scene {args.scene}. "
                  f"Have: {takes.get(args.scene) or 'none'}")
-    src = os.path.join(IMAGES_DIR, args.story, "takes", f"scene_{args.scene:02d}_s{args.seed}.png")
-    shutil.copy(src, os.path.join(IMAGES_DIR, args.story, f"scene_{args.scene:02d}.png"))
-    # Record the choice in the story (source of truth) and in the rendered copy (so the
-    # stale-image check in voice.py/assemble.py agrees the image matches the story).
-    set_seed(os.path.join(SCENES_DIR, f"{args.story}.json"), args.scene, args.seed)
-    set_seed(os.path.join(IMAGES_DIR, args.story, "story.json"), args.scene, args.seed)
+    choose(args.story, args.scene, args.seed)
     print(f"Scene {args.scene} now uses seed {args.seed} (recorded in scenes/{args.story}.json).\n"
           f"Rebuild the video: python assemble.py {args.story}")
 

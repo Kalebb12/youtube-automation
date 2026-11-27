@@ -347,6 +347,68 @@ def image_problems(story, channel, new_characters=None):
     return errs
 
 
+# ---------- Character reference images (FLUX.2 klein) ----------
+REFS_DIR = os.path.join(HERE, "refs")
+REF_MODELS = ("flux2-klein",)      # models that take reference images
+
+
+# Suffixes that change a body state or clothing, not the person: those variants share the base
+# portrait. Anything else (MOSES_BABY, PHARAOH_DAUGHTER, JACOB_OLD) is its own person/age.
+SAME_PERSON_SUFFIXES = {"FALLEN", "DEAD", "ASLEEP", "SLEEPING", "BOUND", "CHAINED", "STRIPPED", "LYING",
+                        "KNEELING", "PRAYING", "WOUNDED", "WET", "RAGGED", "ARMOURED", "ARMORED", "ROBED",
+                        "CROWNED", "DISGUISED", "BARE", "BAREFOOT", "HOODED", "VEILED", "SEATED"}
+
+
+def ref_base(name, names):
+    """The character whose portrait a variant uses: GOLIATH_FALLEN -> GOLIATH, JOSEPH_STRIPPED -> JOSEPH.
+    Only for body-state/clothing suffixes; PHARAOH_DAUGHTER or MOSES_BABY keep their own portrait."""
+    parts = name.split("_")
+    for k in range(len(parts) - 1, 0, -1):
+        base = "_".join(parts[:k])
+        if base in names and all(p in SAME_PERSON_SUFFIXES for p in parts[k:]):
+            return base
+    return name
+
+
+def ref_path(channel_name, name):
+    return os.path.join(REFS_DIR, channel_name, f"{name}.png")
+
+
+def ref_info(channel_name, name):
+    """The record saved with an approved portrait ({"description", "seed"}), or None."""
+    p = ref_path(channel_name, name)[:-4] + ".json"
+    return json.load(open(p)) if os.path.exists(p) and os.path.exists(ref_path(channel_name, name)) else None
+
+
+def uses_references(story, channel):
+    return bool(story_setting(story, channel, "references", False)) and image_model(story, channel) in REF_MODELS
+
+
+def scene_refs(story, channel, scene):
+    """Portrait names for the characters seen in a scene, in prompt order (max what the model draws)."""
+    chars = story.get("characters", {})
+    out = []
+    for ph in PLACEHOLDER.findall(scene.get("image_prompt", "")):
+        if ph in chars:
+            base = ref_base(ph, chars)
+            if base not in out and ref_info(channel["name"], base):
+                out.append(base)
+    return out[:MODEL_RULES.get(image_model(story, channel), {}).get("max_chars", 2)]
+
+
+def ref_problems(story, channel):
+    """Characters without an approved portrait, or whose description changed since it was made."""
+    chars = story.get("characters", {})
+    missing, stale = [], []
+    for name in sorted({ref_base(n, chars) for n in chars}):
+        info = ref_info(channel["name"], name)
+        if not info:
+            missing.append(name)
+        elif info.get("description") != chars[name]:
+            stale.append(name)
+    return missing, stale
+
+
 # ---------- Stories ----------
 def story_dirs(names):
     """images/<story>/ folders that have been generated, optionally filtered by name."""

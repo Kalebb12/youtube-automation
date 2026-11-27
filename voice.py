@@ -13,8 +13,17 @@ Usage:
 Voice engine, voice id and speed come from the story's channel profile
 (channels/<channel>.json -> "voice"); a story's own "voice" / "speed" override it.
 Cached: a scene is only re-spoken when its text, voice or speed changes.
+
+Pronunciation: the profile's "pronounce" map (story "pronounce" adds to it) respells words for the
+voice only - {"Shiphrah": "Shifrah"} - captions keep the real spelling.
+
+Word timings: each scene is transcribed back (faster-whisper, base.en, CPU, ~3 s per scene) and
+matched to the script, giving every narration word a start/end time in
+images/<story>/audio/scene_XX.words.json; assemble.py times captions from them. The same pass
+checks pronunciation: a word that comes back sounding different (compared by consonant sounds,
+so "Shiphrah" heard as "Shifra" is fine) is listed with a "pronounce" fix to try.
 """
-import argparse, hashlib, os, sys, urllib.request
+import argparse, difflib, hashlib, json, os, re, subprocess, sys, urllib.request
 from common import HERE, duration, load_story, story_dirs, story_voice
 
 MODELS_DIR = os.path.join(HERE, "models")
@@ -37,6 +46,13 @@ def tts():
     return _tts
 
 
+def spoken_text(text, pronounce):
+    """The narration as the voice should say it: whole-word respellings from "pronounce"."""
+    for word, say in sorted(pronounce.items(), key=lambda kv: -len(kv[0])):
+        text = re.sub(rf"(?<![\w']){re.escape(word)}(?![\w'])", say, text)
+    return text
+
+
 def speak(text, voice, speed, lang, out_wav):
     """Returns True if it (re)generated the file, False if the cached one was reused."""
     key = hashlib.sha1(f"{voice}|{speed}|{lang}|{text}".encode()).hexdigest()[:12]
@@ -50,7 +66,84 @@ def speak(text, voice, speed, lang, out_wav):
     return True
 
 
-def voice_story(story_dir, voice_override=None):
+# ---------- Word timings + pronunciation check ----------
+_whisper = None
+def whisper():
+    global _whisper
+    if _whisper is None:
+        os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+        from faster_whisper import WhisperModel
+        print("Loading the speech-recognition model (first time downloads ~140 MB)...", flush=True)
+        _whisper = WhisperModel("base.en", device="cpu", compute_type="int8",
+                                download_root=os.path.join(MODELS_DIR, "whisper"))
+    return _whisper
+
+
+def _audio_16k(path):
+    """Mono 16 kHz float samples via ffmpeg (faster-whisper's own decoder breaks on some PyAV versions)."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32)
+
+
+def _norm(w):
+    return re.sub(r"[^a-z0-9']", "", w.lower().replace("’", "'")).strip("'")
+
+
+def sound_key(w):
+    """Consonant skeleton, so spellings of the same sound match: Shiphrah/Shifra -> sfr,
+    armoured/armored -> armrd, comest/commest -> cmst."""
+    w = _norm(w).replace("'", "").replace("ph", "f").replace("ck", "k").replace("q", "k")
+    if not w:
+        return ""
+    w = re.sub(r"(.)\1+", r"\1", w)
+    return w[0] + re.sub(r"[aeiouhwy]", "", w[1:])
+
+
+def word_timings(text, wav):
+    """[{"w", "s", "e"}] for every word of `text`, plus [(script word, heard word)] that sound different."""
+    segs, _ = whisper().transcribe(_audio_16k(wav), word_timestamps=True, language="en", beam_size=5)
+    heard = [(w.word.strip(), float(w.start), float(w.end)) for seg in segs for w in seg.words if w.word.strip()]
+    script = text.split()
+    a, b = [_norm(w) for w in script], [_norm(h[0]) for h in heard]
+    times = [None] * len(script)
+    odd = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            for k in range(i2 - i1):
+                times[i1 + k] = heard[j1 + k][1:]
+                if tag == "replace" and sound_key(a[i1 + k]) != sound_key(b[j1 + k]):
+                    odd.append((script[i1 + k], heard[j1 + k][0]))
+        elif tag == "replace" and j2 > j1:        # different word counts: spread the heard span evenly
+            s0, e0 = heard[j1][1], heard[j2 - 1][2]
+            for k in range(i2 - i1):
+                times[i1 + k] = (s0 + (e0 - s0) * k / (i2 - i1), s0 + (e0 - s0) * (k + 1) / (i2 - i1))
+            if " ".join(sound_key(w) for w in a[i1:i2]).replace(" ", "") != \
+                    "".join(sound_key(w) for w in b[j1:j2]):
+                odd.append((" ".join(script[i1:i2]), " ".join(h[0] for h in heard[j1:j2])))
+    end = heard[-1][2] if heard else duration(wav)
+    for i in range(len(times)):                   # words the recogniser missed: between their neighbours
+        if times[i] is None:
+            prev = next((times[j][1] for j in range(i - 1, -1, -1) if times[j]), 0.0)
+            nxt = next((times[j][0] for j in range(i + 1, len(times)) if times[j]), end)
+            times[i] = (prev, max(prev, nxt))
+    return [{"w": w, "s": round(t[0], 3), "e": round(t[1], 3)} for w, t in zip(script, times)], odd
+
+
+def timings_for(text, wav, key):
+    """Cached next to the wav (scene_XX.words.json), keyed like the audio."""
+    path = wav[:-4] + ".words.json"
+    if os.path.exists(path):
+        data = json.load(open(path))
+        if data.get("key") == key:
+            return data["words"], [tuple(o) for o in data.get("odd", [])]
+    words, odd = word_timings(text, wav)
+    json.dump({"key": key, "words": words, "odd": odd}, open(path, "w"), indent=1, ensure_ascii=False)
+    return words, odd
+
+
+def voice_story(story_dir, voice_override=None, check=True):
     story, channel = load_story(story_dir)
     if voice_override:
         story = {**story, "voice": voice_override}
@@ -60,17 +153,30 @@ def voice_story(story_dir, voice_override=None):
     audio_dir = os.path.join(story_dir, "audio")
     os.makedirs(audio_dir, exist_ok=True)
     print(f"\n=== {os.path.basename(story_dir)} [{channel['name']}]: voice {voice} ({lang}), speed {speed} ===")
-    total = 0.0
+    pronounce = {**channel.get("pronounce", {}), **story.get("pronounce", {})}
+    total, odd_all = 0.0, []
     for s in story["scenes"]:
         wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
-        made = speak(s["narration"], voice, speed, lang, wav)
+        say = spoken_text(s["narration"], pronounce)
+        made = speak(say, voice, speed, lang, wav)
         d = duration(wav)
         total += d
-        print(f"  scene {s['id']:02d}: {d:4.1f}s {'(new)' if made else '(cached)'}")
+        note = ""
+        if check:
+            key = open(wav + ".key").read() + "|" + hashlib.sha1(s["narration"].encode()).hexdigest()[:8]
+            _, odd = timings_for(s["narration"], wav, key)
+            odd_all += [(s["id"], w, h) for w, h in odd]
+            note = f"  {len(odd)} word(s) to check" if odd else ""
+        print(f"  scene {s['id']:02d}: {d:4.1f}s {'(new)' if made else '(cached)'}{note}", flush=True)
     target = channel.get("target_duration_s")
     print(f"  total narration {total:.1f}s" + (f" (channel target {target}s)" if target else ""))
     if target and total > target * 1.15:
         print(f"  WARNING: {total - target:.0f}s over target - consider trimming the narration")
+    if odd_all:
+        print("  Pronunciation - these came back sounding different. Listen; if a name is wrong, respell it in")
+        print("  the channel's (or story's) \"pronounce\" map, e.g. \"pronounce\": {\"Shiphrah\": \"Shifrah\"}:")
+        for sid, w, h in odd_all:
+            print(f"    scene {sid:02d}: \"{w}\" heard as \"{h}\"")
 
 
 if __name__ == "__main__":
@@ -78,9 +184,11 @@ if __name__ == "__main__":
     ap.add_argument("stories", nargs="*", help="story names (default: all in images/)")
     ap.add_argument("--voice", help="Kokoro voice id (default: from the channel profile)")
     ap.add_argument("--voices", action="store_true", help="list available voices and exit")
+    ap.add_argument("--no-check", action="store_true",
+                    help="skip word timings + pronunciation check (captions fall back to estimated timing)")
     args = ap.parse_args()
     if args.voices:
         print(", ".join(sorted(tts().get_voices())))
         sys.exit(0)
     for d in story_dirs(args.stories):
-        voice_story(d, args.voice)
+        voice_story(d, args.voice, check=not args.no_check)

@@ -113,6 +113,16 @@ the fire is a plain silhouette - no halo).</li>
 if needed.</li>
 </ul>
 <p>Edit anything you like, then set <code>&quot;status&quot;: &quot;approved&quot;</code>. Nothing reaches the GPU until you do.</p>
+<h2 id="steps-3-5-in-one-command">Steps 3-5 in one command<a class="anchor" href="#steps-3-5-in-one-command" aria-label="Link to this section">#</a></h2>
+<pre><code class="language-bash">python make_episode.py fiery_furnace
+python make_episode.py fiery_furnace --retries 4 --wait 45    # more patient with Kaggle
+</code></pre>
+<p>Runs the three steps below in order, using the same scripts. It renders only what's needed (no images: the
+whole story; some missing or changed: just those scenes; all current: skipped). If Kaggle cancels the job or
+drops it from the queue, it waits <code>--wait</code> minutes (default 30) and tries again, up to <code>--retries</code> times
+(default 3). It stops for the human steps rather than guessing: a draft story, takes still to choose
+(<code>pick.py</code>), missing character portraits when references are on. Run it again after each. Watching the
+result is still yours.</p>
 <h2 id="3-render-the-images-kaggle-gpu">3. Render the images (Kaggle GPU)<a class="anchor" href="#3-render-the-images-kaggle-gpu" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python run_kaggle.py fiery_furnace      # or no name: every approved story
 </code></pre>
@@ -124,18 +134,45 @@ the GPU job, polls every 30 s, then downloads <code>images/fiery_furnace/scene_0
 </ul>
 <p>Look at the images. To redo one, add <code>&quot;seed&quot;: 555</code> (any number) to that scene, or adjust its
 <code>image_prompt</code>, and run again.</p>
+<p><strong>Choosing from several pictures.</strong> Instead of one picture per scene you can render three and keep the best:</p>
+<pre><code class="language-bash">python takes.py fiery_furnace                  # 3 pictures of every scene (~1.5 min of GPU each)
+python takes.py fiery_furnace --scenes 4 6     # just these
+python takes.py fiery_furnace --no-render      # choose again from what's already rendered
+python takes.py fiery_furnace --choose 4=2 6=3 # no questions
+</code></pre>
+<p>It renders on Kaggle (retrying if Kaggle cancels), builds one contact sheet,
+<code>images/&lt;story&gt;/takes/sheet.jpg</code> (a row per scene with its narration, pictures numbered 1, 2, 3), opens it,
+and asks for each scene which number to keep; Enter keeps 1. Your choice is recorded as the scene's <code>seed</code>,
+so a later re-render gives the same picture. Three takes cost three times the GPU, so use it for important
+episodes or the scenes that came out wrong.</p>
 <h2 id="4-narration">4. Narration<a class="anchor" href="#4-narration" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python voice.py fiery_furnace
 </code></pre>
 <p>Speaks each scene with the channel's voice (Bible: <code>bm_george</code>, speed 0.95) into
 <code>images/fiery_furnace/audio/</code>. Prints the total length against the channel target. Cached: only
 scenes whose text or voice changed are re-spoken.</p>
+<p>Then it <strong>listens back</strong>: a small speech-recognition model (faster-whisper <code>base.en</code>, CPU, ~3 s a scene,
+~140 MB downloaded once into <code>models/whisper/</code>) transcribes each scene and matches it to the script. That gives:</p>
+<ul>
+<li><strong>Word timings</strong> (<code>audio/scene_XX.words.json</code>), so captions change exactly when the words are said.</li>
+<li><strong>A pronunciation check.</strong> Words are compared by their consonant sounds, so a rare name spelled
+differently but said right (&quot;Shiphrah&quot; heard as &quot;Shifra&quot;) passes, and a wrong sound is listed:</li>
+</ul>
+<pre><code>  Pronunciation - these came back sounding different. ...
+    scene 02: &quot;Jochebed&quot; heard as &quot;Jotchebed&quot;
+</code></pre>
+<p>Listen to that scene. If it's wrong, respell the word for the voice in the channel profile (or one story):
+<code>&quot;pronounce&quot;: {&quot;Jochebed&quot;: &quot;Yokebed&quot;}</code>. Only the voice uses the respelling; captions keep the real
+spelling. Run <code>voice.py</code> again: changed scenes are re-spoken and re-checked. <code>--no-check</code> skips the
+listening pass (captions then fall back to estimated timing).</p>
 <h2 id="5-video">5. Video<a class="anchor" href="#5-video" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python assemble.py fiery_furnace
 </code></pre>
 <p>Each image stays up for its narration plus a short pause, as a slow eased camera move with depth
 parallax (see <a href="motion.html">motion</a>), crossfading into the next scene; the whole video fades in from
-and out to black. Subtitles are burned in (balanced chunks, clear of the Shorts UI), music from
+and out to black. Subtitles are burned in (balanced chunks, clear of the Shorts UI, each shown exactly while
+its words are spoken; with the profile's <code>&quot;captions&quot;: {&quot;highlight&quot;: true}</code> the word being said is also
+coloured gold), music from
 <code>music/bible/</code> is ducked under the voice, and the mix is levelled to -16 LUFS.
 Output: <code>images/fiery_furnace/fiery_furnace.mp4</code> (1080x1920, ~55 s, ~22 MB).</p>
 <p>To pick the music first, audition it in seconds (see <a href="music.html">music</a>):</p>

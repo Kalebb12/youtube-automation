@@ -20,3 +20,6 @@ scenes/dataset-metadata.json
 kaggle.json
 .env
 .kaggle_cache/
+
+# Character portrait takes (approved portraits in refs/<channel>/ ARE committed)
+refs/*/takes/

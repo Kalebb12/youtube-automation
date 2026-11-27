@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#character-portraits">Character portraits (references)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
       <article>
 <h1 id="images">Images<a class="anchor" href="#images" aria-label="Link to this section">#</a></h1>
 <p>Images are most of what a viewer sees, so the pipeline puts as much design into them as into the
@@ -209,9 +209,37 @@ python assemble.py fiery_furnace
 </code></pre>
 <p>Each FLUX.2 klein image takes ~1.5 min of GPU on a T4, so 2 scenes × 3 takes is ~9 min plus ~2 min to load the model.
 The other scenes' images are kept as they are.</p>
+<h2 id="character-portraits">Character portraits (references)<a class="anchor" href="#character-portraits" aria-label="Link to this section">#</a></h2>
+<p>Text descriptions keep characters <em>similar</em>; faces and clothes still drift between scenes and episodes.
+With FLUX.2 klein, each character can have one approved <strong>portrait</strong>, passed to the model as a
+reference image in every scene they appear in. Tested on David and Goliath (2026-11-28): David became the same
+boy in all three of his scenes, and Saul and Goliath matched their portraits.</p>
+<pre><code class="language-bash">python refs.py list david_goliath          # each character: ok / MISSING / STALE
+python refs.py make david_goliath          # Kaggle: 3 portrait takes per missing character (~1.5 min each)
+python refs.py pick david_goliath DAVID 17563    # approve one -> refs/bible/DAVID.png
+</code></pre>
+<p>Then set <code>&quot;references&quot;: true</code> on the story (or the channel profile) and render as usual
+(<code>run_kaggle.py</code>, <code>takes.py</code> or <code>make_episode.py</code>).</p>
+<ul>
+<li><strong>Portraits are reused.</strong> They live in <code>refs/&lt;channel&gt;/&lt;NAME&gt;.png</code> and are committed, so Part 7 of a
+series uses the same Moses as Part 1. Each has a <code>.json</code> with the description it was made from; if you
+change the description later, <code>refs.py list</code> shows it as STALE and <code>make --redo NAME</code> remakes it.</li>
+<li><strong>Variants share a portrait</strong> when only the body state or clothes change (<code>GOLIATH_FALLEN</code>,
+<code>JOSEPH_STRIPPED</code> use <code>GOLIATH</code>/<code>JOSEPH</code>). Different ages or people (<code>MOSES_BABY</code>,
+<code>PHARAOH_DAUGHTER</code>) get their own.</li>
+<li><strong>The portrait wins on looks</strong>, so check its face closely. With a vague age (&quot;a shepherd youth&quot;) all
+three David portraits came out bearded; starting the description with &quot;a sixteen-year-old boy, beardless&quot;
+fixed it. Portraits render at 896x1152 so the face is large.</li>
+<li><strong>Cost:</strong> about 2-2.5 min per scene image instead of ~1.5 (each portrait adds tokens). Portraits are
+resized to about 512x768 before use to keep this down.</li>
+<li><strong>Not used:</strong> on SDXL (no reference images), for characters without an approved portrait (a note is
+printed), and for places.</li>
+</ul>
+<p><strong>Fine-tuning?</strong> Training a character LoRA on Kaggle would be the next step only if portraits stop being
+enough - most likely for someone who ages across a series. So far they are enough, at no training cost.</p>
 <h2 id="fixing-an-image">Fixing an image<a class="anchor" href="#fixing-an-image" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Re-roll: <code>python run_kaggle.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>. Or set <code>&quot;seed&quot;: 555</code> on the scene by hand.</li>
+<li>Re-roll: <code>python takes.py &lt;story&gt; --scenes 5</code> - three pictures on one contact sheet, choose by number. (By hand: <code>python run_kaggle.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>.) Or set <code>&quot;seed&quot;: 555</code> on the scene.</li>
 <li>Adjust the scene's <code>image_prompt</code> directly; keep <code>{NAME}</code> placeholders.</li>
 <li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first). A place changes between scenes: add it to <code>places</code>.</li>
 <li>Then <code>python run_kaggle.py &lt;story&gt;</code> (or <code>--scenes</code> for just the changed ones); <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>

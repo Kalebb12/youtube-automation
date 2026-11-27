@@ -95,6 +95,13 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong>FLUX.2 klein is slow</strong> - the T4 has no native bf16, so it's emulated; 4 steps keep it bearable.
 <strong><code>WARNING scene_XX.png is black</code></strong> - numeric overflow; tell Claude, the dtype may need changing.</p>
 <p><strong>Black images</strong> - fp16 VAE overflow; the pipeline uses <code>madebyollin/sdxl-vae-fp16-fix</code> for this.</p>
+<p><strong><code>CUDA out of memory ... Tried to allocate 5.22 GiB</code></strong> (with character references) - the T4 has no bf16
+memory-efficient attention, so the whole attention matrix was built at once. <code>generate.py</code> now slices it
+(log line <code>Attention: sliced</code>); if you still see this, the job ran an old <code>generate.py</code>.</p>
+<p><strong><code>NOTE ...: no portrait for X</code></strong> - references are on but that character has no approved portrait;
+it renders from text alone. <code>python refs.py make &lt;story&gt;</code>, then <code>pick</code>.</p>
+<p><strong>A character looks wrong in every scene after turning references on</strong> - the portrait is wrong (e.g. a
+beard). Fix the description (exact age first), <code>python refs.py make &lt;story&gt; --redo NAME</code>, pick again.</p>
 <h2 id="laptop-voice-py-assemble-py">Laptop (<code>voice.py</code> / <code>assemble.py</code>)<a class="anchor" href="#laptop-voice-py-assemble-py" aria-label="Link to this section">#</a></h2>
 <p><strong><code>kaggle: No such file or directory</code></strong> - run with the venv active, or call <code>.venv/bin/python</code>;
 <code>run_kaggle.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>
@@ -102,6 +109,15 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong><code>NOTE: image prompts for scenes [...] changed since the images were made</code></strong> - re-render with
 <code>run_kaggle.py</code> if you want the images to match.</p>
 <p><strong><code>WARNING: Ns over target</code></strong> - the narration is longer than the channel's target; trim it.</p>
+<p><strong><code>Pronunciation - these came back sounding different</code></strong> - listen to those scenes. If a word is wrong,
+add a respelling to the profile's <code>pronounce</code> map and run <code>voice.py</code> again. If it sounds right, ignore it
+(the recogniser can mishear unusual words too).</p>
+<p><strong><code>captions: 4/6 scenes timed from the words</code></strong> - some scenes have no word timings (the narration
+changed after <code>voice.py</code> ran, or it ran with <code>--no-check</code>). Run <code>python voice.py &lt;story&gt;</code>, then assemble.</p>
+<p><strong><code>open() got an unexpected keyword argument 'metadata_errors'</code></strong> - a faster-whisper / PyAV version
+mismatch. <code>voice.py</code> avoids it by decoding audio with ffmpeg; if you see it elsewhere, that's the cause.</p>
+<p><strong><code>Kaggle cancelled the job ... Trying again in 30 min</code></strong> (<code>make_episode.py</code>) - normal on busy days;
+it retries on its own. Ctrl+C is safe: rerun later and it picks up where it is.</p>
 <p><strong><code>(no music: add tracks to music/&lt;channel&gt;/ ...)</code></strong> - the pool is empty; the video is narration
 only. <code>python music.py list</code> shows what's found where.</p>
 <p><strong><code>Music track not found</code></strong> - a story's <code>track</code> names a file that isn't in <code>music/&lt;channel&gt;/</code>,

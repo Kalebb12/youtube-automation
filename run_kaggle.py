@@ -15,7 +15,8 @@ Usage:
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
-from common import CHANNELS_DIR, IMAGE_MODELS, image_model, image_problems, load_channel, validate_story
+from common import (CHANNELS_DIR, IMAGE_MODELS, image_model, image_problems, load_channel, ref_path,
+                    ref_problems, scene_refs, uses_references, validate_story)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES_DIR = os.path.join(HERE, "scenes")
@@ -107,6 +108,7 @@ def stage_upload(names, scenes=None, takes=1):
         shutil.copy(path, os.path.join(UPLOAD_DIR, f"{sid}.json"))
     for path in glob.glob(os.path.join(CHANNELS_DIR, "*.json")):
         shutil.copy(path, os.path.join(UPLOAD_DIR, "channel__" + os.path.basename(path)))
+    stage_refs([sid for sid, _ in approved], scenes)
     job = {}
     if scenes:
         sid, path = approved[0]
@@ -123,6 +125,38 @@ def stage_upload(names, scenes=None, takes=1):
         n = sum(len(json.load(open(p))["scenes"]) if not scenes else len(scenes) for _, p in approved)
         print(f"Render job: {job}  (~{n * max(takes, 1) * 1.5:.0f} min of GPU on FLUX.2 klein)")
     return [sid for sid, _ in approved]
+
+
+def stage_refs(story_ids, scenes=None):
+    """Stories with "references": true get their characters' approved portraits uploaded
+    (ref__<channel>__<NAME>.png) and refs_map.json saying which scene uses which."""
+    ref_map = {}
+    for sid in story_ids:
+        story = json.load(open(os.path.join(SCENES_DIR, f"{sid}.json")))
+        channel = load_channel(story["channel"])
+        if not uses_references(story, channel):
+            continue
+        missing, stale = ref_problems(story, channel)
+        if missing:
+            print(f"  NOTE {sid}: no portrait for {', '.join(missing)} - those characters render without a "
+                  f"reference. Make them: python refs.py make {sid}")
+        if stale:
+            print(f"  WARNING {sid}: {', '.join(stale)} changed description since the portrait was made - the "
+                  f"portrait wins on looks. Remake: python refs.py make {sid} --redo {' '.join(stale)}")
+        for sc in story["scenes"]:
+            if scenes and sc["id"] not in scenes:
+                continue
+            files = []
+            for name in scene_refs(story, channel, sc):
+                fn = f"ref__{channel['name']}__{name}.png"
+                shutil.copy(ref_path(channel["name"], name), os.path.join(UPLOAD_DIR, fn))
+                files.append(fn)
+            if files:
+                ref_map.setdefault(sid, {})[str(sc["id"])] = files
+        if sid in ref_map:
+            print(f"  {sid}: character references in {len(ref_map[sid])} scene(s)")
+    if ref_map:
+        json.dump(ref_map, open(os.path.join(UPLOAD_DIR, "refs_map.json"), "w"), indent=2)
 
 
 def models_for(story_ids):
@@ -224,6 +258,7 @@ def upload_scenes(user):
 
 
 STALE_STATUS_MIN = 3   # minutes during which an old run's cancel/error status is ignored
+EXIT_CANCELLED = 3     # exit code for "Kaggle cancelled the job" (make_episode.py retries on it)
 
 
 def wait_for_kernel(ref):
@@ -246,8 +281,9 @@ def wait_for_kernel(ref):
             # Right after a push Kaggle can still report the PREVIOUS version's end state
             pass
         elif "cancel" in status:
-            sys.exit(f"Job was cancelled (on kaggle.com, or Kaggle dropped it from the queue). "
-                     f"Nothing was generated - just run again.")
+            print("Job was cancelled (on kaggle.com, or Kaggle dropped it from the queue). "
+                  "Nothing was generated - just run again.", file=sys.stderr)
+            sys.exit(EXIT_CANCELLED)
         elif "error" in status:
             sys.exit(f"Run failed - open kaggle.com/code/{ref} and check the log")
         time.sleep(30)
