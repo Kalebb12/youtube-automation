@@ -11,6 +11,9 @@ Usage:
     python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
                                          # re-render only scenes 4 and 5, 3 takes each to choose
                                          # from (python pick.py); the other images are kept
+    python run_kaggle.py fiery_furnace --only 4,5         # same as --scenes 4 5
+    python run_kaggle.py fiery_furnace --backend agnes    # render on the Agnes API instead (paid,
+                                         # AGNES_API_KEY in .env; see agnes.py). Default: --backend kaggle
 
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
@@ -32,7 +35,7 @@ CACHE_SIZES = {"sdxl": "~7 GB, ~10 min", "flux2-klein": "~16 GB, ~15-25 min"}
 CACHE_MARKER = "CACHE_OK.json"
 
 
-def find_kaggle():
+def find_kaggle(required=True):
     """Locate the Kaggle CLI even when the project's .venv isn't activated."""
     exe = "kaggle.exe" if os.name == "nt" else "kaggle"
     for c in (os.path.join(os.path.dirname(sys.executable), exe),          # same env as this Python
@@ -40,11 +43,19 @@ def find_kaggle():
               shutil.which("kaggle")):
         if c and os.path.isfile(c) and os.access(c, os.X_OK):
             return c
+    if not required:
+        return None
     sys.exit("Kaggle CLI not found. Either activate the venv (source .venv/bin/activate) "
              "or install it: pip install kaggle")
 
 
-KAGGLE = find_kaggle()
+KAGGLE = find_kaggle(required=False)     # None is fine for --backend agnes; Kaggle paths call require_kaggle()
+
+
+def require_kaggle():
+    global KAGGLE
+    KAGGLE = KAGGLE or find_kaggle()
+    return KAGGLE
 
 
 def sh(*args, check=True):
@@ -67,10 +78,9 @@ def username():
     sys.exit("Kaggle username not found: put kaggle.json in ~/.kaggle/ (see README)")
 
 
-def stage_upload(names, scenes=None, takes=1):
-    """Copy approved (and valid) stories + all channel profiles into UPLOAD_DIR.
-    Profiles are flattened to channel__<name>.json because the dataset upload can't
-    keep sub-folders as folders. Returns the story ids staged."""
+def approved_stories(names):
+    """[(story id, path)] of the approved, valid stories (all, or just `names`). Exits when there
+    are none or one is invalid, so nothing gets rendered by mistake. Used by both backends."""
     approved, skipped, bad = [], [], []
     for path in sorted(glob.glob(os.path.join(SCENES_DIR, "*.json"))):
         sid = os.path.splitext(os.path.basename(path))[0]
@@ -102,6 +112,14 @@ def stage_upload(names, scenes=None, takes=1):
     if not approved:
         sys.exit("No approved stories to generate - nothing sent to the GPU.\n"
                  "Review a draft in scenes/, set \"status\": \"approved\", and run again.")
+    return approved
+
+
+def stage_upload(names, scenes=None, takes=1):
+    """Copy approved (and valid) stories + all channel profiles into UPLOAD_DIR.
+    Profiles are flattened to channel__<name>.json because the dataset upload can't
+    keep sub-folders as folders. Returns the story ids staged."""
+    approved = approved_stories(names)
     shutil.rmtree(UPLOAD_DIR, ignore_errors=True)
     os.makedirs(UPLOAD_DIR)
     for sid, path in approved:
@@ -296,9 +314,17 @@ def download(user):
     before = {}
     for p in glob.glob(os.path.join(IMAGES_DIR, "*", "story.json")):
         before[os.path.basename(os.path.dirname(p))] = json.load(open(p))
-    sh(KAGGLE, "kernels", "output", f"{user}/{KERNEL_SLUG}", "-p", IMAGES_DIR, "--force")
     manifest_path = os.path.join(IMAGES_DIR, "manifest.json")
+    old_manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    sh(require_kaggle(), "kernels", "output", f"{user}/{KERNEL_SLUG}", "-p", IMAGES_DIR, "--force")
     manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    # The job's manifest only covers this run; keep earlier entries (other scenes, other stories,
+    # the agnes backend) so images/manifest.json stays a record of how every image was made.
+    merged = {sid: {e["id"]: e for e in entries} for sid, entries in old_manifest.items()}
+    for sid, done in manifest.items():
+        merged.setdefault(sid, {}).update({e["id"]: {"backend": "kaggle", **e} for e in done})
+    json.dump({sid: [m[i] for i in sorted(m)] for sid, m in merged.items()},
+              open(manifest_path, "w"), indent=2, ensure_ascii=False)
     for sid, done in manifest.items():
         new_path = os.path.join(IMAGES_DIR, sid, "story.json")
         if sid not in before or not os.path.exists(new_path):
@@ -322,13 +348,36 @@ if __name__ == "__main__":
     ap.add_argument("--download", action="store_true", help="only download the last run")
     ap.add_argument("--scenes", nargs="+", type=int, metavar="ID",
                     help="re-render only these scene ids (one story; its other images are kept)")
+    ap.add_argument("--only", metavar="3,5",
+                    help="re-render only these scene ids, comma-separated (one story) - same as --scenes")
+    ap.add_argument("--backend", choices=("kaggle", "agnes"), default="kaggle",
+                    help="kaggle: free Kaggle GPU job (default). agnes: Agnes image API (paid, AGNES_API_KEY)")
     ap.add_argument("--takes", type=int, default=1,
                     help="render each (selected) scene N times with different seeds, to pick from")
     ap.add_argument("--setup-model", nargs="?", const="__channels__", choices=list(IMAGE_MODELS) + ["__channels__"],
                     metavar="MODEL", help="one-time: cache an image model on Kaggle "
                     f"({' | '.join(IMAGE_MODELS)}; default: every model the channels use)")
     args = ap.parse_args()
+    if args.only:
+        if args.scenes:
+            sys.exit("Use --only 4,5 or --scenes 4 5, not both")
+        try:
+            args.scenes = sorted({int(x) for x in args.only.split(",") if x.strip()})
+        except ValueError:
+            sys.exit(f"--only takes scene ids separated by commas, e.g. --only 3,5 (got {args.only!r})")
 
+    if args.backend == "agnes":
+        if args.download or args.setup_model:
+            sys.exit("--download and --setup-model are Kaggle-only (agnes saves images as it goes)")
+        if args.scenes and len(args.stories) != 1:
+            sys.exit("--only/--scenes needs exactly one story: python run_kaggle.py <story> --only 4,5 --backend agnes")
+        if not 1 <= args.takes <= 6:
+            sys.exit("--takes must be 1-6")
+        import agnes
+        agnes.run([sid for sid, _ in approved_stories(args.stories)], args.scenes, args.takes)
+        sys.exit(0)
+
+    require_kaggle()
     user = username()
     if args.setup_model:
         wanted = [args.setup_model] if args.setup_model != "__channels__" else sorted(
@@ -340,7 +389,7 @@ if __name__ == "__main__":
         sys.exit(0)
     if not args.download:
         if args.scenes and len(args.stories) != 1:
-            sys.exit("--scenes needs exactly one story: python run_kaggle.py <story> --scenes 4 5")
+            sys.exit("--scenes/--only needs exactly one story: python run_kaggle.py <story> --scenes 4 5")
         if not 1 <= args.takes <= 6:
             sys.exit("--takes must be 1-6 (each take costs ~1.5 min of GPU on FLUX.2 klein)")
         stories = stage_upload(args.stories, args.scenes, args.takes)  # refuses if none approved

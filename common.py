@@ -447,3 +447,20 @@ def filled_prompt(scene, story):
     for name, desc in {**story.get("characters", {}), **story.get("places", {})}.items():
         text = text.replace("{" + name + "}", desc)
     return text
+
+
+def scenes_to_render(story):
+    """[] = all current; None = render everything; else the scene ids that are missing or stale."""
+    d = os.path.join(IMAGES_DIR, story["story"])
+    rec = os.path.join(d, "story.json")
+    if not os.path.exists(rec):
+        return None
+    rendered = {s["id"]: s for s in json.load(open(rec))["scenes"]}
+    rstory = json.load(open(rec))
+    todo = []
+    for s in story["scenes"]:
+        old = rendered.get(s["id"])
+        if not os.path.exists(os.path.join(d, f"scene_{s['id']:02d}.png")) or not old \
+                or filled_prompt(old, rstory) != filled_prompt(s, story) or old.get("seed") != s.get("seed"):
+            todo.append(s["id"])
+    return None if len(todo) == len(story["scenes"]) else todo

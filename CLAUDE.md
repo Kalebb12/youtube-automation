@@ -18,7 +18,8 @@ The first channel is `bible` (Bible stories); `horror` exists as a second exampl
 recurring cost, flag it before making it. **Exception, chosen by the user:** `script.py
 --provider claude` is paid (~$0.05-0.10 per draft, billed to the user's Anthropic org via the
 `ant auth login` profile); Gemini's free tier stays available and is the default unless
-`LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0.
+`LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0. Likewise `--backend agnes` (images from the
+Agnes API, billed per image) is opt-in; `--backend kaggle` stays the default.
 
 ## Architecture
 
@@ -53,6 +54,7 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | `channels/<name>.json` | — | Channel profile: narrator persona/tone, story rules, quote policy, image `style`/`negative`, voice, format, target duration, music mood. |
 | `script.py` | laptop | Stage 0. Gemini, Groq or Claude (`--provider`, schema-constrained JSON) drafts `scenes/<id>.json` from a brief, optional `--passage` (KJV via bible-api.com), `--source-file`, `--continue-from <prev episode>`. Validates (incl. word budget); retries with the errors. |
 | `run_kaggle.py` | laptop | Controller. Stages **approved** stories + channel profiles, uploads, pushes the GPU job, polls, downloads. No AI here. |
+| `agnes.py` | laptop | `--backend agnes` image renderer (Agnes API, `agnes-image-2.5-flash`): same outputs as Kaggle (`scene_XX.png`, takes, `story.json`, `images/manifest.json`), retries, skips current scenes. |
 | `kaggle_sd/generate.py` | Kaggle GPU | Groups stories by image model (`flux2-klein` / `sdxl`), loads each once from its cache, renders every scene with its channel's style. |
 | `kaggle_cache/cache_model.py` | Kaggle CPU | One-time job **per model**: downloads only the files that model needs (FLUX.2 klein ~16 GB, SDXL ~7 GB) and saves them as job output. `run_kaggle.py` pushes a copy with the `MODEL` line set as `<model>-cache`. |
 | `clip_tokens.py` | laptop | Exact CLIP token counter (stdlib BPE + SDXL's merges.txt) for SDXL's 77-token window. |
@@ -92,7 +94,8 @@ python script.py --channel horror --brief "a lighthouse keeper hears knocking fr
 python run_kaggle.py --setup-model [flux2-klein|sdxl]   # ONE TIME per model: cache it on Kaggle
 python run_kaggle.py [story ...]         # approved stories → generate → download
 python run_kaggle.py --download          # re-download the last finished run
-python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each
+python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each (--only 4,5 = --scenes 4 5)
+python run_kaggle.py <story> --backend agnes [--only 3,5]  # images from the Agnes API instead (paid)
 python pick.py <story> [scene seed]      # list takes / choose one
 python takes.py <story> [--scenes 4 6] [--takes 3] [--no-render] [--choose 4=2]   # contact sheet, choose by number
 python refs.py list|make|pick <story> [NAME seed] [--redo NAME]   # character portraits (references)
@@ -105,6 +108,26 @@ kaggle kernels status <user>/bible-scene-generator   # check a job manually
 ```
 
 Logs for a failed run: kaggle.com → Your Work → Code → `bible-scene-generator`.
+
+## Backends
+
+Where images are rendered: `--backend kaggle|agnes` on `run_kaggle.py` and `make_episode.py`
+(default `kaggle`; `takes.py` and `refs.py` are Kaggle only).
+
+- **kaggle**: the GPU job above. Free; same seed + prompt + style = same image.
+- **agnes** (`agnes.py`): `POST https://apihub.agnes-ai.com/v1/images/generations`, `AGNES_API_KEY` from `.env`,
+  model `agnes-image-2.5-flash` (`AGNES_MODEL`), `size` tier `1K` (`AGNES_SIZE`), `ratio` `9:16`/`16:9` from the
+  format. `response_format` and reference `image` (data URIs) go **inside a literal `extra_body` object** - top
+  level is an error (per agnes-ai.com/en/docs/agnes-image-25-flash). No seed or negative prompt: the scene seed is
+  only recorded (it names takes for `pick.py`), so a re-render gives a different picture.
+  Retries 408/429/5xx/network errors (backoff 10 s, 20 s; `Retry-After` honoured), 3 attempts per image, then
+  exits 4 with a message suggesting `--backend kaggle --only <id>`. **Never fall back to Kaggle silently.**
+  Skips scenes that are rendered and current (`common.scenes_to_render`); `--only 3,5` forces them. It writes
+  `story.json` + manifest after every scene, so a failure keeps the finished ones.
+- `images/manifest.json` is cumulative across runs and backends: entries per story, per scene id, with `prompt`,
+  `refs`, `model`, `backend`, `seconds`, `seed`, `takes` (agnes adds `size`, `ratio`). `download()` merges each
+  Kaggle run into it instead of letting the job's last-run manifest replace it.
+- `run_kaggle.py` only needs the kaggle CLI on Kaggle paths (`require_kaggle()`), so agnes works without it.
 
 ## Channel profiles
 
@@ -295,6 +318,7 @@ Never flip a story to `approved` on the user's behalf.
 - [x] `make_episode.py` (one command, Kaggle retries) and `takes.py` (contact sheet, choose by number)
 - [x] Channel profiles; `script.py` drafts stories (Gemini or Claude); draft → approved gate
 - [x] Series continuity: `--continue-from` reuses characters across episodes
+- [x] Second image backend: Agnes API (`--backend agnes`, paid, opt-in)
 - [ ] Upload via YouTube Data API (private by default, human approves publish)
 - [x] Image model switch: FLUX.2 klein 4B (per-channel `image_model`, per-model caches); SDXL kept
 - [x] Image-focused drafting: structured shots, per-model budgets/rules, channel `image_guidance`

@@ -5,6 +5,7 @@ Runs ON YOUR LAPTOP. One command from an approved story to a finished video:
 
     python make_episode.py david_goliath
     python make_episode.py moses_part02 --retries 4 --wait 45     # patient with Kaggle
+    python make_episode.py moses_part02 --backend agnes           # images from the Agnes API (paid)
 
 Each stage is the normal script (run_kaggle.py, voice.py, assemble.py), so anything can still be
 rerun alone. What it adds:
@@ -17,7 +18,7 @@ rerun alone. What it adds:
 Watching the finished video before it goes anywhere is still yours.
 """
 import argparse, glob, json, os, subprocess, sys, time
-from common import IMAGES_DIR, SCENES_DIR, filled_prompt, load_channel, ref_problems, uses_references
+from common import IMAGES_DIR, SCENES_DIR, load_channel, ref_problems, scenes_to_render, uses_references
 from run_kaggle import EXIT_CANCELLED
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,23 +29,6 @@ def run(*args):
     return subprocess.run([sys.executable, *args], cwd=HERE).returncode
 
 
-def scenes_to_render(story):
-    """[] = all current; None = render everything; else the scene ids that are missing or stale."""
-    d = os.path.join(IMAGES_DIR, story["story"])
-    rec = os.path.join(d, "story.json")
-    if not os.path.exists(rec):
-        return None
-    rendered = {s["id"]: s for s in json.load(open(rec))["scenes"]}
-    rstory = json.load(open(rec))
-    todo = []
-    for s in story["scenes"]:
-        old = rendered.get(s["id"])
-        if not os.path.exists(os.path.join(d, f"scene_{s['id']:02d}.png")) or not old \
-                or filled_prompt(old, rstory) != filled_prompt(s, story) or old.get("seed") != s.get("seed"):
-            todo.append(s["id"])
-    return None if len(todo) == len(story["scenes"]) else todo
-
-
 def unpicked(story):
     """Scenes rendered with several takes whose choice hasn't been made (pick.py records a seed)."""
     d = os.path.join(IMAGES_DIR, story["story"], "takes")
@@ -53,10 +37,11 @@ def unpicked(story):
             and glob.glob(os.path.join(d, f"scene_{s['id']:02d}_s*.png"))]
 
 
-def render(sid, scenes, retries, wait, takes=1):
-    """run_kaggle.py for a story (some scenes / several takes), retrying when Kaggle cancels."""
+def render(sid, scenes, retries, wait, takes=1, backend="kaggle"):
+    """run_kaggle.py for a story (some scenes / several takes), retrying when Kaggle cancels.
+    backend "agnes" retries inside agnes.py and never falls back to Kaggle by itself."""
     args = ["run_kaggle.py", sid] + (["--scenes", *map(str, scenes)] if scenes else []) \
-        + (["--takes", str(takes)] if takes > 1 else [])
+        + (["--takes", str(takes)] if takes > 1 else []) + (["--backend", backend] if backend != "kaggle" else [])
     for attempt in range(1, retries + 2):
         code = run(*args)
         if code == 0:
@@ -74,6 +59,8 @@ def main():
     ap.add_argument("--retries", type=int, default=3, help="times to retry when Kaggle cancels (default 3)")
     ap.add_argument("--wait", type=int, default=30, help="minutes between retries (default 30)")
     ap.add_argument("--no-music", action="store_true")
+    ap.add_argument("--backend", choices=("kaggle", "agnes"), default="kaggle",
+                    help="where images are rendered: kaggle (free GPU, default) or agnes (paid API)")
     a = ap.parse_args()
 
     path = os.path.join(SCENES_DIR, f"{a.story}.json")
@@ -96,11 +83,11 @@ def main():
 
     todo = scenes_to_render(story)
     if todo is None:
-        print("\n[1/3] Images: rendering the whole story on Kaggle")
-        render(a.story, None, a.retries, a.wait)
+        print(f"\n[1/3] Images: rendering the whole story on {a.backend.capitalize()}")
+        render(a.story, None, a.retries, a.wait, backend=a.backend)
     elif todo:
-        print(f"\n[1/3] Images: scenes {todo} are missing or out of date - rendering just those")
-        render(a.story, todo, a.retries, a.wait)
+        print(f"\n[1/3] Images: scenes {todo} are missing or out of date - rendering just those ({a.backend})")
+        render(a.story, todo, a.retries, a.wait, backend=a.backend)
     else:
         print("\n[1/3] Images: all current - skipped")
     story = json.load(open(path))          # pick.py / downloads may have changed it

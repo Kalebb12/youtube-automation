@@ -278,6 +278,7 @@ for model, stories in stories_by_model.items():
             scene_negative = f"{negative}, {s['negative']}" if s.get("negative") else negative
             name = f"scene_{s['id']:02d}.png"
             takes = max(int(s.get("takes", 1)), int(job.get("takes", 1)))
+            t_scene = time.time()
             for k in range(takes):
                 take_seed = seed + k * TAKE_STEP
                 t2 = time.time()
@@ -292,7 +293,8 @@ for model, stories in stories_by_model.items():
                 print(f"  saved {name}{f' take {k + 1}/{takes}' if takes > 1 else ''} "
                       f"(seed {take_seed}, {time.time() - t2:.0f}s"
                       f"{', refs ' + '+'.join(f.split('__')[-1][:-4] for f in ref_files) if refs else ''})", flush=True)
-            done.append({"id": s["id"], "file": name, "seed": seed, "model": model, "prompt": prompt,
+            done.append({"id": s["id"], "file": name, "seed": seed, "model": model, "backend": "kaggle",
+                         "seconds": round(time.time() - t_scene, 1), "prompt": prompt,
                          "refs": ref_files if refs else [],
                          "takes": [seed + k * TAKE_STEP for k in range(takes)]})
 

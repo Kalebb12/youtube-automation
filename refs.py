@@ -77,6 +77,7 @@ def cmd_make(sid, redo):
     jobs = [{"channel": channel["name"], "name": n, "prompt": portrait_prompt(chars[n], channel),
              "seed": 10000 + zlib.crc32(n.encode()) % 80000, "takes": TAKES} for n in names]
     print(f"Portraits to make: {', '.join(names)} ({TAKES} takes each, ~{len(names) * TAKES * 1.5:.0f} min of GPU)")
+    rk.require_kaggle()
     shutil.rmtree(rk.UPLOAD_DIR, ignore_errors=True)
     os.makedirs(rk.UPLOAD_DIR)
     for p in glob.glob(os.path.join(rk.CHANNELS_DIR, "*.json")):
