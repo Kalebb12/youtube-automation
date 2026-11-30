@@ -1,7 +1,8 @@
 # Story video pipeline
 
 Brief in, narrated YouTube Short out: an LLM (Gemini free tier or Claude) drafts the story, you
-approve it, Kaggle's free GPU paints the images (FLUX.2 klein), and your laptop adds narration,
+approve it, the Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback),
+and your laptop adds narration,
 parallax camera moves, crossfades, subtitles and music. Niche-agnostic: each channel is a profile
 in `channels/`.
 

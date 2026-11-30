@@ -112,7 +112,7 @@
         }
       ],
       "beat": 2,
-      "seed": 1236
+      "seed": 3236
     },
     {
       "id": 3,
@@ -135,7 +135,7 @@
         }
       ],
       "beat": 3,
-      "seed": 2237
+      "seed": 4237
     },
     {
       "id": 4,
@@ -230,7 +230,7 @@
       ],
       "beat": 5,
       "era": "wilderness",
-      "seed": 2240
+      "seed": 4240
     }
   ],
   "previous": "moses_part02",

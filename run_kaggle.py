@@ -1,20 +1,20 @@
 """
-Runs ON YOUR LAPTOP. Uploads APPROVED stories in ./scenes (plus the channel profiles
-in ./channels) to Kaggle, starts the GPU job, waits for it, and downloads the images.
+Runs ON YOUR LAPTOP. The image controller (the name is historical): renders APPROVED stories in ./scenes
+on the default backend, Agnes (agnes.py, AGNES_API_KEY in .env), or - the fallback for when Agnes's
+free API becomes paid - on Kaggle: uploads the stories and channel profiles, starts the GPU job, waits,
+downloads. The default comes from IMAGE_BACKEND in .env (agnes|kaggle), else agnes.
 
 Usage:
+    python run_kaggle.py                 # all approved stories (only missing / out-of-date scenes)
+    python run_kaggle.py joseph_part1    # only these (must be approved)
+    python run_kaggle.py fiery_furnace --only 4,5 --takes 3
+                                         # re-render only scenes 4 and 5 (= --scenes 4 5), 3 takes each to
+                                         # choose from (python pick.py); the other images are kept
+    python run_kaggle.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead of Agnes
+  Kaggle only:
     python run_kaggle.py --setup-model   # ONE TIME per model: cache the image models the channels use
     python run_kaggle.py --setup-model flux2-klein    # (or a specific one: sdxl | flux2-klein)
-    python run_kaggle.py                 # all approved stories: upload, run, download
-    python run_kaggle.py joseph_part1    # only these (must be approved)
     python run_kaggle.py --download      # just download the latest finished run
-    python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
-                                         # re-render only scenes 4 and 5, 3 takes each to choose
-                                         # from (python pick.py); the other images are kept
-    python run_kaggle.py fiery_furnace --only 4,5         # same as --scenes 4 5
-    python run_kaggle.py fiery_furnace --backend kaggle   # render on the Kaggle GPU instead of Agnes
-                                         # Default backend: agnes (AGNES_API_KEY in .env; see agnes.py),
-                                         # or IMAGE_BACKEND=kaggle in .env. --download/--setup-model are Kaggle.
 
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """

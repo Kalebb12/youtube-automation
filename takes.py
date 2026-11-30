@@ -1,16 +1,18 @@
 """
 Runs ON YOUR LAPTOP. Render several pictures of every scene and choose the one to keep.
 
-    python takes.py david_goliath                 # 3 takes of every scene on Kaggle, then choose
+    python takes.py david_goliath                 # 3 takes of every scene (Agnes), then choose
     python takes.py david_goliath --scenes 2 5    # just these scenes
-    python takes.py david_goliath --takes 4       # 2-6 takes (each ~1.5 min of GPU on FLUX.2 klein)
+    python takes.py david_goliath --takes 4       # 2-6 takes
+    python takes.py david_goliath --backend kaggle   # render the takes on the Kaggle GPU instead
     python takes.py david_goliath --no-render     # choose again from takes already rendered
     python takes.py david_goliath --choose 1=2 4=3   # no questions: scene 1 take 2, scene 4 take 3
 
 After rendering it builds one contact sheet, images/<story>/takes/sheet.jpg (a row per scene with
 its narration, takes numbered 1, 2, 3...), opens it, and asks for each scene which number to keep
-(Enter keeps take 1). Choosing records the take's seed in scenes/<story>.json (like pick.py), so a
-later re-render reproduces it. Kaggle cancellations are retried like make_episode.py.
+(Enter keeps take 1). Choosing records the take's seed in scenes/<story>.json (like pick.py); on Kaggle a
+later re-render reproduces it, on Agnes (no seeds) the seed only names the take. Kaggle cancellations are
+retried like make_episode.py.
 Then: python make_episode.py <story>   (or voice.py + assemble.py).
 """
 import argparse, json, os, shutil, subprocess, sys, textwrap
@@ -70,6 +72,8 @@ def main():
     ap.add_argument("--takes", type=int, default=3, help="pictures per scene, 2-6 (default 3)")
     ap.add_argument("--no-render", action="store_true", help="don't render; choose from existing takes")
     ap.add_argument("--choose", nargs="+", metavar="SCENE=TAKE", help="choose without questions, e.g. 1=2 4=3")
+    ap.add_argument("--backend", choices=("agnes", "kaggle"),
+                    help="where takes are rendered (default IMAGE_BACKEND from .env, else agnes)")
     ap.add_argument("--retries", type=int, default=3, help="retries when Kaggle cancels (default 3)")
     ap.add_argument("--wait", type=int, default=30, help="minutes between retries (default 30)")
     a = ap.parse_args()
@@ -88,9 +92,9 @@ def main():
     if not a.no_render and not a.choose:
         if story.get("status") != "approved":
             sys.exit(f"{a.story} is still a draft - approve it first (only approved stories are rendered)")
-        print(f"Rendering {a.takes} takes of {len(wanted)} scene(s) "
-              f"(~{len(wanted) * a.takes * 1.5:.0f} min of GPU on FLUX.2 klein)...")
-        render(a.story, [s["id"] for s in wanted] if a.scenes else None, a.retries, a.wait, takes=a.takes)
+        print(f"Rendering {a.takes} takes of {len(wanted)} scene(s)...")
+        render(a.story, [s["id"] for s in wanted] if a.scenes else None, a.retries, a.wait, takes=a.takes,
+               backend=a.backend)
         story = json.load(open(path))
         wanted = [s for s in story["scenes"] if not a.scenes or s["id"] in a.scenes]
 

@@ -3,7 +3,8 @@ Runs ON YOUR LAPTOP. Character portraits for FLUX.2 klein reference images: one 
 per character keeps faces and clothes the same in every scene and every episode of a series.
 
     python refs.py list <story>                   # each character: portrait ok / missing / stale
-    python refs.py make <story>                   # Kaggle: 3 portrait takes per character still missing
+    python refs.py make <story>                   # 3 portrait takes per character still missing (Agnes)
+    python refs.py make <story> --backend kaggle  # ... on the Kaggle GPU (FLUX.2 klein) instead
     python refs.py make <story> --redo DAVID      # remake these too (e.g. after changing a description)
     python refs.py pick <story> DAVID 41234       # approve a take -> refs/<channel>/DAVID.png
 
@@ -12,8 +13,9 @@ committed, so later episodes reuse them. Takes are in refs/<channel>/takes/ (not
 Variants that only change a body state or clothing (GOLIATH_FALLEN, JOSEPH_STRIPPED) use the base
 character's portrait; others (MOSES_BABY, PHARAOH_DAUGHTER) get their own.
 
-Turn references on per channel or story with "references": true; run_kaggle.py then uploads the
-portraits and each scene is drawn with its characters' portraits as reference images.
+Turn references on per channel or story with "references": true; each scene is then drawn with its
+characters' portraits as reference images (Agnes sends them with the request; Kaggle uploads them for
+FLUX.2 klein).
 """
 import argparse, glob, json, os, shutil, sys, zlib
 from common import REFS_DIR, char_desc, image_model, load_channel, ref_base, ref_info, ref_path, ref_problems, SCENES_DIR
@@ -55,12 +57,35 @@ def cmd_list(sid):
                                         if takes and state != "ok" else ""))
 
 
-def cmd_make(sid, redo):
+def make_agnes(jobs, channel):
+    """Portrait takes from the Agnes image API (3:4, so the face is drawn large)."""
+    import agnes
+    key = agnes.api_key()
+    model, size = agnes.settings()
+    takes_dir = os.path.join(REFS_DIR, channel["name"], "takes")
+    for j in jobs:
+        body = {"model": model, "prompt": j["prompt"], "size": size, "ratio": "3:4",
+                "extra_body": {"response_format": "b64_json"}}
+        for k in range(j["takes"]):
+            seed = j["seed"] + k * 1000
+            label = f"{j['name']} take {k + 1}/{j['takes']}"
+            try:
+                raw, secs = agnes.generate(key, body, label)
+                wh = agnes.save_png(raw, os.path.join(takes_dir, f"{j['name']}_s{seed}.png"))
+            except agnes.AgnesError as e:
+                sys.exit(f"Agnes failed on portrait {label}: {e}\n"
+                         f"  Takes made so far are kept in refs/{channel['name']}/takes/. Try again later, "
+                         f"or: python refs.py make <story> --backend kaggle")
+            print(f"  saved {label} ({wh[0]}x{wh[1]}, {secs:.0f}s)", flush=True)
+
+
+def cmd_make(sid, redo, backend=None):
     story, channel = load(sid)
     if story.get("status") != "approved":
         sys.exit(f"{sid} is a draft - approve it first (portraits use its character descriptions)")
+    backend = backend or rk.default_backend()
     model = image_model(story, channel)
-    if model != "flux2-klein":
+    if backend == "kaggle" and model != "flux2-klein":
         sys.exit(f"{sid} uses {model}; reference images need flux2-klein")
     missing, stale = ref_problems(story, channel)
     unknown = set(redo) - set(bases(story))
@@ -76,7 +101,10 @@ def cmd_make(sid, redo):
     chars = story["characters"]
     jobs = [{"channel": channel["name"], "name": n, "prompt": portrait_prompt(char_desc(chars[n]), channel),
              "seed": 10000 + zlib.crc32(n.encode()) % 80000, "takes": TAKES} for n in names]
-    print(f"Portraits to make: {', '.join(names)} ({TAKES} takes each, ~{len(names) * TAKES * 1.5:.0f} min of GPU)")
+    print(f"Portraits to make: {', '.join(names)} ({TAKES} takes each, {backend})")
+    if backend == "agnes":
+        make_agnes(jobs, channel)
+        return done_message(sid, channel, jobs)
     rk.require_kaggle()
     shutil.rmtree(rk.UPLOAD_DIR, ignore_errors=True)
     os.makedirs(rk.UPLOAD_DIR)
@@ -99,7 +127,12 @@ def cmd_make(sid, redo):
         shutil.move(f, os.path.join(takes_dir, os.path.basename(f)))
         got += 1
     shutil.rmtree(os.path.join(rk.IMAGES_DIR, "refs"), ignore_errors=True)
-    print(f"\n{got} portrait takes in refs/{channel['name']}/takes/. Look at them, then approve one per character:")
+    print(f"\n{got} portrait takes from Kaggle.")
+    done_message(sid, channel, jobs)
+
+
+def done_message(sid, channel, jobs):
+    print(f"\nPortrait takes are in refs/{channel['name']}/takes/. Look at them, then approve one per character:")
     for j in jobs:
         seeds = [str(j["seed"] + k * 1000) for k in range(TAKES)]
         print(f"  python refs.py pick {sid} {j['name']} <{' | '.join(seeds)}>")
@@ -121,7 +154,7 @@ def cmd_pick(sid, name, seed):
     json.dump({"description": char_desc(story["characters"][name]), "seed": int(seed), "story": sid},
               open(dst[:-4] + ".json", "w"), indent=2, ensure_ascii=False)
     print(f"{name}: portrait approved -> {os.path.relpath(dst)}" + (" (replaced the old one)" if old else ""))
-    print("Re-render scenes to use it: python run_kaggle.py " + sid)
+    print(f"Re-render scenes to use it: python run_kaggle.py {sid} --only <ids>   (or make_episode.py {sid})")
 
 
 if __name__ == "__main__":
@@ -131,6 +164,7 @@ if __name__ == "__main__":
     m = sub.add_parser("make")
     m.add_argument("story")
     m.add_argument("--redo", nargs="+", default=[], metavar="NAME", help="remake these portraits too")
+    m.add_argument("--backend", choices=("agnes", "kaggle"), help="default IMAGE_BACKEND from .env, else agnes")
     p = sub.add_parser("pick")
     p.add_argument("story")
     p.add_argument("name")
@@ -139,6 +173,6 @@ if __name__ == "__main__":
     if args.cmd == "list":
         cmd_list(args.story)
     elif args.cmd == "make":
-        cmd_make(args.story, args.redo)
+        cmd_make(args.story, args.redo, args.backend)
     else:
         cmd_pick(args.story, args.name, args.seed)

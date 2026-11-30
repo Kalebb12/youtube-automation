@@ -1,17 +1,17 @@
 """
 Runs ON YOUR LAPTOP. One command from an approved story to a finished video:
 
-    images (Agnes or Kaggle) -> narration + pronunciation check -> video
+    images (Agnes; Kaggle as fallback) -> narration + pronunciation check -> video
 
     python make_episode.py david_goliath
-    python make_episode.py moses_part02 --retries 4 --wait 45     # patient with Kaggle
     python make_episode.py moses_part02 --backend kaggle          # images from the Kaggle GPU instead of Agnes
+    python make_episode.py moses_part02 --backend kaggle --retries 4 --wait 45     # patient with Kaggle
 
 Each stage is the normal script (run_kaggle.py, voice.py, assemble.py), so anything can still be
 rerun alone. What it adds:
   - only renders what's needed: no images -> the whole story; some missing or out of date (prompt or
     seed changed) -> just those scenes (--scenes); all current -> skipped;
-  - if Kaggle cancels or drops the job from its queue, waits --wait minutes and tries again
+  - on Kaggle, if it cancels or drops the job from its queue, waits --wait minutes and tries again
     (--retries times) instead of giving up;
   - stops for the human steps instead of guessing: a draft story, scenes rendered with takes that
     still need choosing (pick.py), character portraits missing when references are on (refs.py).
@@ -37,9 +37,13 @@ def unpicked(story):
             and glob.glob(os.path.join(d, f"scene_{s['id']:02d}_s*.png"))]
 
 
-def render(sid, scenes, retries, wait, takes=1, backend="kaggle"):
-    """run_kaggle.py for a story (some scenes / several takes), retrying when Kaggle cancels.
-    backend "agnes" retries inside agnes.py and never falls back to Kaggle by itself."""
+def render(sid, scenes, retries, wait, takes=1, backend=None):
+    """run_kaggle.py for a story (some scenes / several takes). backend None = the default (IMAGE_BACKEND,
+    else agnes). Agnes retries inside agnes.py and never falls back to Kaggle by itself; Kaggle
+    cancellations are retried here."""
+    if backend is None:
+        from run_kaggle import default_backend
+        backend = default_backend()
     args = ["run_kaggle.py", sid] + (["--scenes", *map(str, scenes)] if scenes else []) \
         + (["--takes", str(takes)] if takes > 1 else []) + ["--backend", backend]
     for attempt in range(1, retries + 2):

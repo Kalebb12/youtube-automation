@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#backends">Backends (Kaggle or Agnes)</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#character-portraits">Character portraits (references)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#backends">Backends (Agnes, Kaggle fallback)</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#character-portraits">Character portraits (references)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
       <article>
 <h1 id="images">Images<a class="anchor" href="#images" aria-label="Link to this section">#</a></h1>
 <p>Images are most of what a viewer sees, so the pipeline puts as much design into them as into the
@@ -81,17 +81,18 @@ prompt, and per-model rules are checked before anything reaches the GPU.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Each model is cached once on Kaggle by its own CPU-only notebook:</p>
+<p>The image models above are the Kaggle fallback; Agnes uses its own <code>agnes-image-2.5-flash</code>. Each model is
+cached once on Kaggle by its own CPU-only notebook:</p>
 <pre><code class="language-bash">python run_kaggle.py --setup-model flux2-klein    # or: sdxl, or no name = every model the channels use
 </code></pre>
 <p><code>run_kaggle.py</code> only attaches the caches the approved stories need, and refuses to start if one
 is missing. One Kaggle job can render stories from channels on different models: <code>generate.py</code>
 groups them and loads each model once.</p>
-<h2 id="backends">Backends (Kaggle or Agnes)<a class="anchor" href="#backends" aria-label="Link to this section">#</a></h2>
-<p>Where the images are made: <code>--backend</code> on <code>run_kaggle.py</code> and <code>make_episode.py</code>.
-The default is <code>agnes</code>; put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code> to change it.
-Everything after (narration, video) is the same either way. <code>takes.py</code>, <code>refs.py</code>,
-<code>--download</code> and <code>--setup-model</code> use Kaggle.</p>
+<h2 id="backends">Backends (Agnes, Kaggle fallback)<a class="anchor" href="#backends" aria-label="Link to this section">#</a></h2>
+<p>Where the images are made: <code>--backend</code> on <code>run_kaggle.py</code>, <code>make_episode.py</code>,
+<code>takes.py</code> and <code>refs.py make</code>. <strong>Agnes is the renderer while its API is free.</strong> If it
+becomes paid, put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code>: Kaggle's free GPU is the (weaker) substitute.
+Everything after (narration, video) is the same either way. <code>--download</code> and <code>--setup-model</code> are Kaggle only.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr><th></th><th><code>kaggle</code></th><th><code>agnes</code> (default)</th></tr>
@@ -240,11 +241,11 @@ python assemble.py fiery_furnace
 The other scenes' images are kept as they are.</p>
 <h2 id="character-portraits">Character portraits (references)<a class="anchor" href="#character-portraits" aria-label="Link to this section">#</a></h2>
 <p>Text descriptions keep characters <em>similar</em>; faces and clothes still drift between scenes and episodes.
-With FLUX.2 klein, each character can have one approved <strong>portrait</strong>, passed to the model as a
-reference image in every scene they appear in. Tested on David and Goliath (2026-11-28): David became the same
+Each character can have one approved <strong>portrait</strong>, passed to the model as a reference image in every
+scene they appear in (Agnes gets it with the request; on Kaggle it needs FLUX.2 klein). Tested on David and Goliath (2026-11-28): David became the same
 boy in all three of his scenes, and Saul and Goliath matched their portraits.</p>
 <pre><code class="language-bash">python refs.py list david_goliath          # each character: ok / MISSING / STALE
-python refs.py make david_goliath          # Kaggle: 3 portrait takes per missing character (~1.5 min each)
+python refs.py make david_goliath          # 3 portrait takes per missing character (Agnes, 3:4, ~13 s each)
 python refs.py pick david_goliath DAVID 17563    # approve one -> refs/bible/DAVID.png
 </code></pre>
 <p>Then set <code>&quot;references&quot;: true</code> on the story (or the channel profile) and render as usual

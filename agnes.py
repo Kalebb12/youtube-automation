@@ -1,10 +1,11 @@
 """
-Runs ON YOUR LAPTOP. The "agnes" image backend: renders approved stories through the Agnes API
-(OpenAI-compatible, https://apihub.agnes-ai.com/v1) instead of a Kaggle GPU job.
+Runs ON YOUR LAPTOP. The image renderer (default backend): renders approved stories through the Agnes
+API (OpenAI-compatible, https://apihub.agnes-ai.com/v1). The Kaggle GPU job is the fallback for when
+the free Agnes API becomes paid (--backend kaggle, or IMAGE_BACKEND=kaggle in .env).
 
-    python run_kaggle.py --backend agnes moses_part03            # missing / out-of-date scenes only
-    python run_kaggle.py --backend agnes moses_part03 --only 3,5 # re-render these scenes
-    python make_episode.py moses_part03 --backend agnes
+    python run_kaggle.py moses_part03             # missing / out-of-date scenes only
+    python run_kaggle.py moses_part03 --only 3,5  # re-render these scenes
+    python make_episode.py moses_part03           # images -> voice -> video
 
 Same inputs and outputs as the Kaggle renderer: approved stories from scenes/, the channel's style,
 character portraits when "references" is on; out come images/<story>/scene_XX.png (takes in

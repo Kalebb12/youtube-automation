@@ -16,10 +16,14 @@
     "Neutral and respectful toward all faiths; no denominational claims."
   ],
   "max_quotes": 1,
-  "quote_translations": ["KJV", "ASV", "WEB"],
+  "quote_translations": [
+    "KJV",
+    "ASV",
+    "WEB"
+  ],
   "passage_translation": "kjv",
   "image_model": "flux2-klein",
-  "style": "flat 2D storybook illustration, simple shapes, soft gouache texture, limited warm earthy palette, clean outlines, minimal facial detail, ancient Middle East setting, clear foreground and background layers",
+  "style": "high-detail 2D animated feature film concept art, stylised but anatomically proportioned characters, natural eye size, defined faces with clear cheekbones and expressive brows, rich painterly shading with soft cel-shaded gradients, detailed fabric folds and coarse wool weave texture, embroidered hems, warm rim light and volumetric dusk light, cinematic composition, crisp clean linework, characters rendered with the same detail as the background",
   "negative": "text, watermark, logo, signature, photorealistic, 3d render, modern clothing, modern buildings, blurry, low quality, detailed faces, extra fingers, extra limbs, deformed hands, cluttered background",
   "image_guidance": [
     "Period-accurate ancient Near East only: robes, tunics, head cloths, sandals, tents, stone, clay, flocks; nothing modern.",
@@ -286,7 +290,7 @@
     }
   },
   "visual": {
-    "style_text": "hand-painted graphic-novel illustration for adults, grounded proportions, earthy ochre, umber and olive palette, warm oil-lamp light and deep shadow, visible brushwork, cinematic composition",
+    "style_text": "high-detail 2D animated feature film concept art, stylised but anatomically proportioned characters, natural eye size, defined faces with clear cheekbones and expressive brows, rich painterly shading with soft cel-shaded gradients, detailed fabric folds and coarse wool weave texture, embroidered hems, warm rim light and volumetric dusk light, cinematic composition, crisp clean linework, characters rendered with the same detail as the background",
     "people_text": "olive- to brown-skinned Semitic, Egyptian and Nubian people as the setting calls for, dark hair and dark eyes, varied real faces and builds, weathered skin on working people",
     "forbidden_text": "plain undyed linen and wool, hand-made clay, wood, leather, bronze and stone objects, bare walls and surfaces with no writing or symbols, light only from the sun, moon, fire and clay oil lamps, everyone modestly dressed",
     "era_text": {
@@ -299,7 +303,32 @@
       "first_century": "first-century Judea under Rome: wool tunics and mantles, fringed prayer shawls, Herodian limestone houses and stairs, stone water jars, wooden fishing boats on Galilee, Roman soldiers in red wool and iron helmets"
     },
     "default_era": "patriarchs",
-    "era_by_book": {"Genesis": "patriarchs", "Exodus": "egypt", "Leviticus": "wilderness", "Numbers": "wilderness", "Deuteronomy": "wilderness", "Joshua": "israel", "Judges": "israel", "Ruth": "israel", "1 Samuel": "israel", "2 Samuel": "israel", "1 Kings": "israel", "2 Kings": "israel", "1 Chronicles": "israel", "2 Chronicles": "israel", "Jonah": "israel", "Esther": "babylon_persia", "Daniel": "babylon_persia", "Ezra": "babylon_persia", "Nehemiah": "babylon_persia", "Matthew": "first_century", "Mark": "first_century", "Luke": "first_century", "John": "first_century", "Acts": "first_century"},
+    "era_by_book": {
+      "Genesis": "patriarchs",
+      "Exodus": "egypt",
+      "Leviticus": "wilderness",
+      "Numbers": "wilderness",
+      "Deuteronomy": "wilderness",
+      "Joshua": "israel",
+      "Judges": "israel",
+      "Ruth": "israel",
+      "1 Samuel": "israel",
+      "2 Samuel": "israel",
+      "1 Kings": "israel",
+      "2 Kings": "israel",
+      "1 Chronicles": "israel",
+      "2 Chronicles": "israel",
+      "Jonah": "israel",
+      "Esther": "babylon_persia",
+      "Daniel": "babylon_persia",
+      "Ezra": "babylon_persia",
+      "Nehemiah": "babylon_persia",
+      "Matthew": "first_century",
+      "Mark": "first_century",
+      "Luke": "first_century",
+      "John": "first_century",
+      "Acts": "first_century"
+    },
     "default_refs": [],
     "era_refs": {},
     "max_refs": 4

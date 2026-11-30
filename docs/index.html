@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Story video pipeline (Kaggle free GPU + your laptop + Gemini or Claude) · Story pipeline docs</title>
+  <title>Story video pipeline (Agnes images + your laptop + Gemini or Claude) · Story pipeline docs</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,12 +29,13 @@
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-time-setup">One-time setup</a></li><li><a href="#0-draft-a-story-script-py">0. Draft a story — script.py</a></li><li><a href="#1-images-run-kaggle-py">1. Images — run_kaggle.py</a></li><li><a href="#2-narration-voice-py-3-video-assemble-py">2. Narration — voice.py  ·  3. Video — assemble.py</a></li><li><a href="#story-file">Story file</a></li><li><a href="#new-channel-niche">New channel / niche</a></li></ul></nav>
       <article>
-<h1 id="story-video-pipeline-kaggle-free-gpu-your-laptop-gemini-or-claude">Story video pipeline (Kaggle free GPU + your laptop + Gemini or Claude)<a class="anchor" href="#story-video-pipeline-kaggle-free-gpu-your-laptop-gemini-or-claude" aria-label="Link to this section">#</a></h1>
-<p>Brief in, narrated YouTube Short out. Drafts come from Gemini (free) or Claude (paid).
+<h1 id="story-video-pipeline-kaggle-free-gpu-your-laptop-gemini-or-claude">Story video pipeline (Agnes images + your laptop + Gemini or Claude)<a class="anchor" href="#story-video-pipeline-kaggle-free-gpu-your-laptop-gemini-or-claude" aria-label="Link to this section">#</a></h1>
+<p>Brief in, narrated YouTube Short out. Drafts come from Gemini (free) or Claude (paid); images from the Agnes
+image API (free for now), with Kaggle's free GPU as the fallback if Agnes becomes paid.
 Works for any niche: each channel is a profile in <code>channels/</code> (<code>bible.json</code> and <code>horror.json</code> included).</p>
 <pre><code>python script.py --channel bible --passage &quot;Daniel 3:13-28&quot; --brief &quot;the fiery furnace&quot; # 0. draft
 #   read scenes/&lt;id&gt;.json, fix it, set &quot;status&quot;: &quot;approved&quot;                              #    YOU review
-python run_kaggle.py                                                                     # 1. images (Kaggle GPU)
+python run_kaggle.py                                                                     # 1. images (Agnes)
 python voice.py                                                                          # 2. narration (laptop)
 python assemble.py                                                                       # 3. video (laptop)
 python make_episode.py &lt;story&gt;                                                           # or 1-3 in one go
@@ -46,6 +47,11 @@ python takes.py &lt;story&gt;                                                   
 <a href="how-it-works.html">how it works</a></p>
 <h2 id="one-time-setup">One-time setup<a class="anchor" href="#one-time-setup" aria-label="Link to this section">#</a></h2>
 <ol>
+<li><strong>Images (Agnes):</strong> create an API key at agnes-ai.com and put <code>AGNES_API_KEY=...</code> in <code>.env</code>.
+That's all the image setup needed while Agnes is free.</li>
+<li>Install everything: <code>pip install -r requirements.txt</code> (and <code>sudo apt install ffmpeg</code> if you don't have it)</li>
+<li><strong>Fallback, only if Agnes becomes paid - Kaggle's free GPU</strong> (then put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code>):
+<ol>
 <li>Create an account at kaggle.com.</li>
 <li><strong>Verify your phone number</strong>: Settings -&gt; Phone verification. (GPU and internet don't work without this.)</li>
 <li>Settings -&gt; API -&gt; <strong>Create New Token</strong>. This downloads <code>kaggle.json</code>.</li>
@@ -55,12 +61,13 @@ python takes.py &lt;story&gt;                                                   
 <li>Mac/Linux: <code>~/.kaggle/kaggle.json</code> then run <code>chmod 600 ~/.kaggle/kaggle.json</code></li>
 </ul>
 </li>
-<li>Install everything: <code>pip install -r requirements.txt</code> (and <code>sudo apt install ffmpeg</code> if you don't have it)</li>
 <li>Check it works: <code>kaggle kernels list --mine</code> (should print without errors)</li>
 <li><strong>Cache the image model on Kaggle (once):</strong> <code>python run_kaggle.py --setup-model</code>
 A CPU-only Kaggle job (no GPU hours) downloads only the files the channels' image model needs
 (FLUX.2 klein 4B: ~16 GB; SDXL: ~7 GB) and saves them as its output. Never needed again unless
 you add a model.</li>
+</ol>
+</li>
 <li><strong>Drafting model (pick one or both):</strong>
 <ul>
 <li>Gemini (free): create a key at https://aistudio.google.com/apikey and put <code>GEMINI_API_KEY=...</code> in <code>.env</code></li>
@@ -94,16 +101,16 @@ problems listed, up to 3 tries.</li>
 then change <code>&quot;status&quot;: &quot;draft&quot;</code> to <code>&quot;status&quot;: &quot;approved&quot;</code>. <code>script.py</code> won't overwrite an approved
 story without <code>--force</code>.</p>
 <h2 id="1-images-run-kaggle-py">1. Images — <code>run_kaggle.py</code><a class="anchor" href="#1-images-run-kaggle-py" aria-label="Link to this section">#</a></h2>
-<pre><code>python run_kaggle.py                 # every approved story
+<pre><code>python run_kaggle.py                 # every approved story (Agnes; only missing / out-of-date scenes)
 python run_kaggle.py joseph_part1    # just these (must be approved)
-python run_kaggle.py --download      # re-download the last finished run
+python run_kaggle.py joseph_part1 --backend kaggle   # fallback: the Kaggle GPU
 </code></pre>
 <ul>
-<li>Only <code>&quot;status&quot;: &quot;approved&quot;</code> stories are uploaded; drafts are listed as skipped. With nothing
-approved, nothing is sent to Kaggle. Approved stories are validated first.</li>
-<li>The channel profiles go up with them, so each story gets its channel's look (<code>style</code>/<code>negative</code>).</li>
-<li>Refuses to start if the model cache doesn't exist (run <code>--setup-model</code> first).</li>
-<li>FLUX.2 klein on the free T4: ~90 s to load, ~90 s per image (6 scenes ≈ 10 min). Images land in
+<li>Only <code>&quot;status&quot;: &quot;approved&quot;</code> stories are rendered; drafts are listed as skipped. Approved stories are validated first.</li>
+<li>Each story gets its channel's look (<code>style</code>). Agnes: ~13 s per image, one request per scene.
+See <a href="images.html#backends">backends</a>.</li>
+<li>Kaggle (fallback): refuses to start if the model cache doesn't exist (<code>--setup-model</code> first);
+<code>--download</code> re-downloads the last run. FLUX.2 klein on the free T4: ~90 s to load, ~90 s per image (6 scenes ≈ 10 min). Images land in
 <code>images/&lt;story&gt;/</code>.</li>
 </ul>
 <h2 id="2-narration-voice-py-3-video-assemble-py">2. Narration — <code>voice.py</code>  ·  3. Video — <code>assemble.py</code><a class="anchor" href="#2-narration-voice-py-3-video-assemble-py" aria-label="Link to this section">#</a></h2>
