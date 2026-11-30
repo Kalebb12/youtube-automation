@@ -12,8 +12,9 @@ Usage:
                                          # re-render only scenes 4 and 5, 3 takes each to choose
                                          # from (python pick.py); the other images are kept
     python run_kaggle.py fiery_furnace --only 4,5         # same as --scenes 4 5
-    python run_kaggle.py fiery_furnace --backend agnes    # render on the Agnes API instead (paid,
-                                         # AGNES_API_KEY in .env; see agnes.py). Default: --backend kaggle
+    python run_kaggle.py fiery_furnace --backend kaggle   # render on the Kaggle GPU instead of Agnes
+                                         # Default backend: agnes (AGNES_API_KEY in .env; see agnes.py),
+                                         # or IMAGE_BACKEND=kaggle in .env. --download/--setup-model are Kaggle.
 
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
@@ -94,6 +95,10 @@ def approved_stories(names):
             skipped.append(sid)
             continue
         errs = validate_story(story)
+        if not errs:
+            import checks                     # story-engine stories: failed checks block rendering
+            if checks.is_engine_story(story):
+                errs = checks.run(story, load_channel(story["channel"]))
         if errs:
             bad.append((sid, errs))
         else:
@@ -342,6 +347,16 @@ def download(user):
     print(f"\nImages saved in {IMAGES_DIR}")
 
 
+def default_backend():
+    """IMAGE_BACKEND from .env (agnes|kaggle), else agnes."""
+    from common import load_dotenv
+    load_dotenv()
+    b = os.environ.get("IMAGE_BACKEND", "agnes").strip().lower()
+    if b not in ("agnes", "kaggle"):
+        sys.exit(f"IMAGE_BACKEND must be agnes or kaggle (got {b!r})")
+    return b
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stories", nargs="*", help="only these approved stories (default: all approved)")
@@ -350,8 +365,9 @@ if __name__ == "__main__":
                     help="re-render only these scene ids (one story; its other images are kept)")
     ap.add_argument("--only", metavar="3,5",
                     help="re-render only these scene ids, comma-separated (one story) - same as --scenes")
-    ap.add_argument("--backend", choices=("kaggle", "agnes"), default="kaggle",
-                    help="kaggle: free Kaggle GPU job (default). agnes: Agnes image API (paid, AGNES_API_KEY)")
+    ap.add_argument("--backend", choices=("kaggle", "agnes"),
+                    help="agnes: Agnes image API (default, AGNES_API_KEY). kaggle: Kaggle GPU job. "
+                         "Default from IMAGE_BACKEND in .env, else agnes")
     ap.add_argument("--takes", type=int, default=1,
                     help="render each (selected) scene N times with different seeds, to pick from")
     ap.add_argument("--setup-model", nargs="?", const="__channels__", choices=list(IMAGE_MODELS) + ["__channels__"],
@@ -366,6 +382,8 @@ if __name__ == "__main__":
         except ValueError:
             sys.exit(f"--only takes scene ids separated by commas, e.g. --only 3,5 (got {args.only!r})")
 
+    if args.backend is None:
+        args.backend = "kaggle" if (args.download or args.setup_model) else default_backend()
     if args.backend == "agnes":
         if args.download or args.setup_model:
             sys.exit("--download and --setup-model are Kaggle-only (agnes saves images as it goes)")

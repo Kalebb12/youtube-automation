@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#1-draft-the-script">1. Draft the script</a></li><li><a href="#2-review-it-required">2. Review it (required)</a></li><li><a href="#3-render-the-images-kaggle-gpu">3. Render the images (Kaggle GPU)</a></li><li><a href="#4-narration">4. Narration</a></li><li><a href="#5-video">5. Video</a></li><li><a href="#6-watch-it-before-it-goes-anywhere">6. Watch it before it goes anywhere</a></li><li><a href="#fixing-things-later">Fixing things later</a></li><li><a href="#series-the-next-part">Series: the next part</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#story-engine">The story engine (research, beats, script)</a></li><li><a href="#1-draft-the-script">1. Draft the script</a></li><li><a href="#2-review-it-required">2. Review it (required)</a></li><li><a href="#3-render-the-images-kaggle-gpu">3. Render the images</a></li><li><a href="#4-narration">4. Narration</a></li><li><a href="#5-video">5. Video</a></li><li><a href="#6-watch-it-before-it-goes-anywhere">6. Watch it before it goes anywhere</a></li><li><a href="#fixing-things-later">Fixing things later</a></li><li><a href="#series-the-next-part">Series: the next part</a></li></ul></nav>
       <article>
 <h1 id="making-an-episode-start-to-finish">Making an episode, start to finish<a class="anchor" href="#making-an-episode-start-to-finish" aria-label="Link to this section">#</a></h1>
 <p>Worked example (a real run): <strong>Shadrach, Meshach and Abednego in the fiery furnace</strong>
@@ -70,6 +70,42 @@
 </table></div>
 <p>One-time setup before your first episode: see <a href="index.html#one-time-setup">Overview &amp; setup</a>, including
 <code>python run_kaggle.py --setup-model</code> (caches the image model on Kaggle).</p>
+<h2 id="story-engine">The story engine (research, beats, script)<a class="anchor" href="#story-engine" aria-label="Link to this section">#</a></h2>
+<p>The engine writes scripts that tell a gripping story - hook, tension, turns, payoff - instead of reading
+verses. It may draw on more than the passage, but every sentence is labelled with where it comes from, and
+nothing may contradict scripture. The one-pass drafter in step 1 below still works as before.</p>
+<pre><code class="language-bash">python script.py init joseph/part1 --channel bible --passage &quot;Genesis 37:1-11&quot; --title &quot;Joseph's Dreams&quot;
+#   fill in stories/joseph/part1/research.md
+python script.py beats joseph/part1        # pass 1: the beat sheet -&gt; stories/joseph/part1/beats.json
+python script.py write joseph/part1        # pass 2: the script -&gt; scenes/joseph_part1.json (draft)
+python checks.py joseph_part1 --approve    # after you have read it against the passage
+python prompting.py joseph_part1 --print   # style-bible prompts -&gt; images/joseph_part1/render_jobs.json
+</code></pre>
+<ol>
+<li><strong>Research file</strong> (you write it): scripture notes, history and culture notes with source links,
+tradition notes with exact sources (&quot;Book of Jasher 6:...&quot;), the angle that will hook people, and things NOT to say.
+The header lines set <code>passage</code>, <code>channel</code>, <code>format</code> (short or long) and
+<code>previous</code> (the last episode, for a series). The passage is fetched once and cached in <code>sources.json</code>.</li>
+<li><strong>Beat sheet</strong>: an ordered list of beats, each with a job (hook, stakes, turn, reveal, payoff, tease; long
+episodes also cold_open, title, rewind, act, text_check), the emotion, the source tiers it uses and its verses. It is
+checked: right first and last beat, a turn at least every 30-60 s, verses inside the passage, no tradition or history
+the research file doesn't give. Edit <code>beats.json</code> by hand if you like; <code>write</code> uses it as it is
+(<code>--redo-beats</code> makes a new one).</li>
+<li><strong>Script</strong>: each scene's narration is split into segments, each with a tier: <code>scripture</code> (with its verse),
+<code>history</code> or <code>tradition</code> (with its exact source, also listed in <code>sources_used</code>; tradition is attributed
+out loud) and <code>drama</code> (the storyteller's colour, never a new event, never words for God).
+Then the same model checks the script against the passage and the research file, and each picture against its narration.</li>
+</ol>
+<p>The structure comes from the channel profile (<code>engine.formats</code>). <strong>Short</strong> (45-60 s, 120-150 words): a
+crisis in the first line, stakes, escalation, the turn, a payoff that loops back to the hook. <strong>Long</strong> (8-14:30,
+1,200-2,100 words): a cold open on the most intense moment, the title, a rewind, three acts, &quot;What the text actually
+says&quot; (scripture vs tradition, 60-90 s) and a tease for the next episode.</p>
+<p>Put 2-3 hand-written scripts you're proud of in <code>examples/bible/*.md</code> - every draft is shown them as the bar to
+match - and anything learned from earlier episodes in <code>examples/bible/lessons.md</code>.</p>
+<p><strong>Checks</strong> (<code>checks.py</code>; failures block approval and rendering): quoted words are in the cached passage word
+for word; tradition segments say where they come from; drama never puts words in God's mouth; image prompts never show
+God's or Jesus's face; no kid-style words or studio/style names; every <code>{NAME}</code> exists; the narration fits the
+format's word budget; scene 1 doesn't open with a chapter reference.</p>
 <h2 id="1-draft-the-script">1. Draft the script<a class="anchor" href="#1-draft-the-script" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">source .venv/bin/activate
 python script.py --provider claude --channel bible \
@@ -115,24 +151,28 @@ if needed.</li>
 <p>Edit anything you like, then set <code>&quot;status&quot;: &quot;approved&quot;</code>. Nothing reaches the GPU until you do.</p>
 <h2 id="steps-3-5-in-one-command">Steps 3-5 in one command<a class="anchor" href="#steps-3-5-in-one-command" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python make_episode.py fiery_furnace
-python make_episode.py fiery_furnace --retries 4 --wait 45    # more patient with Kaggle
+python make_episode.py fiery_furnace --backend kaggle --retries 4 --wait 45   # on Kaggle, more patient
 </code></pre>
-<p>Runs the three steps below in order, using the same scripts. It renders only what's needed (no images: the
-whole story; some missing or changed: just those scenes; all current: skipped). If Kaggle cancels the job or
+<p>Runs the three steps below in order, using the same scripts. Images come from the Agnes API by default
+(<code>--backend kaggle</code> or <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code> for the Kaggle GPU). It renders only what's needed (no images: the
+whole story; some missing or changed: just those scenes; all current: skipped). On Kaggle, if it cancels the job or
 drops it from the queue, it waits <code>--wait</code> minutes (default 30) and tries again, up to <code>--retries</code> times
 (default 3). It stops for the human steps rather than guessing: a draft story, takes still to choose
 (<code>pick.py</code>), missing character portraits when references are on. Run it again after each. Watching the
 result is still yours.</p>
-<h2 id="3-render-the-images-kaggle-gpu">3. Render the images (Kaggle GPU)<a class="anchor" href="#3-render-the-images-kaggle-gpu" aria-label="Link to this section">#</a></h2>
-<pre><code class="language-bash">python run_kaggle.py fiery_furnace      # or no name: every approved story
+<h2 id="3-render-the-images-kaggle-gpu">3. Render the images<a class="anchor" href="#3-render-the-images-kaggle-gpu" aria-label="Link to this section">#</a></h2>
+<pre><code class="language-bash">python run_kaggle.py fiery_furnace      # or no name: every approved story (Agnes API, the default)
+python run_kaggle.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead
 </code></pre>
 <ul>
-<li>Uploads the approved story plus the channel profiles, attaches the cached image model, starts
+<li>Agnes (default): one API request per scene, saved as it goes; scenes already rendered and current are skipped.
+No seeds, so a re-render gives a new picture. See <a href="images.html#backends">Backends</a>.</li>
+<li>Kaggle: uploads the approved story plus the channel profiles, attaches the cached image model, starts
 the GPU job, polls every 30 s, then downloads <code>images/fiery_furnace/scene_01.png ...</code>.</li>
-<li>FLUX.2 klein on the T4: ~90 s to load, ~90 s per image (bf16 is emulated on the T4).</li>
+<li>Kaggle, FLUX.2 klein on the T4: ~90 s to load, ~90 s per image (bf16 is emulated on the T4).</li>
 <li>If it sits in <code>queued</code> for a long time, see <a href="troubleshooting.html#job-stuck-in-queued">troubleshooting</a>.</li>
 </ul>
-<p>Look at the images. To redo one, add <code>&quot;seed&quot;: 555</code> (any number) to that scene, or adjust its
+<p>Look at the images. To redo one on Agnes, <code>--only 3</code>; on Kaggle, add <code>&quot;seed&quot;: 555</code> (any number) to that scene, or adjust its
 <code>image_prompt</code>, and run again.</p>
 <p><strong>Choosing from several pictures.</strong> Instead of one picture per scene you can render three and keep the best:</p>
 <pre><code class="language-bash">python takes.py fiery_furnace                  # 3 pictures of every scene (~1.5 min of GPU each)

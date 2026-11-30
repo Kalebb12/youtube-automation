@@ -224,6 +224,8 @@ def ref_prompt(prompt, names):
 def fill(text, characters):
     """Replace {JOSEPH}/{FURNACE}-style placeholders with the fixed character/place description."""
     for name, desc in characters.items():
+        if isinstance(desc, dict):             # story engine form: {"desc": ..., "refs": [...]}
+            desc = desc.get("desc", "")
         text = text.replace("{" + name + "}", desc)
     return text
 

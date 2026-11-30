@@ -1,11 +1,11 @@
 """
 Runs ON YOUR LAPTOP. One command from an approved story to a finished video:
 
-    images (Kaggle) -> narration + pronunciation check -> video
+    images (Agnes or Kaggle) -> narration + pronunciation check -> video
 
     python make_episode.py david_goliath
     python make_episode.py moses_part02 --retries 4 --wait 45     # patient with Kaggle
-    python make_episode.py moses_part02 --backend agnes           # images from the Agnes API (paid)
+    python make_episode.py moses_part02 --backend kaggle          # images from the Kaggle GPU instead of Agnes
 
 Each stage is the normal script (run_kaggle.py, voice.py, assemble.py), so anything can still be
 rerun alone. What it adds:
@@ -41,7 +41,7 @@ def render(sid, scenes, retries, wait, takes=1, backend="kaggle"):
     """run_kaggle.py for a story (some scenes / several takes), retrying when Kaggle cancels.
     backend "agnes" retries inside agnes.py and never falls back to Kaggle by itself."""
     args = ["run_kaggle.py", sid] + (["--scenes", *map(str, scenes)] if scenes else []) \
-        + (["--takes", str(takes)] if takes > 1 else []) + (["--backend", backend] if backend != "kaggle" else [])
+        + (["--takes", str(takes)] if takes > 1 else []) + ["--backend", backend]
     for attempt in range(1, retries + 2):
         code = run(*args)
         if code == 0:
@@ -59,9 +59,13 @@ def main():
     ap.add_argument("--retries", type=int, default=3, help="times to retry when Kaggle cancels (default 3)")
     ap.add_argument("--wait", type=int, default=30, help="minutes between retries (default 30)")
     ap.add_argument("--no-music", action="store_true")
-    ap.add_argument("--backend", choices=("kaggle", "agnes"), default="kaggle",
-                    help="where images are rendered: kaggle (free GPU, default) or agnes (paid API)")
+    ap.add_argument("--backend", choices=("kaggle", "agnes"),
+                    help="where images are rendered: agnes (API, default) or kaggle (GPU job); "
+                         "default from IMAGE_BACKEND in .env, else agnes")
     a = ap.parse_args()
+    if a.backend is None:
+        from run_kaggle import default_backend
+        a.backend = default_backend()
 
     path = os.path.join(SCENES_DIR, f"{a.story}.json")
     if not os.path.exists(path):

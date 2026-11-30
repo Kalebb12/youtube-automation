@@ -74,10 +74,38 @@ def story_voice(story, channel):
     return v.get("engine", "kokoro"), vid, float(v.get("speed", 1.0)), lang
 
 
+# ---------- Characters: "NAME": "description" (v1) or {"desc": "...", "refs": ["characters/x/front.png"]} ----------
+def char_desc(value):
+    """A character's visual description, whichever form the story uses."""
+    return value.get("desc", "") if isinstance(value, dict) else value
+
+
+def char_texts(story):
+    """{NAME: description} for every character (both forms)."""
+    return {k: char_desc(v) for k, v in (story.get("characters") or {}).items()}
+
+
 # ---------- Story validation ----------
 def _norm(text):
     """Lower-case words only - for comparing quotes regardless of punctuation/spacing."""
     return " ".join(re.findall(r"[a-z0-9']+", text.lower().replace("’", "'")))
+
+
+def segment_problems(scene, where):
+    """Shape of a scene's "segments" (story engine): [{"text", "tier", "ref"?, "cite"?}], and the
+    narration must be exactly the segments read in order. What each tier may say: checks.py."""
+    segs, errs = scene["segments"], []
+    if not isinstance(segs, list) or not segs:
+        return [f"{where}: 'segments' must be a non-empty list"]
+    for i, g in enumerate(segs, 1):
+        if not (isinstance(g, dict) and isinstance(g.get("text"), str) and g["text"].strip()
+                and isinstance(g.get("tier"), str) and g["tier"].strip()):
+            errs.append(f"{where}: segment {i} needs non-empty 'text' and 'tier'")
+        elif set(g) - {"text", "tier", "ref", "cite"}:
+            errs.append(f"{where}: segment {i} has unknown key(s) {sorted(set(g) - {'text', 'tier', 'ref', 'cite'})}")
+    if not errs and " ".join(" ".join(g["text"] for g in segs).split()) != " ".join(str(scene.get("narration", "")).split()):
+        errs.append(f"{where}: narration must be the segments' text joined in order (edit both together)")
+    return errs
 
 
 def validate_story(story, source_text=None):
@@ -104,11 +132,18 @@ def validate_story(story, source_text=None):
         errs.append(f"'format' must be one of {FORMATS}")
 
     chars = story["characters"]
-    for name, desc in chars.items():
+    for name, val in chars.items():
         if not CHAR_NAME.match(name):
             errs.append(f"character name '{name}' must be UPPER_SNAKE_CASE")
+        desc = char_desc(val)
         if not isinstance(desc, str) or not desc.strip():
-            errs.append(f"character '{name}' needs a visual description")
+            errs.append(f"character '{name}' needs a visual description (a string, or {{\"desc\": ...}})")
+        if isinstance(val, dict):
+            extra = set(val) - {"desc", "refs"}
+            if extra:
+                errs.append(f"character '{name}': unknown key(s) {sorted(extra)} (allowed: desc, refs)")
+            if not (isinstance(val.get("refs", []), list) and all(isinstance(r, str) for r in val.get("refs", []))):
+                errs.append(f"character '{name}': 'refs' must be a list of image paths")
     places = story.get("places", {})
     if not isinstance(places, dict):
         errs.append("'places' must be an object of NAME: description")
@@ -140,11 +175,19 @@ def validate_story(story, source_text=None):
             if not isinstance(s.get(k), str) or not s[k].strip():
                 errs.append(f"{where}: '{k}' is missing or empty")
         if not isinstance(s.get("refs", []), list):
-            errs.append(f"{where}: 'refs' must be a list")
+            errs.append(f"{where}: 'refs' must be a list (source references, e.g. \"Genesis 37:3\")")
+        if not (isinstance(s.get("image_refs", []), list) and all(isinstance(r, str) for r in s.get("image_refs", []))):
+            errs.append(f"{where}: 'image_refs' must be a list of image paths")
+        if "segments" in s:
+            errs += segment_problems(s, where)
+        if "beat" in s and not isinstance(s["beat"], int):
+            errs.append(f"{where}: 'beat' must be an integer (the beat number in beats.json)")
+        if "era" in s and not (isinstance(s["era"], str) and s["era"].strip()):
+            errs.append(f"{where}: 'era' must be a non-empty string")
         if "negative" in s and not isinstance(s["negative"], str):
             errs.append(f"{where}: 'negative' must be a string")
         if "seed" in s and not isinstance(s["seed"], int):
-            errs.append(f"{where}: 'seed' must be an integer")
+            errs.append(f"{where}: 'seed' must be an integer - leave it out for the default (1234 + id)")
         if "takes" in s and not (isinstance(s["takes"], int) and 1 <= s["takes"] <= 6):
             errs.append(f"{where}: 'takes' must be an integer 1-6")
         if isinstance(s.get("narration"), str) and PLACEHOLDER.search(s["narration"]):
@@ -184,6 +227,13 @@ def validate_story(story, source_text=None):
             errs.append(f"{where}: quoted text must be inside quotation marks in the narration")
         if source_text is not None and _norm(q["text"]) not in _norm(source_text):
             errs.append(f"{where}: quote is not word-for-word from the source passage: \"{q['text']}\"")
+    for k in ("series", "passage", "era", "research"):
+        if k in story and not (isinstance(story[k], str) and story[k].strip()):
+            errs.append(f"'{k}' must be a non-empty string")
+    su = story.get("sources_used", [])
+    if not (isinstance(su, list) and all(isinstance(x, dict) and isinstance(x.get("tier"), str)
+                                         and isinstance(x.get("cite"), str) and x["cite"].strip() for x in su)):
+        errs.append("'sources_used' must be a list of {\"tier\": ..., \"cite\": ...}")
     if "image_model" in story and story["image_model"] not in IMAGE_MODELS:
         errs.append(f"'image_model' must be one of {IMAGE_MODELS}")
     if channel.get("image_model", "sdxl") not in IMAGE_MODELS:
@@ -307,7 +357,7 @@ def image_problems(story, channel, new_characters=None):
     model = image_model(story, channel)
     rules = MODEL_RULES.get(model, MODEL_RULES["sdxl"])
     errs = []
-    chars = story.get("characters", {})
+    chars = char_texts(story)
     for name in (chars if new_characters is None else new_characters):
         if name in chars and ct.count(chars[name]) > rules["char_max_tokens"]:
             errs.append(f"character {name}: description is {ct.count(chars[name])} CLIP tokens, max "
@@ -324,6 +374,12 @@ def image_problems(story, channel, new_characters=None):
         if written:
             errs.append(f"{where}: name {', '.join(repr(w) for w in written)} written as a plain word - use "
                         f"{{{name_key(written[0], {**chars, **story.get('places', {})})}}} or a generic description")
+        twice = sorted({u for u in used if used.count(u) > 1})
+        if twice:
+            errs.append(f"{where}: {', '.join('{' + u + '}' for u in twice)} appears more than once in the image "
+                        f"prompt, so the description is pasted in twice - write each placeholder once, then "
+                        f"'he'/'she'/'the man'")
+        used = list(dict.fromkeys(used))
         if len(used) > rules["max_chars"]:
             errs.append(f"{where}: image shows {len(used)} named characters ({', '.join(used)}) - {model} "
                         f"blends faces past {rules['max_chars']}; describe the others generically")
@@ -404,7 +460,7 @@ def ref_problems(story, channel):
         info = ref_info(channel["name"], name)
         if not info:
             missing.append(name)
-        elif info.get("description") != chars[name]:
+        elif info.get("description") != char_desc(chars[name]):
             stale.append(name)
     return missing, stale
 
@@ -444,7 +500,7 @@ def load_story(story_dir):
 def filled_prompt(scene, story):
     """The scene part of the prompt exactly as generate.py builds it (placeholders replaced)."""
     text = scene.get("image_prompt", "")
-    for name, desc in {**story.get("characters", {}), **story.get("places", {})}.items():
+    for name, desc in {**char_texts(story), **story.get("places", {})}.items():
         text = text.replace("{" + name + "}", desc)
     return text
 

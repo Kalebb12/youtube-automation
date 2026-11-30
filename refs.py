@@ -16,7 +16,7 @@ Turn references on per channel or story with "references": true; run_kaggle.py t
 portraits and each scene is drawn with its characters' portraits as reference images.
 """
 import argparse, glob, json, os, shutil, sys, zlib
-from common import REFS_DIR, image_model, load_channel, ref_base, ref_info, ref_path, ref_problems, SCENES_DIR
+from common import REFS_DIR, char_desc, image_model, load_channel, ref_base, ref_info, ref_path, ref_problems, SCENES_DIR
 import run_kaggle as rk
 
 TAKES = 3
@@ -74,7 +74,7 @@ def cmd_make(sid, redo):
         print("Every character has a portrait - nothing to make. (--redo NAME to remake one.)")
         return
     chars = story["characters"]
-    jobs = [{"channel": channel["name"], "name": n, "prompt": portrait_prompt(chars[n], channel),
+    jobs = [{"channel": channel["name"], "name": n, "prompt": portrait_prompt(char_desc(chars[n]), channel),
              "seed": 10000 + zlib.crc32(n.encode()) % 80000, "takes": TAKES} for n in names]
     print(f"Portraits to make: {', '.join(names)} ({TAKES} takes each, ~{len(names) * TAKES * 1.5:.0f} min of GPU)")
     rk.require_kaggle()
@@ -118,7 +118,7 @@ def cmd_pick(sid, name, seed):
     dst = ref_path(channel["name"], name)
     old = ref_info(channel["name"], name)
     shutil.copy(src, dst)
-    json.dump({"description": story["characters"][name], "seed": int(seed), "story": sid},
+    json.dump({"description": char_desc(story["characters"][name]), "seed": int(seed), "story": sid},
               open(dst[:-4] + ".json", "w"), indent=2, ensure_ascii=False)
     print(f"{name}: portrait approved -> {os.path.relpath(dst)}" + (" (replaced the old one)" if old else ""))
     print("Re-render scenes to use it: python run_kaggle.py " + sid)

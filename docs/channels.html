@@ -27,7 +27,7 @@
       <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#creating-a-channel">Creating a channel</a></li><li><a href="#field-reference">Field reference</a></li><li><a href="#writing-good-story-rules">Writing good story_rules</a></li><li><a href="#writing-a-good-style">Writing a good style</a></li><li><a href="#per-story-overrides">Per-story overrides</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#creating-a-channel">Creating a channel</a></li><li><a href="#field-reference">Field reference</a></li><li><a href="#writing-good-story-rules">Writing good story_rules</a></li><li><a href="#writing-a-good-style">Writing a good style</a></li><li><a href="#per-story-overrides">Per-story overrides</a></li><li><a href="#story-engine-and-style-bible">Story engine and style bible</a></li></ul></nav>
       <article>
 <h1 id="channel-profiles">Channel profiles<a class="anchor" href="#channel-profiles" aria-label="Link to this section">#</a></h1>
 <p>A channel profile (<code>channels/&lt;name&gt;.json</code>) holds everything that makes a channel <em>that</em> channel.
@@ -198,6 +198,24 @@ cheerful colours&quot; for horror).</li>
 <h2 id="per-story-overrides">Per-story overrides<a class="anchor" href="#per-story-overrides" aria-label="Link to this section">#</a></h2>
 <p>A story may set <code>style</code>, <code>negative</code>, <code>format</code>, <code>voice</code>, <code>speed</code>, <code>music</code>, <code>captions</code>, <code>references</code> or <code>pronounce</code> (added to the channel's) to override its channel for
 that one video. Use sparingly: the point of a channel is consistency.</p>
+<h2 id="story-engine-and-style-bible">Story engine and style bible<a class="anchor" href="#story-engine-and-style-bible" aria-label="Link to this section">#</a></h2>
+<p>Two optional blocks. The one-pass drafter and the renderers don't read them, so adding them changes nothing for
+existing stories.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>What it controls</th></tr></thead>
+<tbody>
+<tr><td><code>engine.system_rule</code>, <code>engine.rules</code></td><td>What every engine draft must do (replaces <code>story_rules</code> for the engine).</td></tr>
+<tr><td><code>engine.tiers</code></td><td>The kinds of source a segment can be: <code>means</code>, <code>needs</code> (<code>ref</code> or <code>cite</code>), <code>attribution</code> (phrases one of which must be in the segment).</td></tr>
+<tr><td><code>engine.divine_names</code>, <code>engine.speech_verbs</code></td><td>The drama tier may not use these together (no words put in God's mouth).</td></tr>
+<tr><td><code>engine.faceless</code></td><td>Names/placeholders whose face is never shown: the prompt needs a <code>hidden_phrases</code> entry and no <code>face_words</code>.</td></tr>
+<tr><td><code>engine.banned_terms</code></td><td><code>kid</code> (narration and prompts) and <code>style_names</code> (studios, artists, render engines).</td></tr>
+<tr><td><code>engine.no_opening_patterns</code></td><td>Regular expressions scene 1 may not start with (chapter references, &quot;In this video&quot;).</td></tr>
+<tr><td><code>engine.beat_jobs</code>, <code>engine.formats</code></td><td>Beat jobs, and per format: <code>seconds</code>, <code>words</code>, <code>seconds_per_scene</code>, <code>turn_every_s</code>, <code>structure</code> (the template, in order).</td></tr>
+<tr><td><code>visual.style_text</code>, <code>people_text</code>, <code>forbidden_text</code></td><td>The look, who the people are, and the era's materials said positively (distilled models ignore negatives).</td></tr>
+<tr><td><code>visual.era_text</code>, <code>default_era</code>, <code>era_by_book</code></td><td>Material culture per era; which era a story without <code>era</code> gets.</td></tr>
+<tr><td><code>visual.default_refs</code>, <code>era_refs</code>, <code>max_refs</code></td><td>Reference images (paths under <code>refs/&lt;channel&gt;/</code>) added to every scene / per era; at most <code>max_refs</code> (4) per scene.</td></tr>
+</tbody>
+</table></div>
 
       </article>
     </main>

@@ -19,13 +19,19 @@ The narrator voice, rules, quote policy and target length all come from channels
 --passage fetches the text (KJV by default) from bible-api.com and the model must retell it
 faithfully; any quoted words are checked word for word against that text.
 
+Story engine (research file -> beat sheet -> script, segments labelled by source tier):
+    python script.py init joseph/part1 --channel bible --passage "Genesis 37:1-11" --title "Joseph's Dreams"
+    python script.py beats joseph/part1
+    python script.py write joseph/part1
+(see story_engine.py). The flags above are the one-pass drafter, unchanged.
+
 The result is written with "status": "draft". Read it, fix anything, then set
 "status": "approved" - only approved stories are sent to the GPU.
 Refuses to overwrite an approved story unless you pass --force.
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import clip_tokens
-from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, filled_prompt,
+from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, char_texts, filled_prompt,
                     image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story)
 
 load_dotenv()
@@ -138,9 +144,9 @@ def fetch_passage(passage, translation):
     return data.get("reference", passage), "\n".join(lines)
 
 
-def build_prompt(channel, brief, source_label, source_text, n_scenes, word_budget, translation,
-                 previous=None):
-    n = channel["narrator"]
+def image_rules(channel, previous=None):
+    """The IMAGES / HARD SHOTS / channel image rules part of the drafting prompt (shared by the
+    one-pass drafter and the story engine)."""
     model = image_model({}, channel)
     rules = MODEL_RULES[model]
     style_tokens = clip_tokens.count(channel["style"])
@@ -178,39 +184,11 @@ def build_prompt(channel, brief, source_label, source_text, n_scenes, word_budge
     char_costs = ""
     if previous and model == "sdxl":
         char_costs = ("\n  Series characters already cost: " + ", ".join(
-            f"{{{k}}}={clip_tokens.count(v)}" for k, v in previous["characters"].items()) + " tokens.")
+            f"{{{k}}}={clip_tokens.count(v)}" for k, v in char_texts(previous).items()) + " tokens.")
     hard_shots = "\n".join(f"- {h}" for h in HARD_SHOTS)
     guidance = channel.get("image_guidance") or []
     image_guidance = ("CHANNEL IMAGE RULES:\n" + "\n".join(f"- {g}" for g in guidance)) if guidance else ""
-    rules = "\n".join(f"- {r}" for r in channel["story_rules"])
-    max_q = int(channel.get("max_quotes", 0))
-    if max_q and translation:
-        quote_rule = (f"You may quote at most {max_q} short passage(s) word for word from the SOURCE "
-                      f"({translation.upper()}). Put the quoted words inside “curly quotes” in the "
-                      f"narration AND fill that scene's quote field (text = exactly the quoted words, "
-                      f"ref, translation = \"{translation.upper()}\"). Leave quote out of every other scene.")
-    else:
-        quote_rule = "Do not quote any source text directly. Never include a quote field."
-    system = f"""You write short narrated video scripts for the channel "{channel['display_name']}".
-
-NARRATOR: {n['persona']}.
-TONE: {n['tone']}.
-
-CHANNEL RULES:
-{rules}
-
-QUOTES: {quote_rule}
-
-FORMAT RULES:
-- Exactly {n_scenes} scenes. Total narration about {word_budget} words (it is read aloud; the video must
-  fit about {channel['target_duration_s']} seconds). Spread words roughly evenly; no scene over 45 words.
-- Scene 1 narration is the hook: its first sentence must grab attention immediately.
-- Narration is spoken storytelling, not a summary, not verse-by-verse paraphrase. No headings, no emojis,
-  no stage directions, no "In this video". Spell out numbers.
-- refs: the source references (e.g. "Genesis 37:3") each scene draws on; [] when there is no source.
-- title: short, specific, curiosity-driven, no clickbait lies.
-
-IMAGES - treat these as seriously as the narration: each scene is ONE still image made by
+    return f"""IMAGES - treat these as seriously as the narration: each scene is ONE still image made by
 {"Stable Diffusion XL" if model == "sdxl" else "FLUX.2"}, and the images are most of what the viewer sees.
 - characters: every recurring person, name in UPPER_SNAKE_CASE, description = {char_rule}. START with
   exact age and sex ("a sixteen-year-old boy", "a man about fifty"; never "a youth"), then face and hair
@@ -256,9 +234,43 @@ IMAGES - treat these as seriously as the narration: each scene is ONE still imag
 HARD SHOTS - image models often get these wrong; write them this way and mark them difficult:
 {hard_shots}
 {image_guidance}"""
+
+
+def build_prompt(channel, brief, source_label, source_text, n_scenes, word_budget, translation,
+                 previous=None):
+    n = channel["narrator"]
+    rules = "\n".join(f"- {r}" for r in channel["story_rules"])
+    max_q = int(channel.get("max_quotes", 0))
+    if max_q and translation:
+        quote_rule = (f"You may quote at most {max_q} short passage(s) word for word from the SOURCE "
+                      f"({translation.upper()}). Put the quoted words inside “curly quotes” in the "
+                      f"narration AND fill that scene's quote field (text = exactly the quoted words, "
+                      f"ref, translation = \"{translation.upper()}\"). Leave quote out of every other scene.")
+    else:
+        quote_rule = "Do not quote any source text directly. Never include a quote field."
+    system = f"""You write short narrated video scripts for the channel "{channel['display_name']}".
+
+NARRATOR: {n['persona']}.
+TONE: {n['tone']}.
+
+CHANNEL RULES:
+{rules}
+
+QUOTES: {quote_rule}
+
+FORMAT RULES:
+- Exactly {n_scenes} scenes. Total narration about {word_budget} words (it is read aloud; the video must
+  fit about {channel['target_duration_s']} seconds). Spread words roughly evenly; no scene over 45 words.
+- Scene 1 narration is the hook: its first sentence must grab attention immediately.
+- Narration is spoken storytelling, not a summary, not verse-by-verse paraphrase. No headings, no emojis,
+  no stage directions, no "In this video". Spell out numbers.
+- refs: the source references (e.g. "Genesis 37:3") each scene draws on; [] when there is no source.
+- title: short, specific, curiosity-driven, no clickbait lies.
+
+{image_rules(channel, previous)}"""
     user = f"BRIEF: {brief}\n"
     if previous:
-        chars = "\n".join(f"- {k}: {v}" for k, v in previous["characters"].items())
+        chars = "\n".join(f"- {k}: {v}" for k, v in char_texts(previous).items())
         recap = " ".join(s["narration"] for s in previous["scenes"])
         user += (f"\nTHIS IS THE NEXT EPISODE of a series. Previous episode: \"{previous['title']}\".\n"
                  f"Its narration (for continuity only - do not repeat it, and do not retell events it "
@@ -520,7 +532,7 @@ def age_problems(story, names):
     """People must start with an exact age: "a youth" or "a young man" is redrawn at any age."""
     errs = []
     for n in names:
-        desc = story["characters"].get(n, "")
+        desc = char_texts(story).get(n, "")
         if PERSON.search(desc) and not AGE.search(" ".join(desc.split()[:12])):
             errs.append(f"character {n}: start with exact age and sex (\"a man about fifty\")")
     return errs
@@ -562,7 +574,7 @@ a one-sentence fix in terms of the shot (pose, subject, action, setting, camera)
 
 def critique(provider, model, story, source_text):
     """Second opinion on the shots: does each picture show what the narration says? -> problem list."""
-    chars = "\n".join(f"- {k}: {v}" for k, v in {**story["characters"], **story.get("places", {})}.items())
+    chars = "\n".join(f"- {k}: {v}" for k, v in {**char_texts(story), **story.get("places", {})}.items())
     scenes = "\n\n".join(
         f"SCENE {s['id']} (refs: {', '.join(s.get('refs') or []) or 'none'})\n"
         f"NARRATION: {s['narration']}\n"
@@ -584,7 +596,14 @@ def slugify(text):
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50] or "story"
 
 
+ENGINE_COMMANDS = ("init", "beats", "write")
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ENGINE_COMMANDS:
+        import story_engine
+        return story_engine.main(argv)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--channel", choices=channel_names())
     ap.add_argument("--brief", help="what the video is about / angle / part number")

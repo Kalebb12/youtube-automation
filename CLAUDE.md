@@ -14,12 +14,18 @@ narrates, animates and captions it (upload is next).
 
 The first channel is `bible` (Bible stories); `horror` exists as a second example.
 
+Two ways to draft: the **one-pass drafter** (`script.py --channel ... --brief ...`, v1) and the **story engine**
+(`script.py init|beats|write <series>/<ep>`): a hand-written research file, a beat sheet, then a script whose
+narration is split into **segments labelled by source tier** (scripture / history / tradition / drama), checked by
+`checks.py`. The engine's goal: the most gripping version of the story that never contradicts scripture, with
+everything from outside the Bible attributed out loud.
+
 **Guiding constraint: it costs ₦0 to run.** No paid APIs, no paid GPUs. If a change adds a
 recurring cost, flag it before making it. **Exception, chosen by the user:** `script.py
 --provider claude` is paid (~$0.05-0.10 per draft, billed to the user's Anthropic org via the
 `ant auth login` profile); Gemini's free tier stays available and is the default unless
-`LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0. Likewise `--backend agnes` (images from the
-Agnes API, billed per image) is opt-in; `--backend kaggle` stays the default.
+`LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0. Images default to `--backend agnes`
+(Agnes API, free for this account per the user, 2026-11-30); `--backend kaggle` (free Kaggle GPU) stays available.
 
 ## Architecture
 
@@ -55,6 +61,9 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | `script.py` | laptop | Stage 0. Gemini, Groq or Claude (`--provider`, schema-constrained JSON) drafts `scenes/<id>.json` from a brief, optional `--passage` (KJV via bible-api.com), `--source-file`, `--continue-from <prev episode>`. Validates (incl. word budget); retries with the errors. |
 | `run_kaggle.py` | laptop | Controller. Stages **approved** stories + channel profiles, uploads, pushes the GPU job, polls, downloads. No AI here. |
 | `agnes.py` | laptop | `--backend agnes` image renderer (Agnes API, `agnes-image-2.5-flash`): same outputs as Kaggle (`scene_XX.png`, takes, `story.json`, `images/manifest.json`), retries, skips current scenes. |
+| `story_engine.py` | laptop | Story engine behind `script.py init/beats/write`: `stories/<series>/<ep>/research.md` (human) + `sources.json` (passage cache) -> pass 1 `beats.json` -> pass 2 `scenes/<series>_<ep>.json` with tiered `segments`. Gemini, falling back to Groq. Validation + `checks.py` + an LLM source critic + the picture critic, retried with the errors. |
+| `checks.py` | laptop | Automatic checks for engine stories (rules from the profile's `engine` block). Block rendering (`run_kaggle.py`, both backends) and gate `--approve`. |
+| `prompting.py` | laptop | Prompt builder from the profile's `visual` style bible: scene + era + people + style + positive "forbidden" text, numbered refs (max 4) and a reference instruction line -> `images/<story>/render_jobs.json`. Job list only; not yet read by a renderer. |
 | `kaggle_sd/generate.py` | Kaggle GPU | Groups stories by image model (`flux2-klein` / `sdxl`), loads each once from its cache, renders every scene with its channel's style. |
 | `kaggle_cache/cache_model.py` | Kaggle CPU | One-time job **per model**: downloads only the files that model needs (FLUX.2 klein ~16 GB, SDXL ~7 GB) and saves them as job output. `run_kaggle.py` pushes a copy with the `MODEL` line set as `<model>-cache`. |
 | `clip_tokens.py` | laptop | Exact CLIP token counter (stdlib BPE + SDXL's merges.txt) for SDXL's 77-token window. |
@@ -95,7 +104,8 @@ python run_kaggle.py --setup-model [flux2-klein|sdxl]   # ONE TIME per model: ca
 python run_kaggle.py [story ...]         # approved stories → generate → download
 python run_kaggle.py --download          # re-download the last finished run
 python run_kaggle.py <story> --scenes 4 5 --takes 3   # redo some scenes, 3 takes each (--only 4,5 = --scenes 4 5)
-python run_kaggle.py <story> --backend agnes [--only 3,5]  # images from the Agnes API instead (paid)
+python run_kaggle.py <story> [--only 3,5]                 # images from the Agnes API (default backend)
+python run_kaggle.py <story> --backend kaggle            # images from the Kaggle GPU job instead
 python pick.py <story> [scene seed]      # list takes / choose one
 python takes.py <story> [--scenes 4 6] [--takes 3] [--no-render] [--choose 4=2]   # contact sheet, choose by number
 python refs.py list|make|pick <story> [NAME seed] [--redo NAME]   # character portraits (references)
@@ -103,6 +113,12 @@ python make_episode.py <story> [--retries 3 --wait 30]   # images (only what's n
 python voice.py [story]                  # narration → images/<story>/audio/
 python assemble.py [story]               # → images/<story>/<story>.mp4
 python music.py list | preview <story> | set <story> [--track f.mp3 --volume-db -16 --start 10 --no-duck]
+python script.py init joseph/part3 --channel bible --passage "Genesis 37:25-36" --title "..." [--format long] [--continue-from joseph_part2]
+#   → fill in stories/joseph/part3/research.md (scripture / history / tradition notes with sources, angle, things NOT to say)
+python script.py beats joseph/part3     # pass 1 → stories/joseph/part3/beats.json (read, edit)
+python script.py write joseph/part3     # pass 2 → scenes/joseph_part3.json (DRAFT); [--redo-beats --no-critic --provider ...]
+python checks.py joseph_part3 [--approve]   # automatic checks; --approve only if they pass (after YOU read it)
+python prompting.py joseph_part3 [--print]  # style-bible prompts + refs → images/joseph_part3/render_jobs.json
 python script.py --list-models [--provider claude]   # if a default model is retired
 kaggle kernels status <user>/bible-scene-generator   # check a job manually
 ```
@@ -112,7 +128,8 @@ Logs for a failed run: kaggle.com → Your Work → Code → `bible-scene-genera
 ## Backends
 
 Where images are rendered: `--backend kaggle|agnes` on `run_kaggle.py` and `make_episode.py`
-(default `kaggle`; `takes.py` and `refs.py` are Kaggle only).
+(default `agnes`, or `IMAGE_BACKEND=kaggle|agnes` in `.env`; `--download`/`--setup-model` are always Kaggle;
+`takes.py` and `refs.py` are Kaggle only).
 
 - **kaggle**: the GPU job above. Free; same seed + prompt + style = same image.
 - **agnes** (`agnes.py`): `POST https://apihub.agnes-ai.com/v1/images/generations`, `AGNES_API_KEY` from `.env`,
@@ -151,6 +168,8 @@ Where images are rendered: `--backend kaggle|agnes` on `run_kaggle.py` and `make
 | `music` | music.py, assemble.py | house mix: `pick` (rotate/first), `volume_db`, `fade_in`/`fade_out`, `duck`, `start`, `mood`, `track` |
 | `pronounce` | voice.py | `{"Jochebed": "Yokebed"}` respellings for the voice only; story `pronounce` adds to it |
 | `captions` | assemble.py | `{"words": 6, "highlight": false}`; `highlight` true = gold current word (or an ASS colour) |
+| `engine` | story_engine.py, checks.py | story engine: `system_rule`, `rules` (replace `story_rules` for engine drafts), `tiers` {name: {means, needs: ref\|cite, attribution: [phrases]}}, `divine_names` + `speech_verbs` (drama may not put words in God's mouth), `faceless` (names/placeholders whose face is never shown, `hidden_phrases`, `face_words`), `banned_terms` {kid, style_names}, `no_opening_patterns` (regex), `beat_jobs`, `formats` {short/long: seconds, words, seconds_per_scene, turn_every_s, structure}, optional `critic_rules` |
+| `visual` | prompting.py, story_engine.py | style bible: `style_text`, `people_text`, `forbidden_text` (positive wording), `era_text` {era: material culture}, `default_era`, `era_by_book` {book: era}, `default_refs` + `era_refs` {era: [paths]} (relative to `refs/<channel>/`), `max_refs`. Separate from `style`/`negative`, which the renderers still use |
 | `references` | run_kaggle.py, make_episode.py | `true` = draw scenes with characters' approved portraits as FLUX.2 klein reference images (`refs.py`) |
 
 Adding a niche = adding a profile. Code changes should never hard-code a niche.
@@ -188,6 +207,13 @@ Adding a niche = adding a profile. Code changes should never hard-code a niche.
   fire/water, counts over two, shots through openings, precise hands). A partial run (`--scenes`)
   only replaces those scenes; `download()` keeps the others' entries in `images/<story>/story.json`.
 - `quote` is optional and only for words quoted directly from the source (see Content rules).
+- **Story-engine fields** (all optional, so v1 stories stay valid): `series`, `passage`, `era`, `research`
+  (the `stories/<series>/<ep>` folder), `sources_used` [{tier, cite}]; per scene `segments` [{text, tier, ref?, cite?}]
+  (narration must equal the segment texts joined, so edit both), `beat`, `era`, `image_refs` [paths]. A character
+  may be `{"desc": "...", "refs": ["JOSEPH.png"]}` instead of a string - use `common.char_desc()`/`char_texts()`,
+  never `story["characters"][n]` as a string. Deliberate differences from the original plan: scene `refs` stays the
+  *verse* list (v1), image references are `image_refs`; `seed` is left out (not `null`) for the default; the story
+  is `scenes/<id>.json`, not a copy in `stories/`.
 - `previous` (set by `--continue-from`) names the prior episode. Recurring characters keep the
   prior episode's exact description - that's what makes a series look like one series.
   All of the prior episode's characters and places are carried forward, even ones this episode
@@ -231,6 +257,11 @@ Never flip a story to `approved` on the user's behalf.
   With `--passage`, quotes are checked word for word against the fetched text. Any words in
   quotation marks in narration must be the recorded quote - a paraphrase in quotes is an error.
 - Per-channel rules (quote limits, rating, tone) live in the profile's `story_rules`.
+- **Story engine tiers** (bible): `scripture` (the passage; needs `ref`), `history` (research notes; needs `cite`),
+  `tradition` (outside the Bible, e.g. Book of Jasher; needs `cite` AND an attribution said aloud: "According to..."),
+  `drama` (storyteller's colour: setting, senses, tension - never a new event, number, name or dialogue, never words
+  for God). Nothing may contradict scripture. History/tradition only from the human's research file. The faithfulness
+  rules above still hold for every `scripture` segment.
 - Narrator voice only. No AI avatar posing as a pastor or giving spiritual counsel
   (YouTube won't monetize AI personas on sensitive topics).
 - No copyrighted characters or film/TV likenesses in prompts; no real people or real
@@ -318,7 +349,9 @@ Never flip a story to `approved` on the user's behalf.
 - [x] `make_episode.py` (one command, Kaggle retries) and `takes.py` (contact sheet, choose by number)
 - [x] Channel profiles; `script.py` drafts stories (Gemini or Claude); draft → approved gate
 - [x] Series continuity: `--continue-from` reuses characters across episodes
-- [x] Second image backend: Agnes API (`--backend agnes`, paid, opt-in)
+- [x] Second image backend: Agnes API (`--backend agnes`, the default since 2026-11-30)
+- [x] Story engine: research file, beat sheet, tiered segments, `checks.py`, style-bible `prompting.py`
+- [ ] Renderers read `render_jobs.json` (style bible + 4 refs) - test T4 memory with 4 reference images first
 - [ ] Upload via YouTube Data API (private by default, human approves publish)
 - [x] Image model switch: FLUX.2 klein 4B (per-channel `image_model`, per-model caches); SDXL kept
 - [x] Image-focused drafting: structured shots, per-model budgets/rules, channel `image_guidance`

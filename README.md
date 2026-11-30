@@ -19,17 +19,23 @@ Images can be rendered in two places; everything after (voice, video) is the sam
 
 | `--backend` | Where | Cost | Notes |
 |---|---|---|---|
-| `kaggle` (default) | Kaggle's free T4 GPU, FLUX.2 klein / SDXL | free (~30 GPU h/week) | batch job; seeds reproduce images |
-| `agnes` | Agnes image API, `agnes-image-2.5-flash` | billed per image | `AGNES_API_KEY` in `.env`; no seeds (re-renders differ) |
+| `agnes` (default) | Agnes image API, `agnes-image-2.5-flash` | free | `AGNES_API_KEY` in `.env`; no seeds (re-renders differ) |
+| `kaggle` | Kaggle's free T4 GPU, FLUX.2 klein / SDXL | free (~30 GPU h/week) | batch job; seeds reproduce images |
 
 ```bash
-python run_kaggle.py david_goliath --backend agnes            # missing / out-of-date scenes only
-python run_kaggle.py david_goliath --backend agnes --only 3,5 # re-render these
-python make_episode.py david_goliath --backend agnes
+python run_kaggle.py david_goliath                 # Agnes: missing / out-of-date scenes only
+python run_kaggle.py david_goliath --only 3,5      # re-render these
+python make_episode.py david_goliath               # images -> voice -> video
+python run_kaggle.py david_goliath --backend kaggle   # Kaggle instead (or IMAGE_BACKEND=kaggle in .env)
 ```
 
 Agnes retries 429/5xx with backoff; after 3 failures on a scene it stops and suggests
 `--backend kaggle` (it never switches by itself). See `agnes.py`.
+
+For gripping, honestly-sourced scripts (research file -> beat sheet -> script with every sentence labelled
+scripture / history / tradition / drama, checked by `checks.py`), use the story engine:
+`python script.py init joseph/part1 --channel bible --passage "Genesis 37:1-11"`, then `beats` and `write`
+(see docs/making-an-episode.html#story-engine).
 
 **Documentation: open [`docs/index.html`](docs/index.html) in a browser.** It covers setup, a full
 worked episode, images, motion, music, channel profiles, troubleshooting and how it all works.

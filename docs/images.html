@@ -89,23 +89,26 @@ is missing. One Kaggle job can render stories from channels on different models:
 groups them and loads each model once.</p>
 <h2 id="backends">Backends (Kaggle or Agnes)<a class="anchor" href="#backends" aria-label="Link to this section">#</a></h2>
 <p>Where the images are made: <code>--backend</code> on <code>run_kaggle.py</code> and <code>make_episode.py</code>.
-Everything after (narration, video) is the same either way. <code>takes.py</code> and <code>refs.py</code> use Kaggle.</p>
+The default is <code>agnes</code>; put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code> to change it.
+Everything after (narration, video) is the same either way. <code>takes.py</code>, <code>refs.py</code>,
+<code>--download</code> and <code>--setup-model</code> use Kaggle.</p>
 <div class="table-wrap"><table>
 <thead>
-<tr><th></th><th><code>kaggle</code> (default)</th><th><code>agnes</code></th></tr>
+<tr><th></th><th><code>kaggle</code></th><th><code>agnes</code> (default)</th></tr>
 </thead>
 <tbody>
 <tr><td>Where</td><td>Kaggle's free T4 GPU, the channel's <code>image_model</code></td><td>Agnes image API, <code>agnes-image-2.5-flash</code></td></tr>
-<tr><td>Cost</td><td>free (~30 GPU h/week)</td><td>billed per image by Agnes</td></tr>
+<tr><td>Cost</td><td>free (~30 GPU h/week)</td><td>free</td></tr>
 <tr><td>Setup</td><td><code>~/.kaggle/kaggle.json</code> + model cache</td><td><code>AGNES_API_KEY=...</code> in <code>.env</code></td></tr>
 <tr><td>Seeds</td><td>same seed + prompt = same image</td><td>not supported: a re-render gives a new picture</td></tr>
 <tr><td>Character portraits</td><td>FLUX.2 klein reference images</td><td>sent as reference images too (same <code>"references": true</code>)</td></tr>
 <tr><td>Size</td><td>768&times;1344 (Short)</td><td>736&times;1312 at the <code>1K</code> tier (<code>AGNES_SIZE=2K</code> for more)</td></tr>
 </tbody>
 </table></div>
-<pre><code class="language-bash">python run_kaggle.py david_goliath --backend agnes            # missing or out-of-date scenes only
-python run_kaggle.py david_goliath --backend agnes --only 3,5 # re-render scenes 3 and 5
-python make_episode.py david_goliath --backend agnes          # images -> voice -> video
+<pre><code class="language-bash">python run_kaggle.py david_goliath                  # Agnes: missing or out-of-date scenes only
+python run_kaggle.py david_goliath --only 3,5       # re-render scenes 3 and 5
+python make_episode.py david_goliath                # images -> voice -> video
+python run_kaggle.py david_goliath --backend kaggle # on the Kaggle GPU instead
 </code></pre>
 <p>Agnes writes the same files as Kaggle: <code>images/&lt;story&gt;/scene_XX.png</code>, takes in
 <code>takes/</code> for <code>pick.py</code>, <code>story.json</code>, and an entry per scene in

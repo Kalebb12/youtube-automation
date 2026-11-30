@@ -53,5 +53,255 @@
     "fade_in": 2,
     "fade_out": 3,
     "duck": true
+  },
+  "engine": {
+    "system_rule": "Tell the most gripping version of this story that never contradicts scripture. Attribute anything from outside the Bible. Never open with a chapter reference.",
+    "rules": [
+      "Scripture is the spine: every event the passage gives happens in its order, with the right people, numbers and outcome. Nothing you add may contradict it or be mistaken for it.",
+      "Build it as a story, not a reading: a hook in the first line, rising stakes, turns, and a payoff. Never read verse by verse.",
+      "Spoken storyteller voice: short sentences, present-tense energy, plain modern English. No sermon, no application, no moral at the end.",
+      "Words for God, Jesus or an angel come only from the passage itself, quoted or closely retold, in a scripture segment with its verse in 'ref'. Never invent what God says, thinks or feels.",
+      "Tradition (Jewish or Christian writings outside the Bible) is always attributed out loud in the same segment: 'According to the Book of Jasher...', 'Jewish tradition says...'. Use only what the research notes give, with its exact source in 'cite'.",
+      "History and culture come from the research notes only, said as background ('In Egypt at that time...'), with the source in 'cite'.",
+      "Drama is the storyteller's colour: what the place looked, sounded and smelled like, the tension in a moment, pacing. It never adds an event, a name, a number, a motive or a line of dialogue the text doesn't give.",
+      "Respect the research file's 'Things NOT to say' list absolutely.",
+      "Neutral and respectful toward all faiths; no denominational claims."
+    ],
+    "tiers": {
+      "scripture": {
+        "means": "what the passage says: events, speakers, quoted or closely retold words",
+        "needs": "ref"
+      },
+      "history": {
+        "means": "historical or cultural background from the research notes (customs, places, objects)",
+        "needs": "cite"
+      },
+      "tradition": {
+        "means": "a tradition from outside the Bible (Book of Jasher, Josephus, Midrash, church fathers), from the research notes only",
+        "needs": "cite",
+        "attribution": [
+          "according to",
+          "tradition",
+          "traditions",
+          "legend",
+          "legends",
+          "the rabbis",
+          "rabbinic",
+          "jasher",
+          "josephus",
+          "midrash",
+          "the talmud",
+          "church fathers",
+          "early christian",
+          "later writers",
+          "ancient writers",
+          "some say",
+          "it is said",
+          "the story goes"
+        ]
+      },
+      "drama": {
+        "means": "the storyteller's colour: setting, senses, tension, pacing - never a new event, fact or line of dialogue"
+      }
+    },
+    "divine_names": [
+      "God",
+      "the LORD",
+      "the Lord",
+      "LORD",
+      "the Almighty",
+      "Jesus",
+      "Christ",
+      "the Holy Spirit",
+      "the angel of the LORD",
+      "the angel of the Lord"
+    ],
+    "speech_verbs": [
+      "said",
+      "says",
+      "spoke",
+      "speaks",
+      "told",
+      "tells",
+      "commanded",
+      "commands",
+      "answered",
+      "answers",
+      "replied",
+      "replies",
+      "whispered",
+      "whispers",
+      "called",
+      "calls",
+      "promised",
+      "promises",
+      "asked",
+      "asks",
+      "warned",
+      "warns",
+      "declared",
+      "declares",
+      "thundered",
+      "thunders"
+    ],
+    "faceless": {
+      "names": [
+        "God",
+        "the LORD",
+        "the Lord",
+        "LORD",
+        "the Almighty",
+        "Jesus",
+        "Christ"
+      ],
+      "placeholders": [
+        "JESUS",
+        "GOD"
+      ],
+      "hidden_phrases": [
+        "seen from behind",
+        "from behind",
+        "back to the viewer",
+        "back to the camera",
+        "face hidden",
+        "face in shadow",
+        "silhouette",
+        "silhouetted",
+        "hooded",
+        "only the hands",
+        "only the feet",
+        "no figure"
+      ],
+      "face_words": [
+        "face",
+        "faces",
+        "eyes",
+        "gaze",
+        "smile",
+        "smiling",
+        "portrait",
+        "close-up",
+        "features",
+        "expression"
+      ]
+    },
+    "banned_terms": {
+      "kid": [
+        "cute",
+        "adorable",
+        "cartoon",
+        "cartoonish",
+        "chibi",
+        "kawaii",
+        "kids",
+        "kiddie",
+        "children's book",
+        "sunday school",
+        "nursery",
+        "goofy",
+        "silly"
+      ],
+      "style_names": [
+        "pixar",
+        "disney",
+        "dreamworks",
+        "ghibli",
+        "marvel",
+        "dc comics",
+        "nickelodeon",
+        "cartoon network",
+        "artstation",
+        "deviantart",
+        "greg rutkowski",
+        "unreal engine",
+        "octane render",
+        "in the style of",
+        "by artist",
+        "trending on"
+      ]
+    },
+    "no_opening_patterns": [
+      "^\\W*(in\\s+)?(the\\s+(book|gospel)\\s+of\\s+)?([1-3]\\s?)?[A-Z][a-z]+\\s+(chapter\\s+)?\\d+",
+      "^\\W*(today|in this video|in today's)\\b"
+    ],
+    "beat_jobs": [
+      "hook",
+      "stakes",
+      "turn",
+      "reveal",
+      "payoff",
+      "tease",
+      "cold_open",
+      "title",
+      "rewind",
+      "act",
+      "text_check"
+    ],
+    "formats": {
+      "short": {
+        "seconds": [
+          45,
+          60
+        ],
+        "words": [
+          120,
+          150
+        ],
+        "seconds_per_scene": 9,
+        "turn_every_s": [
+          30,
+          60
+        ],
+        "structure": [
+          "hook: a crisis in the very first line - the most dangerous or surprising moment, as it happens",
+          "stakes: who could lose what, in one or two sentences",
+          "escalation (job 'stakes' or 'reveal'): it gets worse; each beat raises the pressure",
+          "turn: the moment everything changes",
+          "payoff: how it resolves, ending on an image or line that loops back to the hook"
+        ]
+      },
+      "long": {
+        "seconds": [
+          480,
+          870
+        ],
+        "words": [
+          1200,
+          2100
+        ],
+        "seconds_per_scene": 20,
+        "turn_every_s": [
+          30,
+          60
+        ],
+        "structure": [
+          "cold_open: open on the most intense moment of the story, 20-40 seconds, ending on a question",
+          "title: one line that names the story",
+          "rewind: go back to the beginning ('But to understand how he got there...')",
+          "three acts (beats with job 'act', 'stakes', 'turn', 'reveal'): a new turn every 30-60 seconds; act three reaches and passes the cold open",
+          "text_check: 'What the text actually says' - 60-90 seconds separating what scripture says from what tradition or history adds",
+          "tease: the next episode in one or two lines"
+        ]
+      }
+    }
+  },
+  "visual": {
+    "style_text": "hand-painted graphic-novel illustration for adults, grounded proportions, earthy ochre, umber and olive palette, warm oil-lamp light and deep shadow, visible brushwork, cinematic composition",
+    "people_text": "olive- to brown-skinned Semitic, Egyptian and Nubian people as the setting calls for, dark hair and dark eyes, varied real faces and builds, weathered skin on working people",
+    "forbidden_text": "plain undyed linen and wool, hand-made clay, wood, leather, bronze and stone objects, bare walls and surfaces with no writing or symbols, light only from the sun, moon, fire and clay oil lamps, everyone modestly dressed",
+    "era_text": {
+      "primeval": "an untouched ancient world: wild hills and rivers, simple hide and woven-reed garments, stone tools, no cities",
+      "patriarchs": "Bronze Age Canaan: undyed and striped wool tunics and mantles, leather belts, sandals, goat-hair tents, flocks of sheep and goats, mudbrick and fieldstone houses, clay lamps, olive trees, dry limestone hills",
+      "egypt": "Bronze Age Egypt: white pleated linen kilts and dresses, broad bead collars, shaved heads and black wigs, painted limestone columns, mudbrick walls, papyrus along the Nile, reed boats",
+      "wilderness": "the Sinai wilderness: red granite mountains, gravel plains, acacia trees, goat-hair tents, travel-worn wool mantles, clay water jars, flocks",
+      "israel": "Iron Age Israel: wool tunics with leather belts, fieldstone four-room houses, terraced hills with olive trees and vines, bronze and iron weapons, bronze scale armour on soldiers, walled hill towns",
+      "babylon_persia": "Babylon and Persia in the sixth century BC: glazed blue-brick gates with moulded lions, ziggurat towers, fringed and patterned wool robes, tall felt caps, cedar and gold palace halls",
+      "first_century": "first-century Judea under Rome: wool tunics and mantles, fringed prayer shawls, Herodian limestone houses and stairs, stone water jars, wooden fishing boats on Galilee, Roman soldiers in red wool and iron helmets"
+    },
+    "default_era": "patriarchs",
+    "era_by_book": {"Genesis": "patriarchs", "Exodus": "egypt", "Leviticus": "wilderness", "Numbers": "wilderness", "Deuteronomy": "wilderness", "Joshua": "israel", "Judges": "israel", "Ruth": "israel", "1 Samuel": "israel", "2 Samuel": "israel", "1 Kings": "israel", "2 Kings": "israel", "1 Chronicles": "israel", "2 Chronicles": "israel", "Jonah": "israel", "Esther": "babylon_persia", "Daniel": "babylon_persia", "Ezra": "babylon_persia", "Nehemiah": "babylon_persia", "Matthew": "first_century", "Mark": "first_century", "Luke": "first_century", "John": "first_century", "Acts": "first_century"},
+    "default_refs": [],
+    "era_refs": {},
+    "max_refs": 4
   }
 }

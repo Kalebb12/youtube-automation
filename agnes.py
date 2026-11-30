@@ -23,7 +23,7 @@ honoured). After ATTEMPTS failures on one scene the run stops with a message sug
 --backend kaggle - it never switches by itself. Scenes finished before that are kept and skipped
 next time.
 
-Costs money: Agnes bills per image (key in AGNES_API_KEY, .env). The Kaggle backend stays the free default.
+The default backend (free for this account; key in AGNES_API_KEY, .env). IMAGE_BACKEND=kaggle in .env switches back.
 """
 import base64, json, os, sys, time, urllib.error, urllib.request
 from common import (IMAGES_DIR, SCENES_DIR, load_channel, load_dotenv, filled_prompt, ref_path,
@@ -54,7 +54,7 @@ def api_key():
     key = os.environ.get("AGNES_API_KEY", "").strip()
     if not key:
         sys.exit("AGNES_API_KEY is not set. Put AGNES_API_KEY=... in .env (gitignored), "
-                 "or use the free default: --backend kaggle")
+                 "or render on Kaggle: --backend kaggle")
     return key
 
 
@@ -213,7 +213,7 @@ def render_story(sid, key, only=None, takes=1):
     # No negative prompt: Agnes takes none (prompts are written for FLUX.2 klein, which takes none either)
     n_images = sum(max(int(s.get("takes", 1)), takes) for s in story["scenes"] if s["id"] in todo)
     print(f"\n=== {sid} [{story['channel']}, agnes {model}, {size} {ratio}]: scenes {todo} "
-          f"({n_images} image(s), billed by Agnes) ===", flush=True)
+          f"({n_images} image(s), Agnes API) ===", flush=True)
 
     out_dir = os.path.join(IMAGES_DIR, sid)
     chars = {**story.get("characters", {}), **story.get("places", {})}
