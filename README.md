@@ -1,7 +1,7 @@
 # Story video pipeline
 
-Brief in, narrated YouTube Short out: an LLM (Gemini free tier or Claude) drafts the story, you
-approve it, the Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback),
+Brief in, narrated YouTube Short (2-3 min) out: an LLM (Agnes `agnes-3.0-flash` by default, free for now;
+Gemini or Groq free tiers; Claude, paid) drafts the story, you approve it, the Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback),
 and your laptop adds narration,
 parallax camera moves, crossfades, subtitles and music. Niche-agnostic: each channel is a profile
 in `channels/`.
@@ -36,7 +36,8 @@ Agnes retries 429/5xx with backoff; after 3 failures on a scene it stops and sug
 For gripping, honestly-sourced scripts (research file -> beat sheet -> script with every sentence labelled
 scripture / history / tradition / drama, checked by `checks.py`), use the story engine:
 `python script.py init joseph/part1 --channel bible --passage "Genesis 37:1-11"`, then `beats` and `write`
-(see docs/making-an-episode.html#story-engine).
+(see docs/making-an-episode.html#story-engine). Long beats are split into 2-3 scenes so a new image appears
+about every `seconds_per_scene` (bible: 6 s in a short, 20 s in a long video).
 
 **Documentation: open [`docs/index.html`](docs/index.html) in a browser.** It covers setup, a full
 worked episode, images, motion, music, channel profiles, troubleshooting and how it all works.
