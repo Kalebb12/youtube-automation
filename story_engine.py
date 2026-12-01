@@ -553,8 +553,8 @@ def scene_beat_problems(story, n_beats, fmt):
         c = seen.count(k)
         if c == 0:
             errs.append(f"beat {k} has no scene")
-        elif c > (1 if fmt == "short" else 3):
-            errs.append(f"beat {k} has {c} scenes (max {1 if fmt == 'short' else 3})")
+        elif c > 3:
+            errs.append(f"beat {k} has {c} scenes (max 3)")
     return errs
 
 
@@ -667,8 +667,7 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
     previous = load_previous(research.get("previous"), channel)
     seconds = sum(float(b.get("seconds") or 0) for b in beats)
     n_beats = len(beats)
-    n_scenes = n_beats if fmt == "short" else \
-        min(3 * n_beats, max(n_beats, round(seconds / spec["seconds_per_scene"])))
+    n_scenes = min(3 * n_beats, max(n_beats, round(seconds / spec["seconds_per_scene"])))
     system = script_prompt(channel, fmt, spec, n_scenes, n_beats, previous, research)
     beat_text = "\n".join(beat_line(i, b) for i, b in enumerate(beats, 1))
     user = context(research, sources, channel, previous) + f"\nBEAT SHEET (follow it in order):\n{beat_text}\n"

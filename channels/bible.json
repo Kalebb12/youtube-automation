@@ -309,7 +309,7 @@
           300,
           400
         ],
-        "seconds_per_scene": 12,
+        "seconds_per_scene": 6,
         "turn_every_s": [
           20,
           40
