@@ -1,0 +1,188 @@
+{
+  "story": "moses_part04",
+  "channel": "bible",
+  "title": "Moses Part 4: The Burning Bush",
+  "status": "approved",
+  "source": {
+    "brief": "Moses part 4: the burning bush - the bush that burns but is not consumed, God calls Moses to go back to Egypt",
+    "passage": "Exodus 3:1-12",
+    "translation": "KJV"
+  },
+  "characters": {
+    "MOSES_MIDIAN": {
+      "desc": "A man about forty, short black beard, black hair, plain brown wool robe, cream head cloth, holding a wooden shepherd's staff",
+      "refs": []
+    },
+    "MOSES": {
+      "desc": "A man about forty, short black beard, black hair, white Egyptian linen tunic with a royal-blue sash, white linen head cloth, leather sandals",
+      "refs": []
+    },
+    "NEW_KING": {
+      "desc": "Pharaoh about 50, clean-shaven, blue-and-gold striped nemes headdress, white linen robe, broad gold collar, holding a gold crook",
+      "refs": []
+    },
+    "SEVEN_DAUGHTERS": {
+      "desc": "Seven women about twenty, sisters with dark hair under head cloths, robes in red, orange, yellow, green, blue, purple and brown, carrying clay water jars",
+      "refs": []
+    },
+    "ZIPPORAH": {
+      "desc": "A woman about twenty, dark hair under a red head cloth, long red wool robe, holding a newborn baby swaddled in cream cloth",
+      "refs": []
+    },
+    "MOTHER": {
+      "desc": "Hebrew woman about 28, dark braided hair under a cream headscarf, plain undyed linen dress",
+      "refs": []
+    },
+    "SISTER": {
+      "desc": "Hebrew girl about 12, dark hair in one long braid, plain sky-blue dress, barefoot",
+      "refs": []
+    },
+    "PHARAOH_DAUGHTER": {
+      "desc": "Egyptian princess about 20, straight black bob with a thin gold circlet, white pleated linen gown, broad turquoise-and-gold collar",
+      "refs": []
+    },
+    "MAID": {
+      "desc": "Egyptian maid about 20, short black hair, plain white linen dress",
+      "refs": []
+    },
+    "MOSES_OLD": "A man about eighty, long grey-white beard, grey hair, weathered tanned face, plain brown wool robe, cream head cloth, holding a wooden shepherd's staff"
+  },
+  "places": {
+    "MOUNT_HOREB": "the rocky reddish slopes of Mount Horeb: a vast open desert mountainside with sparse dry scrub, distant mountains under a wide sky",
+    "BRICK_FIELD": "An open outdoor Egyptian brick-making field: rows of drying rectangular brown mud bricks on flat sandy ground, shallow clay pits, low sand dunes, distant palm trees",
+    "PALACE_HALL": "a vast Egyptian palace hall: painted limestone columns, sandstone floor, a gold throne on a low dais, tall bronze torches, an open colonnade looking out over the Nile",
+    "MIDIAN_WELL": "An outdoor desert well: a round low wall of rough tan stones, two long stone watering troughs beside it, rocky reddish hills, a few sparse acacia trees",
+    "RIVER_BANK": "the bank of the Nile: tall green papyrus reeds and bulrushes at the water's edge, mud flats, calm blue water, palm trees on the far shore",
+    "BURNING_BUSH": "a lone thorny desert bush about head-high on a rocky ledge, wrapped in bright orange-gold flames, its green leaves and branches whole and unburnt, a brilliant white-gold light at the heart of the fire with no figure and no face",
+    "FLOCK": "a flock of about twenty cream-white sheep and black goats"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "Exodus 3:2",
+        "Exodus 3:10"
+      ],
+      "narration": "On a lonely mountain, a bush was on fire, and it never burnt up. The man who saw it was about to be sent back to the land he had fled.",
+      "image_prompt": "Looking up at a distant fire, {MOSES_OLD} small on the desert floor beside {FLOCK}, gazing up at {BURNING_BUSH} high on {MOUNT_HOREB}. Extreme wide shot, low dusk light, the fire the brightest thing in the frame",
+      "move": "zoom_in"
+    },
+    {
+      "id": 2,
+      "refs": [
+        "Exodus 3:1",
+        "Acts 7:30"
+      ],
+      "narration": "Forty years had passed, as the book of Acts tells us. Moses now kept the flock of his father-in-law Jethro, the priest of Midian, and he led it deep into the desert to Horeb, the mountain of God.",
+      "image_prompt": "Walking ahead of a flock, {MOSES_OLD} striding uphill with his staff in his right hand, {FLOCK} following behind him, {MOUNT_HOREB}. Wide shot, clear morning light"
+    },
+    {
+      "id": 3,
+      "refs": [
+        "Exodus 3:2"
+      ],
+      "narration": "There the angel of the LORD appeared to him in a flame of fire, out of the middle of a bush. Moses looked, and the bush was burning with fire, and yet the bush was not consumed.",
+      "image_prompt": "{BURNING_BUSH} alone on {MOUNT_HOREB}, the flames rising high, no people. Low-angle medium shot, bright daylight, strong orange firelight"
+    },
+    {
+      "id": 4,
+      "refs": [
+        "Exodus 3:3"
+      ],
+      "narration": "Moses said to himself that he would turn aside and see this great sight, and find out why the bush was not burnt.",
+      "image_prompt": "Walking toward a burning bush, {MOSES_OLD} seen from the side in the foreground, leaning forward, staff in hand, {BURNING_BUSH} on a rocky ledge a few paces ahead of him, no campfire, no logs, {MOUNT_HOREB}. Medium-wide shot, daylight with warm firelight on his face"
+    },
+    {
+      "id": 5,
+      "refs": [
+        "Exodus 3:4"
+      ],
+      "narration": "When the LORD saw that he had turned aside, God called to him from the middle of the bush, calling his name twice, and Moses answered that he was there.",
+      "image_prompt": "Stopping still in surprise, {MOSES_OLD} with wide eyes and parted lips, looking up toward the light, face lit by firelight from above. Close-up, warm orange firelight on his face, dark sky behind"
+    },
+    {
+      "id": 6,
+      "refs": [
+        "Exodus 3:5"
+      ],
+      "narration": "God told him not to come any nearer: “put off thy shoes from off thy feet, for the place whereon thou standest is holy ground.”",
+      "quote": {
+        "text": "put off thy shoes from off thy feet, for the place whereon thou standest is holy ground",
+        "ref": "Exodus 3:5",
+        "translation": "KJV"
+      },
+      "image_prompt": "Bending to untie a sandal, {MOSES_OLD} bent forward on the rocky ground loosening one leather sandal with both hands, his staff leaning on his shoulder, {MOUNT_HOREB}. Low-angle medium shot, firelight from the front",
+      "takes": 3,
+      "seed": 3240
+    },
+    {
+      "id": 7,
+      "refs": [
+        "Exodus 3:6"
+      ],
+      "narration": "Then God said that he was the God of Moses' father, the God of Abraham, the God of Isaac and the God of Jacob. And Moses hid his face, because he was afraid to look upon God.",
+      "image_prompt": "Kneeling and hiding his face, {MOSES_OLD} kneeling barefoot on the rock with both hands covering his face, his staff lying on the ground beside him, {MOUNT_HOREB}. Medium shot, orange firelight from one side"
+    },
+    {
+      "id": 8,
+      "refs": [
+        "Exodus 3:7"
+      ],
+      "narration": "The LORD said that he had surely seen the suffering of his people in Egypt. He had heard them cry out because of their taskmasters, and he knew their sorrows.",
+      "image_prompt": "Hebrew slaves in plain undyed tunics carrying heavy loads of mud bricks on their backs while an Egyptian overseer in a white kilt raises a stick, {BRICK_FIELD}. Wide shot, harsh midday sun, dust in the air"
+    },
+    {
+      "id": 9,
+      "refs": [
+        "Exodus 3:8"
+      ],
+      "narration": "He had come down to rescue them from the Egyptians, and to bring them up into a good and large land, a land flowing with milk and honey.",
+      "image_prompt": "A wide green land of rolling hills, fields of golden grain, olive trees, goats grazing on pasture and a stream running through a valley, no people. Extreme wide shot, soft golden morning light",
+      "move": "pan_right"
+    },
+    {
+      "id": 10,
+      "refs": [
+        "Exodus 3:9"
+      ],
+      "narration": "The cry of the children of Israel had reached him, and he had seen how cruelly the Egyptians oppressed them.",
+      "image_prompt": "Exhausted Hebrew men and women in plain undyed tunics resting among stacks of mud bricks, a few lifting their faces and open hands toward the darkening sky, {BRICK_FIELD}. Medium-wide shot, dusk, deep orange sky"
+    },
+    {
+      "id": 11,
+      "refs": [
+        "Exodus 3:10"
+      ],
+      "narration": "Then came the command. God said he would send Moses to Pharaoh, so that Moses could bring his people, the children of Israel, out of Egypt.",
+      "image_prompt": "An empty gold throne on its low dais, no people, {PALACE_HALL}, outside the colonnade only the dark Nile and palm trees, no city, no buildings beyond the river. Low-angle wide shot, shafts of light through the columns, cold and still",
+      "move": "zoom_in"
+    },
+    {
+      "id": 12,
+      "refs": [
+        "Exodus 3:11"
+      ],
+      "narration": "But Moses, the man who had run away from Egypt, asked God who he was, that he should go to Pharaoh and bring the children of Israel out.",
+      "image_prompt": "Kneeling and looking up in doubt, {MOSES_OLD} kneeling barefoot, one hand pressed to his chest, his brow furrowed, looking up toward the light. Close-up, firelight on his face, dark background"
+    },
+    {
+      "id": 13,
+      "refs": [
+        "Exodus 3:12"
+      ],
+      "narration": "God answered that he would certainly be with him. And the sign would be this: when Moses had brought the people out of Egypt, they would serve God on this very mountain.",
+      "image_prompt": "Standing barefoot facing a fire, {MOSES_OLD} standing several paces away from {BURNING_BUSH}, his staff upright in his right hand, the flames well clear of him, {MOUNT_HOREB}. Wide shot, late afternoon light with strong firelight"
+    },
+    {
+      "id": 14,
+      "refs": [
+        "Exodus 3:10",
+        "Exodus 3:12"
+      ],
+      "narration": "The man who had fled Egypt for his life was being sent back to face Pharaoh, with only his staff and the promise of God.",
+      "image_prompt": "Seen from behind, {MOSES_OLD} standing on the rocky slope with his staff, looking toward {BURNING_BUSH} glowing ahead of him, {MOUNT_HOREB}. Over-the-shoulder wide shot, dusk, the fire lighting the edges of his robe",
+      "move": "zoom_out"
+    }
+  ],
+  "previous": "moses_part03"
+}

@@ -112,6 +112,13 @@ video, treat <code>style</code> and <code>negative</code> as frozen.</li>
 <td>Negative prompt for every image (SDXL only; FLUX.2 klein has none).</td>
 </tr>
 <tr>
+<td><code>angle</code></td>
+<td><code>{&quot;promise&quot;, &quot;story_types&quot;: [{type, desc, examples}], &quot;avoid&quot;}</code></td>
+<td>What kind of stories the channel tells (bible: hidden_story, world_behind, real_question, tradition,
+perspective_flip). Used by <code>ideas.py</code> and both story-engine passes. See
+<a href="making-an-episode.html#story-engine">the story engine</a>.</td>
+</tr>
+<tr>
 <td><code>image_guidance</code></td>
 <td>list of strings</td>
 <td>Niche rules for the pictures, sent to the drafting model (period accuracy, what to keep unseen, ...).</td>

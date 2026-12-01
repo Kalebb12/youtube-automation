@@ -1,6 +1,6 @@
 """
 Runs ON YOUR LAPTOP. Stage 0: drafts a story (scenes/<id>.json) with an LLM:
-Gemini (free tier, default), Groq (free tier) or Claude (paid, Anthropic API).
+Gemini (free tier, default), Agnes (agnes-3.0-flash, free for now), Groq (free tier) or Claude (paid).
 
 Usage:
     python script.py --channel bible  --passage "Genesis 37:1-11" --brief "Joseph's dreams, part 1"
@@ -8,11 +8,13 @@ Usage:
     python script.py --channel horror --brief "retell this" --source-file stories/tale.txt
     python script.py --provider claude --channel bible --passage "Genesis 37:12-24" --brief "Joseph part 2"
     python script.py --provider groq --channel horror --brief "a lighthouse keeper hears knocking"
-    python script.py --list-models [--provider claude|groq]
+    python script.py --provider agnes --channel bible --passage "Exodus 3:1-12" --brief "Moses part 4"
+    python script.py --list-models [--provider claude|groq|agnes]
 
 Keys are read from the environment or from .env (gitignored):
   gemini: GEMINI_API_KEY (free: https://aistudio.google.com/apikey)
   groq:   GROQ_API_KEY (free: https://console.groq.com/keys)
+  agnes:  AGNES_API_KEY (the same key as the image backend; agnes-3.0-flash is free for now)
   claude: ANTHROPIC_API_KEY, or an `ant auth login` profile (no key needed)
 Default provider: LLM_PROVIDER from env/.env, else gemini.
 The narrator voice, rules, quote policy and target length all come from channels/<channel>.json.
@@ -35,18 +37,22 @@ from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SC
                     image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story)
 
 load_dotenv()
-PROVIDERS = ("gemini", "groq", "claude")
+PROVIDERS = ("gemini", "groq", "claude", "agnes")
 DEFAULT_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").lower()
 DEFAULT_MODELS = {"gemini": os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
                   "groq": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
-                  "claude": os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")}
+                  "claude": os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
+                  # agnes-3.0-flash is free for now; agnes-3.0-pro is PAID (per-token), so only by --model
+                  "agnes": os.environ.get("AGNES_TEXT_MODEL", "agnes-3.0-flash")}
 GROQ_URL = "https://api.groq.com/openai/v1"
+AGNES_URL = os.environ.get("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
 # Claude models that accept server-side refusal fallbacks (fallbacks="default")
 CLAUDE_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
                           "claude-fable-5-2", "claude-fable-5-1"}
 WORDS_PER_SECOND = 2.6        # measured on Kokoro at speed ~0.95
 SECONDS_PER_SCENE = 9         # ~one image every 9 s keeps a Short moving
 MAX_ATTEMPTS = 3
+AGNES_ATTEMPTS = 5      # ~10 s each, free
 
 # JSON shape Gemini must return (characters as a list: Gemini schemas can't do free-form keys)
 SCHEMA = {
@@ -113,6 +119,41 @@ def compose_prompt(shot, model="sdxl"):
     first = ", ".join(p for p in (who, clean(shot.get("setting"))) if p)
     second = ", ".join(p for p in (clean(shot.get("camera")), clean(shot.get("lighting"))) if p)
     return ". ".join(p[:1].upper() + p[1:] for p in (first, second) if p)
+
+
+NOUNS = (("woman", ("woman", "queen", "princess", "mother", "wife", "widow", "maid")),
+         ("girl", ("girl",)), ("boy", ("boy", "youth")), ("baby", ("baby", "infant", "newborn")),
+         ("man", ("man", "king", "pharaoh", "prophet", "priest", "soldier", "warrior", "shepherd", "giant")))
+
+
+def _noun(desc):
+    d = str(desc).lower()
+    return next((n for n, words in NOUNS if any(re.search(rf"\b{w}\b", d) for w in words)), "person")
+
+
+def once_each(prompt, characters):
+    """A character placeholder written twice would paste the description in twice: keep the first
+    {NAME} and turn the rest into "he"/"she" (from the description) - or, when two people of the same
+    kind are in the shot, "the first man" / "the second man" in order of appearance. ("The same man"
+    was drawn as a second man.)"""
+    order = []
+    for name in re.findall(r"\{([A-Z0-9_]+)\}", prompt):
+        if name in characters and name not in order:
+            order.append(name)
+    nouns = {n: _noun(characters[n].get("desc") if isinstance(characters[n], dict) else characters[n]) for n in order}
+    seen = set()
+
+    def repl(m):
+        name = m.group(1)
+        if name not in characters or name not in seen:
+            seen.add(name)
+            return m.group(0)
+        same = [n for n in order if nouns[n] == nouns[name]]
+        if len(same) == 1:     # a pronoun: "the same man" gets drawn as a second man
+            return {"woman": "she", "girl": "she", "man": "he", "boy": "he"}.get(nouns[name], f"the {nouns[name]}")
+        k = same.index(name)
+        return f"the {('first', 'second', 'third', 'fourth')[min(k, 3)]} {nouns[name]}"
+    return re.sub(r"\{([A-Z0-9_]+)\}", repl, prompt)
 
 
 def _strict(schema):
@@ -260,7 +301,8 @@ QUOTES: {quote_rule}
 
 FORMAT RULES:
 - Exactly {n_scenes} scenes. Total narration about {word_budget} words (it is read aloud; the video must
-  fit about {channel['target_duration_s']} seconds). Spread words roughly evenly; no scene over 45 words.
+  fit about {channel['target_duration_s']} seconds). That is about {max(8, word_budget // n_scenes)} words PER SCENE
+  (count them); spread words roughly evenly; no scene over 45 words.
 - Scene 1 narration is the hook: its first sentence must grab attention immediately.
 - Narration is spoken storytelling, not a summary, not verse-by-verse paraphrase. No headings, no emojis,
   no stage directions, no "In this video". Spell out numbers.
@@ -333,7 +375,7 @@ def call_claude(model, system, user, schema=None):
     # Zero-arg client: ANTHROPIC_API_KEY (env or .env), else the `ant auth login` profile
     client = anthropic.Anthropic()
     kwargs = dict(
-        model=model, max_tokens=16000, system=system,
+        model=model, max_tokens=64000, system=system,   # room for thinking + a long script (streamed)
         messages=[{"role": "user", "content": user}],
         output_config={"effort": "high",
                        "format": {"type": "json_schema",
@@ -343,7 +385,9 @@ def call_claude(model, system, user, schema=None):
         # Server-side fallback: if a safety classifier declines, the API retries on a fallback model
         kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     try:
-        r = client.beta.messages.create(**kwargs)
+        # Streamed: a large max_tokens needs it (no HTTP timeout); get_final_message() = the whole reply
+        with client.beta.messages.stream(**kwargs) as stream:
+            r = stream.get_final_message()
     except anthropic.AuthenticationError:
         sys.exit("Claude: no valid credentials. Run `ant auth login`, or put ANTHROPIC_API_KEY=... in .env")
     except anthropic.PermissionDeniedError as e:
@@ -439,10 +483,67 @@ def call_groq(model, system, user, schema=None, light=False):
         return {"_raw": text}
 
 
+def _agnes_request(path, body=None):
+    key = os.environ.get("AGNES_API_KEY", "").strip()
+    if not key:
+        sys.exit("AGNES_API_KEY is not set. Put AGNES_API_KEY=... in .env (the image backend's key).")
+    req = urllib.request.Request(
+        AGNES_URL + path, data=json.dumps(body).encode() if body is not None else None,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                 "User-Agent": "story-pipeline/1.0"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        return json.loads(r.read())
+
+
+def call_agnes(model, system, user, schema=None):
+    """Agnes' OpenAI-compatible chat API (agnes-3.0-flash: free for now). JSON-schema output
+    (accepted at top level for chat, unlike the image API's extra_body)."""
+    schema = schema or SCHEMA
+    body = {"model": model, "temperature": 0.7, "max_tokens": 32000,
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "story", "schema": schema, "strict": False}},
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}]}
+    for wait in (10, 30, 60, None):      # free users have a per-minute request limit (429)
+        try:
+            r = _agnes_request("/chat/completions", body)
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:800]
+            if e.code in (408, 429, 500, 502, 503, 504) and wait:
+                wait = max(wait, int(float(e.headers.get("retry-after") or 0)))
+                print(f"  Agnes busy ({e.code}) - retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            hint = {401: "\nCheck AGNES_API_KEY in .env.",
+                    402: "\nAgnes wants payment for this model - use agnes-3.0-flash (free) or another --provider.",
+                    404: "\nModel not found - python script.py --provider agnes --list-models, then --model.",
+                    429: "\nAgnes rate limit / quota hit - wait a few minutes, or try another --provider."
+                    }.get(e.code, "")
+            sys.exit(f"Agnes API error {e.code}: {detail}{hint}")
+        except (urllib.error.URLError, TimeoutError) as e:
+            if wait:
+                print(f"  Agnes network error ({getattr(e, 'reason', e)}) - retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            sys.exit(f"Agnes: network error ({getattr(e, 'reason', e)}) - check your internet connection.")
+    choice = r["choices"][0]
+    if choice.get("finish_reason") == "length":
+        return {"_raw": "response cut off at max_tokens"}
+    text = choice["message"].get("content") or ""
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())   # in case it fences the JSON
+    try:
+        return json.loads(text)
+    except ValueError:
+        return {"_raw": text}
+
+
 def call_llm(provider, model, system, user, schema=None, light=False):
     """light: a simpler job (the picture check) - Groq's reasoning models think less."""
     if provider == "groq":
         return call_groq(model, system, user, schema, light)
+    if provider == "agnes":
+        return call_agnes(model, system, user, schema)
     return {"claude": call_claude}.get(provider, call_gemini)(model, system, user, schema)
 
 
@@ -450,6 +551,10 @@ def list_models(provider):
     if provider == "groq":
         for m in sorted(_groq_request("/models")["data"], key=lambda m: m["id"]):
             print(m["id"])
+    elif provider == "agnes":
+        for m in sorted(_agnes_request("/models")["data"], key=lambda m: m["id"]):
+            if "image" not in m["id"] and "video" not in m["id"]:     # text models only
+                print(m["id"])
     elif provider == "claude":
         import anthropic
         client = anthropic.Anthropic()
@@ -505,7 +610,8 @@ def to_story(raw, story_id, channel, source, previous=None):
     for i, s in enumerate(raw.get("scenes") or [], 1):
         scene = {"id": i, "refs": s.get("refs") or [],
                  "narration": " ".join(str(s.get("narration", "")).split()),
-                 "image_prompt": compose_prompt(s.get("shot") or {}, image_model(story, channel))}
+                 "image_prompt": once_each(compose_prompt(s.get("shot") or {}, image_model(story, channel)),
+                                           story["characters"])}
         avoid = [str(a).strip() for a in (s.get("shot") or {}).get("avoid") or [] if str(a).strip()]
         if avoid and MODEL_RULES[image_model(story, channel)]["negatives"]:
             scene["negative"] = ", ".join(avoid[:3])
@@ -615,8 +721,9 @@ def main(argv=None):
     ap.add_argument("--scenes", type=int, help="number of scenes (default: from target duration)")
     ap.add_argument("--provider", choices=PROVIDERS, default=DEFAULT_PROVIDER,
                     help=f"LLM to draft with (default {DEFAULT_PROVIDER}; set LLM_PROVIDER in .env to change)")
-    ap.add_argument("--model", help="model id (default: gemini %s, groq %s, claude %s)"
-                    % (DEFAULT_MODELS["gemini"], DEFAULT_MODELS["groq"], DEFAULT_MODELS["claude"]))
+    ap.add_argument("--model", help="model id (default: gemini %s, groq %s, claude %s, agnes %s)"
+                    % (DEFAULT_MODELS["gemini"], DEFAULT_MODELS["groq"], DEFAULT_MODELS["claude"],
+                       DEFAULT_MODELS["agnes"]))
     ap.add_argument("--force", action="store_true", help="overwrite even an approved story")
     ap.add_argument("--list-models", action="store_true", help="list models available for --provider")
     ap.add_argument("--no-critic", action="store_true",
@@ -667,10 +774,20 @@ def main(argv=None):
             sys.exit(f"scenes/{args.id}.json is APPROVED - not overwriting it. Use --force, or a new --id.")
 
     print(f"Asking {args.provider}/{args.model} for {n_scenes} scenes, ~{word_budget} words ({channel['display_name']})...")
-    story, errs, critic_only = None, [], False
-    for attempt in range(1, MAX_ATTEMPTS + 1):
-        msg = user if not errs else (user + "\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS - fix all of them:\n"
-                                     + "\n".join(f"- {e}" for e in errs))
+    story, errs, critic_only, raw = None, [], False, None
+    # Agnes: fast, free, no per-minute token cap - so more tries, and each retry sees its previous answer
+    # (it fixes that draft instead of writing a new one with new mistakes). Groq's token cap can't take that.
+    revise = args.provider == "agnes"
+    attempts = AGNES_ATTEMPTS if revise else MAX_ATTEMPTS
+    for attempt in range(1, attempts + 1):
+        msg = user
+        if errs and revise and raw and "_raw" not in raw:
+            msg += ("\nYOUR PREVIOUS ANSWER (JSON):\n" + json.dumps(raw, ensure_ascii=False)
+                    + "\nRevise THAT answer: keep everything that was fine, change only what fixes these problems:\n"
+                    + "\n".join(f"- {e}" for e in errs))
+        elif errs:
+            msg += ("\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS - fix all of them:\n"
+                    + "\n".join(f"- {e}" for e in errs))
         raw = call_llm(args.provider, args.model, system, msg)
         if "_raw" in raw:
             errs = ["response was not valid JSON"]
@@ -686,8 +803,12 @@ def main(argv=None):
                      for i, (c, d) in enumerate(zip(cams, cams[1:]), 1) if c and c == d]
             words = sum(len(s["narration"].split()) for s in story["scenes"])
             if words > word_budget * 1.15:
+                per = max(8, word_budget // max(1, len(story["scenes"])))
                 errs.append(f"narration is {words} words; it must be at most {word_budget} words "
-                            f"to fit {target} seconds - shorten it")
+                            f"to fit {target} seconds - shorten it: about {per} words per scene, longest "
+                            f"now: " + ", ".join(f"scene {s['id']} {n}" for n, s in sorted(
+                                ((len(s["narration"].split()), s) for s in story["scenes"]),
+                                key=lambda x: -x[0])[:4]))
             if len(story["scenes"]) != n_scenes:
                 errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
         critic_only = False
@@ -701,7 +822,7 @@ def main(argv=None):
         print(f"  attempt {attempt}: {len(errs)} problem(s): " + "; ".join(errs[:4]))
     if errs and not critic_only:
         sys.exit(f"{args.provider} didn't produce a valid story after "
-                 f"{MAX_ATTEMPTS} tries:\n  " + "\n  ".join(errs))
+                 f"{attempts} tries:\n  " + "\n  ".join(errs))
     leftover = errs     # only picture/narration doubts left: save the draft, but say so
 
     out = os.path.join(SCENES_DIR, f"{story['story']}.json")

@@ -74,7 +74,14 @@
 <p>The engine writes scripts that tell a gripping story - hook, tension, turns, payoff - instead of reading
 verses. It may draw on more than the passage, but every sentence is labelled with where it comes from, and
 nothing may contradict scripture. The one-pass drafter in step 1 below still works as before.</p>
-<pre><code class="language-bash">python script.py init joseph/part1 --channel bible --passage &quot;Genesis 37:1-11&quot; --title &quot;Joseph's Dreams&quot;
+<p><strong>Hidden angles.</strong> The channel's <code>angle</code> block (bible: &quot;The parts of the Bible you were never told.&quot;)
+steers what gets made: <code>hidden_story</code> (real stories most people never heard), <code>world_behind</code> (life around
+a famous story), <code>real_question</code> (questions people search), <code>tradition</code> (what ancient writers added,
+labelled) and <code>perspective_flip</code> (a famous story from an unexpected viewpoint) - never plain retellings,
+fear-bait end-times, fake hidden codes or doctrinal debates.</p>
+<pre><code class="language-bash">python ideas.py --channel bible --n 20     # ideas -&gt; ideas/bible.md (table; no repeats of existing stories)
+python script.py init hidden/man_of_god --channel bible --idea 2   # title, angle, hook, passage from row 2
+python script.py init joseph/part1 --channel bible --passage &quot;Genesis 37:1-11&quot; --title &quot;Joseph's Dreams&quot;
 #   fill in stories/joseph/part1/research.md
 python script.py beats joseph/part1        # pass 1: the beat sheet -&gt; stories/joseph/part1/beats.json
 python script.py write joseph/part1        # pass 2: the script -&gt; scenes/joseph_part1.json (draft)
@@ -82,30 +89,46 @@ python checks.py joseph_part1 --approve    # after you have read it against the 
 python prompting.py joseph_part1 --print   # style-bible prompts -&gt; images/joseph_part1/render_jobs.json
 </code></pre>
 <ol>
-<li><strong>Research file</strong> (you write it): scripture notes, history and culture notes with source links,
-tradition notes with exact sources (&quot;Book of Jasher 6:...&quot;), the angle that will hook people, and things NOT to say.
-The header lines set <code>passage</code>, <code>channel</code>, <code>format</code> (short or long) and
+<li><strong>Ideas</strong> (<code>ideas.py</code>, optional): the LLM proposes ideas from the angle block; <code>ideas/&lt;channel&gt;.md</code>
+is a table - # | title | angle type | hook line | why people won't know it | sources to check (the first is the passage).
+Ideas that repeat a story in <code>stories/</code> or <code>scenes/</code>, or a row already in the table (similar title or an
+overlapping passage), are dropped. Every idea is a lead, not a fact.</li>
+<li><strong>Research file</strong> (you write it): what people think they know, what the text actually says (key verses),
+history and culture with source links, tradition with exact sources (&quot;Josephus, Antiquities 1.3&quot;), the surprising
+detail or open question, and myths and doctrinal traps to avoid. The header lines set <code>angle_type</code>,
+<code>passage</code>, <code>hook</code> (the chosen first line), <code>channel</code>, <code>format</code> (short or long) and
 <code>previous</code> (the last episode, for a series). The passage is fetched once and cached in <code>sources.json</code>.</li>
-<li><strong>Beat sheet</strong>: an ordered list of beats, each with a job (hook, stakes, turn, reveal, payoff, tease; long
-episodes also cold_open, title, rewind, act, text_check), the emotion, the source tiers it uses and its verses. It is
-checked: right first and last beat, a turn at least every 30-60 s, verses inside the passage, no tradition or history
-the research file doesn't give. Edit <code>beats.json</code> by hand if you like; <code>write</code> uses it as it is
+<li><strong>Beat sheet</strong>: starts from the chosen hook. Each beat has an id, a section of the structure, a job (hook,
+stakes, turn, reveal, payoff, context, tease), the emotion, what happens, its source tiers with verse refs or citations,
+and the <strong>open loops</strong> it opens (a question in the viewer's head) or closes. Every beat must create curiosity,
+tension or feeling. It is checked: hook first, payoff (short) or tease (long) last, the sections in order and all
+present (long: act 2 has at least two turns), a turn at least every 30-60 s, every loop closed (a long tease may leave
+one for the next episode), verses inside the passage, history/tradition cited and only from the research file. Edit <code>beats.json</code> by hand if you like; <code>write</code> uses it as it is
 (<code>--redo-beats</code> makes a new one).</li>
-<li><strong>Script</strong>: each scene's narration is split into segments, each with a tier: <code>scripture</code> (with its verse),
+<li><strong>Script</strong>: one scene per beat (long may split a beat into 2-3), the last line made to land, and
+<code>open_loops</code> listing each question and the scene that answers it. Characters and places from the channel's earlier
+stories are offered so recurring people keep their look. Each scene's narration is split into segments, each with a tier: <code>scripture</code> (with its verse),
 <code>history</code> or <code>tradition</code> (with its exact source, also listed in <code>sources_used</code>; tradition is attributed
 out loud) and <code>drama</code> (the storyteller's colour, never a new event, never words for God).
 Then the same model checks the script against the passage and the research file, and each picture against its narration.</li>
 </ol>
-<p>The structure comes from the channel profile (<code>engine.formats</code>). <strong>Short</strong> (45-60 s, 120-150 words): a
-crisis in the first line, stakes, escalation, the turn, a payoff that loops back to the hook. <strong>Long</strong> (8-14:30,
-1,200-2,100 words): a cold open on the most intense moment, the title, a rewind, three acts, &quot;What the text actually
-says&quot; (scripture vs tradition, 60-90 s) and a tease for the next episode.</p>
+<p>The structure comes from the channel profile (<code>engine.formats</code>: <code>structure</code>, <code>sections</code>).
+<strong>Short</strong> (2-3 min: 120-170 s of narration, 300-400 words, so the finished video stays under YouTube's
+3-minute Shorts limit): hook -&gt; stakes -&gt; escalation -&gt; turn -&gt; payoff that echoes the hook.
+<strong>Long</strong> (8-14 min, 1,200-2,100 words): cold open (hook) -&gt; title moment -&gt; rewind -&gt; act 1 (world + people) -&gt;
+act 2 (rising trouble, at least 2 turns) -&gt; act 3 (climax + aftermath) -&gt; &quot;What the text actually says&quot; (scripture vs
+tradition) -&gt; tease.</p>
 <p>Put 2-3 hand-written scripts you're proud of in <code>examples/bible/*.md</code> - every draft is shown them as the bar to
 match - and anything learned from earlier episodes in <code>examples/bible/lessons.md</code>.</p>
 <p><strong>Checks</strong> (<code>checks.py</code>; failures block approval and rendering): quoted words are in the cached passage word
 for word; tradition segments say where they come from; drama never puts words in God's mouth; image prompts never show
 God's or Jesus's face; no kid-style words or studio/style names; every <code>{NAME}</code> exists; the narration fits the
-format's word budget; scene 1 doesn't open with a chapter reference.</p>
+format's word budget; scene 1 doesn't open with a chapter reference; every open loop is answered by a later scene; the
+narration isn't a chain of fragments (average sentence length at least <code>engine.min_avg_sentence_words</code>, 8).</p>
+<p><strong>Clarity</strong> (profile rules + the critic): a first-time listener must follow it on one listen - every person
+introduced by who they are, no &quot;he&quot; that could mean two people, the reason for each event, signposted jumps in time
+and place, places and customs explained in a phrase. If the budget is tight, a minor event is left out rather than
+everything compressed. (Added 2026-12-01 after a 60-second draft of 1 Kings 13 rushed through 32 verses.)</p>
 <h2 id="1-draft-the-script">1. Draft the script<a class="anchor" href="#1-draft-the-script" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">source .venv/bin/activate
 python script.py --provider claude --channel bible \
@@ -128,11 +151,15 @@ Then a picture check: the same model compares each shot with its narration and t
 contradictions (roles reversed, wrong body state), which are also sent back. See <a href="images.html#checks-before-the-gpu">images</a>.</li>
 <li><code>scenes/fiery_furnace.json</code> is written with <code>&quot;status&quot;: &quot;draft&quot;</code>.</li>
 </ol>
-<p><strong>Which provider?</strong> Gemini is free but its free tier is often overloaded (503) - <code>script.py</code> retries
+<p><strong>Which provider?</strong> Agnes (<code>--provider agnes</code>, the same <code>AGNES_API_KEY</code> as the
+images) runs <code>agnes-3.0-flash</code>, free for now: about 10 s per try, no per-minute token cap, so it gets 5 tries
+and each retry is shown its previous answer to revise. Its drafts still need the full check against the source
+(plain-English paraphrases of God's words without attribution, invented details). <code>agnes-3.0-pro</code> is
+<strong>paid</strong> per token - only with <code>--model</code>, and say so first. Gemini is free but its free tier is often overloaded (503) - <code>script.py</code> retries
 for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, <code>GROQ_API_KEY</code>), but each
 draft uses its whole per-minute allowance, so retries wait a minute each, and its drafts break the image rules more
 often (plain names, swapped roles). Use it as a fallback and check its drafts closely. Claude costs about $0.05-0.10 per draft and answers in under a
-minute. Put <code>LLM_PROVIDER=groq</code> or <code>LLM_PROVIDER=claude</code> in <code>.env</code> to make it the default.</p>
+minute. Put <code>LLM_PROVIDER=agnes</code>, <code>groq</code> or <code>claude</code> in <code>.env</code> to make it the default (this repo's <code>.env</code>: <code>agnes</code>, since 2026-12-01).</p>
 <h2 id="2-review-it-required">2. Review it (required)<a class="anchor" href="#2-review-it-required" aria-label="Link to this section">#</a></h2>
 <p>Open <code>scenes/fiery_furnace.json</code> next to the passage. Check:</p>
 <ul>

@@ -1,0 +1,215 @@
+{
+  "story": "hidden_micaiah",
+  "series": "hidden",
+  "format": "short",
+  "passage": "1 Kings 22:1-38",
+  "model": "agnes/agnes-3.0-flash + hand edits (Claude)",
+  "created": "2026-12-01 16:30",
+  "beats": [
+    {
+      "id": 1,
+      "section": "hook",
+      "job": "hook",
+      "seconds": 14,
+      "emotion": "eerie, suspenseful",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:6",
+        "1 Kings 22:8",
+        "1 Kings 22:23"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "loop_1",
+          "question": "Why does the king hate the one prophet left?"
+        }
+      ],
+      "loops_closed": [],
+      "what": "Four hundred prophets told the king the same thing, with one voice. Only one prophet of the LORD was left, and the king hated him. He was about to say a lying spirit was speaking through all of them."
+    },
+    {
+      "id": 2,
+      "section": "stakes",
+      "job": "stakes",
+      "seconds": 14,
+      "emotion": "tense",
+      "tier_sources": [
+        "history",
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:1",
+        "1 Kings 22:4"
+      ],
+      "cites": [
+        "https://www.britannica.com/place/Ramoth-Gilead"
+      ],
+      "loops_opened": [],
+      "loops_closed": [],
+      "what": "There had been three years of peace between Syria and Israel. Then Ahab, king of Israel, decided to take back Ramoth-gilead, a fortified border town east of the Jordan. Jehoshaphat, king of Judah, promised to fight beside him."
+    },
+    {
+      "id": 3,
+      "section": "escalation",
+      "job": "escalation",
+      "seconds": 16,
+      "emotion": "rising confidence",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:5",
+        "1 Kings 22:6"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "what": "But Jehoshaphat wanted to hear from the LORD first. So Ahab gathered about four hundred prophets, and all of them said: go up, for the Lord will deliver it into the hand of the king."
+    },
+    {
+      "id": 4,
+      "section": "escalation",
+      "job": "escalation",
+      "seconds": 12,
+      "emotion": "theatrical",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:11"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "what": "One of them, Zedekiah, made horns of iron. With these, he said, the king would push the Syrians until they were destroyed."
+    },
+    {
+      "id": 5,
+      "section": "escalation",
+      "job": "turn",
+      "seconds": 15,
+      "emotion": "uneasy",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:7",
+        "1 Kings 22:8"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [
+        "loop_1"
+      ],
+      "what": "Still, Jehoshaphat asked for one more prophet of the LORD. There was one, Ahab admitted: Micaiah, the son of Imlah. But he hated him, because he never prophesied good about him, only evil."
+    },
+    {
+      "id": 6,
+      "section": "turn",
+      "job": "escalation",
+      "seconds": 14,
+      "emotion": "resolute",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:13",
+        "1 Kings 22:14"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "loop_2",
+          "question": "Will Micaiah say what the four hundred said?"
+        }
+      ],
+      "loops_closed": [],
+      "what": "A messenger ran to fetch Micaiah, and begged him to agree with the others. Micaiah answered: “As the LORD liveth, what the LORD saith unto me, that will I speak.”"
+    },
+    {
+      "id": 7,
+      "section": "turn",
+      "job": "turn",
+      "seconds": 16,
+      "emotion": "dread",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:15",
+        "1 Kings 22:16"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "what": "Before the kings, Micaiah first echoed the others: go, and prosper. But when Ahab made him swear to tell the truth, Micaiah said he saw all Israel scattered on the hills, like sheep with no shepherd."
+    },
+    {
+      "id": 8,
+      "section": "turn",
+      "job": "reveal",
+      "seconds": 18,
+      "emotion": "awe, fear",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:19",
+        "1 Kings 22:21"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [
+        "loop_2"
+      ],
+      "what": "Then he told what else he had seen: the LORD on his throne, with all the host of heaven standing by him. A spirit offered to be a lying spirit in the mouth of all the king's prophets. And now, Micaiah said, the LORD had put that lying spirit in all of them."
+    },
+    {
+      "id": 9,
+      "section": "payoff",
+      "job": "reveal",
+      "seconds": 16,
+      "emotion": "anger, defiance",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:24",
+        "1 Kings 22:26"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "loop_3",
+          "question": "Will the king come back in peace?"
+        }
+      ],
+      "loops_closed": [],
+      "what": "Zedekiah struck Micaiah on the cheek. Ahab sent him to prison, on bread and water of affliction, until the king came back in peace. Micaiah answered: if the king returned in peace at all, the LORD had not spoken by him."
+    },
+    {
+      "id": 10,
+      "section": "payoff",
+      "job": "payoff",
+      "seconds": 22,
+      "emotion": "tragic, inevitable",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "1 Kings 22:29",
+        "1 Kings 22:34",
+        "1 Kings 22:38"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [
+        "loop_3"
+      ],
+      "what": "So the kings went to war. Ahab went disguised, and the Syrian king ordered his chariot captains to fight only the king of Israel. Then one man drew a bow at random, and the arrow struck Ahab between the joints of his armour. He died that evening in his chariot. In Samaria they washed his chariot in the pool, and the dogs licked up his blood, according to the word of the LORD."
+    }
+  ]
+}

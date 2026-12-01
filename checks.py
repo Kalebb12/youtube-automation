@@ -152,8 +152,34 @@ def run(story, channel, passage_text=None):
         if tier not in tiers:
             errs.append(f"sources_used: unknown tier '{tier}'")
 
-    # 4. length and opening
+    # 4. open loops: every question raised is answered by a later (or the same) scene
     fmt, budget = word_budget(story, channel)
+    ids = [s.get("id") for s in story["scenes"]]
+    next_ep = 0
+    for lp in story.get("open_loops") or []:
+        q, o, a = str(lp.get("question", ""))[:60], lp.get("opened_scene"), lp.get("answered_scene")
+        if o not in ids:
+            errs.append(f"open loop \"{q}\": opened_scene {o} isn't a scene")
+        elif a == 0 and fmt == "long":
+            next_ep += 1
+        elif a not in ids:
+            errs.append(f"open loop \"{q}\": never answered (answered_scene {a})")
+        elif ids.index(a) < ids.index(o):
+            errs.append(f"open loop \"{q}\": answered in scene {a}, before it is opened in scene {o}")
+    if next_ep > 1:
+        errs.append(f"{next_ep} open loops are left for the next episode - only the tease may leave one")
+
+    # 5. choppiness: fragment chains ("The altar splits. Prayer heals it.") lose a first-time listener
+    min_avg = eng.get("min_avg_sentence_words")
+    text = " ".join(s.get("narration", "") for s in story["scenes"])
+    sentences = [x for x in re.split(r"[.!?]+[\"”’)]*\s+", text) if x.strip()]
+    if min_avg and sentences:
+        avg = len(text.split()) / len(sentences)
+        if avg < min_avg:
+            errs.append(f"narration averages {avg:.1f} words per sentence - too choppy to follow (aim for "
+                        f"{min_avg}+): join fragments into full sentences that say who does what and why")
+
+    # 5. length and opening
     words = sum(len(s.get("narration", "").split()) for s in story["scenes"])
     if budget and not budget[0] <= words <= budget[1]:
         errs.append(f"narration is {words} words; a {fmt} needs {budget[0]}-{budget[1]}")

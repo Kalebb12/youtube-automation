@@ -1,0 +1,391 @@
+{
+  "story": "hidden_man_of_god",
+  "channel": "bible",
+  "title": "The Prophet Who Accepted One Meal",
+  "status": "approved",
+  "source": {
+    "passage": "1 Kings 13:1-32",
+    "translation": "KJV",
+    "research": "stories/hidden/man_of_god"
+  },
+  "characters": {
+    "MAN_OF_GOD": {
+      "desc": "a man about thirty-five, short black beard, dark hair, plain undyed cream wool robe, charcoal-grey head cloth, brown leather belt, holding a plain wooden walking staff",
+      "refs": []
+    },
+    "MAN_OF_GOD_FALLEN": {
+      "desc": "a man about thirty-five lying still on his side, eyes closed, short black beard, plain undyed cream wool robe, charcoal-grey head cloth, wooden staff on the ground",
+      "refs": []
+    },
+    "JEROBOAM": {
+      "desc": "a king about forty-five, neatly trimmed dark brown beard, crimson robe with gold-embroidered hem, thin gold circlet crown, gold armband",
+      "refs": []
+    },
+    "OLD_PROPHET": {
+      "desc": "a man about seventy-five, long white beard, white hair, faded olive-green robe, brown wool mantle over his shoulders, holding a gnarled wooden cane",
+      "refs": []
+    },
+    "SONS": {
+      "desc": "Two men about forty: one with a short brown beard in a tan robe, one with a short black beard in a slate-grey robe",
+      "refs": []
+    }
+  },
+  "places": {
+    "BETHEL_ALTAR": "an open-air hilltop sanctuary: a large square altar of rough unhewn limestone blocks, a small golden calf statue on a plain stone pedestal behind it, wide pale stone-paved courtyard",
+    "OLD_PROPHET_HOUSE": "inside a small village house: rough plastered stone walls, a low wooden table on a packed earth floor, woven reed mats, tall clay jars, a small clay oil lamp in a wall niche",
+    "OAK_TREE": "a huge old oak tree with a broad spreading canopy and thick exposed roots beside a dusty hill road, dry golden grass, scattered grey boulders, rolling stony hills",
+    "TOMB": "a family tomb cut into a pale limestone hillside outdoors: a dark square doorway, a large round rolling stone beside it, two gnarled olive trees, rocky slope"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "1 Kings 13:9",
+        "1 Kings 13:19"
+      ],
+      "narration": "A prophet sits at an old man's table with bread in his hand. God had told him plainly: eat no bread, drink no water, go home another way. So why is he eating?",
+      "image_prompt": "Seated at a low table, {MAN_OF_GOD} in the foreground, large and sharp, with {OLD_PROPHET} seated across the table behind him, slightly softer the first man holds a torn round flatbread in both hands, halfway to his mouth, staring down at it, his walking staff leaning against the wall behind him; the second man watches him over a clay water cup, {OLD_PROPHET_HOUSE}, the low wooden table set with flatbread and a clay water jug. Medium close-up, warm flickering evening glow from the small clay oil lamp in the wall niche, deep shadows on the walls",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "A prophet sits at an old man's table with bread in his hand.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:19"
+        },
+        {
+          "text": "God had told him plainly: eat no bread, drink no water, go home another way.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:9"
+        },
+        {
+          "text": "So why is he eating?",
+          "tier": "drama"
+        }
+      ],
+      "beat": 1,
+      "seed": 2235
+    },
+    {
+      "id": 2,
+      "refs": [
+        "1 Kings 13:1",
+        "1 Kings 13:2",
+        "1 Kings 13:3"
+      ],
+      "narration": "Bethel was where King Jeroboam set up a golden calf, to rival Jerusalem's temple. As Jeroboam burns incense at its altar, a man of God, a prophet, arrives from Judah. The prophet cries out against the altar: a child of David's line, Josiah by name, will burn bones on it. As a sign, the altar will split.",
+      "image_prompt": "Standing, right arm raised, {MAN_OF_GOD} in the foreground at left, {JEROBOAM} at right beside the altar the first man stands with his right arm stretched toward the altar, left hand gripping his staff, mouth open in a cry; the second man stands at the altar holding a bronze incense shovel, turning sharply toward him; a few onlookers in plain grey robes stand small and blurred in the background, {BETHEL_ALTAR}, thin white incense smoke rising from the altar top. Low-angle shot, bright harsh midday sun through drifting smoke haze",
+      "segments": [
+        {
+          "text": "Bethel was where King Jeroboam set up a golden calf, to rival Jerusalem's temple.",
+          "tier": "history",
+          "cite": "https://www.britannica.com/place/Bethel-ancient-city-Palestine"
+        },
+        {
+          "text": "As Jeroboam burns incense at its altar, a man of God, a prophet, arrives from Judah.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:1"
+        },
+        {
+          "text": "The prophet cries out against the altar: a child of David's line, Josiah by name, will burn bones on it.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:2"
+        },
+        {
+          "text": "As a sign, the altar will split.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:3"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 3,
+      "refs": [
+        "1 Kings 13:4",
+        "1 Kings 13:5",
+        "1 Kings 13:6"
+      ],
+      "narration": "Jeroboam stretches out his hand to have the prophet seized, and the hand dries up. The altar splits and its ashes pour out. The man of God prays, and the king's hand is healed.",
+      "image_prompt": "Standing with arm frozen outstretched, {JEROBOAM} alone in the foreground, large in the frame he stands rigid, his right arm stretched straight out and stiff, his left hand clutching his right wrist, face twisted in alarm; behind him the stone altar is cracked clean in two, grey ash pouring down its sides onto the paving, {BETHEL_ALTAR}, a cloud of grey ash hanging in the air. Medium shot, midday sun dimmed by drifting ash, a dull grey haze",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Jeroboam stretches out his hand to have the prophet seized, and the hand dries up.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:4"
+        },
+        {
+          "text": "The altar splits and its ashes pour out.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:5"
+        },
+        {
+          "text": "The man of God prays, and the king's hand is healed.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:6"
+        }
+      ],
+      "beat": 3,
+      "seed": 2237
+    },
+    {
+      "id": 4,
+      "refs": [
+        "1 Kings 13:7",
+        "1 Kings 13:8",
+        "1 Kings 13:9",
+        "1 Kings 13:10"
+      ],
+      "narration": "Jeroboam offers a meal and a reward. The man of God refuses even half the king's house: God's word forbids it. So he leaves by another road.",
+      "image_prompt": "Standing, palm raised, {MAN_OF_GOD} facing the camera, seen past the shoulder of {JEROBOAM} the second man, in the near foreground with his back half-turned, holds out a small gold cup in his right hand; the first man stands facing him, left palm raised in refusal, right hand gripping his staff, {BETHEL_ALTAR}, the split altar and spilled ash behind them. Over-the-shoulder shot, clear afternoon sun, crisp shadows on the paving",
+      "segments": [
+        {
+          "text": "Jeroboam offers a meal and a reward.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:7"
+        },
+        {
+          "text": "The man of God refuses even half the king's house: God's word forbids it.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:8-9"
+        },
+        {
+          "text": "So he leaves by another road.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:10"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 5,
+      "refs": [
+        "1 Kings 13:11",
+        "1 Kings 13:12",
+        "1 Kings 13:13",
+        "1 Kings 13:14"
+      ],
+      "narration": "But an old prophet in Bethel hears everything from his sons. He follows on his donkey and finds the man of God sitting under an oak. What does he want?",
+      "image_prompt": "Riding a donkey, {OLD_PROPHET} riding toward {MAN_OF_GOD} the first man rides a grey donkey with a red saddle blanket along the dusty road in the foreground, cane across his lap; ahead of him the second man sits alone on the ground in the shade of the oak, staff across his knees, no one else in sight, {OAK_TREE}, dust rising from the donkey's hooves. Wide shot, late afternoon golden light, long shadows across the grass",
+      "segments": [
+        {
+          "text": "But an old prophet in Bethel hears everything from his sons.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:11"
+        },
+        {
+          "text": "He follows on his donkey and finds the man of God sitting under an oak.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:12-14"
+        },
+        {
+          "text": "What does he want?",
+          "tier": "drama"
+        }
+      ],
+      "beat": 5
+    },
+    {
+      "id": 6,
+      "refs": [
+        "1 Kings 13:15",
+        "1 Kings 13:16",
+        "1 Kings 13:17",
+        "1 Kings 13:18",
+        "1 Kings 13:19"
+      ],
+      "narration": "The old prophet invites him home; the man of God refuses again. The old prophet answers: I am a prophet too, and an angel told me to bring you back. The Bible says it flatly: he lied. So the man of God goes back and eats.",
+      "image_prompt": "Standing over a seated man, {OLD_PROPHET} standing at left, {MAN_OF_GOD} seated at right the first man leans forward, left hand on his cane, right hand raised toward the sky as he speaks; the second man sits on a thick oak root, staff across his knees, looking up at him, {OAK_TREE}, a grey donkey with a red saddle blanket waiting a few steps away. Medium shot, dappled late-afternoon sunlight falling through the oak leaves",
+      "segments": [
+        {
+          "text": "The old prophet invites him home; the man of God refuses again.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:15-17"
+        },
+        {
+          "text": "The old prophet answers: I am a prophet too, and an angel told me to bring you back.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:18"
+        },
+        {
+          "text": "The Bible says it flatly: he lied.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:18"
+        },
+        {
+          "text": "So the man of God goes back and eats.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:19"
+        }
+      ],
+      "beat": 6
+    },
+    {
+      "id": 7,
+      "refs": [
+        "1 Kings 13:20",
+        "1 Kings 13:21",
+        "1 Kings 13:22"
+      ],
+      "narration": "At the table, the word of the LORD comes to the liar himself. He cries out to his guest: because you disobeyed, your body will not reach your fathers' tomb.",
+      "image_prompt": "Half-risen from the table, {OLD_PROPHET} half-risen at left, {MAN_OF_GOD} seated at right the first man rises from his seat, right arm stretched across the table toward the second man, left hand pressed flat on the table; the second man sits frozen, a piece of flatbread still in his hands, a clay cup tipped over beside him, {OLD_PROPHET_HOUSE}, flatbread and a clay water jug on the low table. High-angle shot, single small clay oil lamp glow, harsh shadows thrown up the walls",
+      "segments": [
+        {
+          "text": "At the table, the word of the LORD comes to the liar himself.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:20"
+        },
+        {
+          "text": "He cries out to his guest: because you disobeyed, your body will not reach your fathers' tomb.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:21-22"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 8,
+      "refs": [
+        "1 Kings 13:23",
+        "1 Kings 13:24",
+        "1 Kings 13:25"
+      ],
+      "narration": "The old prophet saddles a donkey for his guest. Lions still lived in the land then. On the road, a lion meets him and kills him. Then the lion just stands there, and so does the donkey. Passers-by carry the news to Bethel.",
+      "image_prompt": "Lying still on the road, {MAN_OF_GOD_FALLEN} in the centre of the road he lies on the dirt road; a large maned lion stands calmly on one side of him and a grey donkey with a red saddle blanket stands on the other side, both perfectly still and facing the same way, no one else in sight, a narrow dusty road winding through rocky brown hills, scrub bushes and scattered grey boulders. Wide shot, low amber dusk light, long still shadows across the road",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "The old prophet saddles a donkey for his guest.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:23"
+        },
+        {
+          "text": "Lions still lived in the land then.",
+          "tier": "history",
+          "cite": "https://www.britannica.com/animal/lion"
+        },
+        {
+          "text": "On the road, a lion meets him and kills him.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:24"
+        },
+        {
+          "text": "Then the lion just stands there, and so does the donkey.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:24"
+        },
+        {
+          "text": "Passers-by carry the news to Bethel.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:25"
+        }
+      ],
+      "beat": 8,
+      "seed": 3242
+    },
+    {
+      "id": 9,
+      "refs": [
+        "1 Kings 13:26",
+        "1 Kings 13:27",
+        "1 Kings 13:28",
+        "1 Kings 13:29",
+        "1 Kings 13:30"
+      ],
+      "narration": "The old prophet rides out and finds the lion still there, the body uneaten, the donkey unharmed. The liar brings the body home, lays it in his own grave, and mourns, “Alas, my brother!”",
+      "image_prompt": "Kneeling with head bowed, {OLD_PROPHET} kneeling in the foreground he kneels at the open tomb doorway beside a body wrapped in plain linen cloth on the ground, head bowed low, both hands covering his face, his cane lying beside him, {TOMB}, a grey donkey with a red saddle blanket waiting by an olive tree. Medium shot, dim blue twilight, the last pale light on the limestone",
+      "quote": {
+        "text": "Alas, my brother!",
+        "ref": "1 Kings 13:30",
+        "translation": "KJV"
+      },
+      "segments": [
+        {
+          "text": "The old prophet rides out and finds the lion still there, the body uneaten, the donkey unharmed.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:26-28"
+        },
+        {
+          "text": "The liar brings the body home, lays it in his own grave, and mourns, “Alas, my brother!”",
+          "tier": "scripture",
+          "ref": "1 Kings 13:29-30"
+        }
+      ],
+      "beat": 9
+    },
+    {
+      "id": 10,
+      "refs": [
+        "1 Kings 13:31",
+        "1 Kings 13:32"
+      ],
+      "narration": "The old prophet tells his sons: bury me beside him, for his word against the altar will surely come true. Centuries later, King Josiah burned bones on that altar, but left these two alone. The guest who should never have sat at his table now shares his grave.",
+      "image_prompt": "Standing by the tomb, {OLD_PROPHET} in front, {SONS} standing behind him he stands at the tomb doorway, right hand resting on the round rolling stone, left hand on his cane; both men of the person stand one step behind him, all three figures dark outlines against the glowing sky, {TOMB}, the sun sinking behind the hills. Silhouette shot, deep orange sunset backlight, figures in shadow",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "The old prophet tells his sons: bury me beside him, for his word against the altar will surely come true.",
+          "tier": "scripture",
+          "ref": "1 Kings 13:31-32"
+        },
+        {
+          "text": "Centuries later, King Josiah burned bones on that altar, but left these two alone.",
+          "tier": "history",
+          "cite": "https://www.biblegateway.com/passage/?search=2+Kings+23%3A15-18&version=KJV"
+        },
+        {
+          "text": "The guest who should never have sat at his table now shares his grave.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 10,
+      "seed": 3244
+    }
+  ],
+  "series": "hidden",
+  "passage": "1 Kings 13:1-32",
+  "research": "stories/hidden/man_of_god",
+  "era": "israel",
+  "sources_used": [
+    {
+      "tier": "scripture",
+      "cite": "1 Kings 13:1-32"
+    },
+    {
+      "tier": "history",
+      "cite": "https://www.britannica.com/place/Bethel-ancient-city-Palestine"
+    },
+    {
+      "tier": "history",
+      "cite": "https://www.britannica.com/animal/lion"
+    },
+    {
+      "tier": "history",
+      "cite": "https://www.biblegateway.com/passage/?search=2+Kings+23%3A15-18&version=KJV"
+    }
+  ],
+  "open_loops": [
+    {
+      "question": "Why is a prophet told to eat nothing sitting at an old man's table with bread in his hand?",
+      "opened_scene": 1,
+      "answered_scene": 6
+    },
+    {
+      "question": "Will the sign against the altar come true?",
+      "opened_scene": 2,
+      "answered_scene": 3
+    },
+    {
+      "question": "What does the old prophet want with the man of God?",
+      "opened_scene": 5,
+      "answered_scene": 6
+    },
+    {
+      "question": "What will happen to the man of God after the warning at the table?",
+      "opened_scene": 7,
+      "answered_scene": 8
+    }
+  ],
+  "angle_type": "hidden_story",
+  "hook": "God had told him plainly: eat nothing, drink nothing, and go home a different way, so why was he sitting at an old man's table with bread in his hand?"
+}

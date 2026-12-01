@@ -4,7 +4,7 @@
   "language": "en",
   "narrator": {
     "persona": "a warm, unhurried storyteller sharing a Bible story with a curious listener",
-    "tone": "reverent but vivid and human; plain modern English; short spoken sentences; no preaching"
+    "tone": "reverent but vivid and human; plain modern English; clear spoken sentences of varied length, never a string of fragments; no preaching"
   },
   "story_rules": [
     "Retell the passage faithfully: every event, speaker and detail must match the text.",
@@ -49,7 +49,7 @@
     "fade_in": 0.6,
     "fade_out": 1.2
   },
-  "target_duration_s": 55,
+  "target_duration_s": 165,
   "music_mood": "gentle, reverent orchestral or ambient strings; no vocals",
   "music": {
     "pick": "rotate",
@@ -58,17 +58,79 @@
     "fade_out": 3,
     "duck": true
   },
+  "angle": {
+    "promise": "The parts of the Bible you were never told.",
+    "story_types": [
+      {
+        "type": "hidden_story",
+        "desc": "real Bible stories most people never heard",
+        "examples": [
+          "Ehud and King Eglon",
+          "Jael and Sisera",
+          "the witch of Endor",
+          "Elisha's bones",
+          "Uzzah and the ark",
+          "Gehazi's greed"
+        ]
+      },
+      {
+        "type": "world_behind",
+        "desc": "what life was really like around a famous story",
+        "examples": [
+          "Egypt when Joseph arrived",
+          "how crucifixion worked",
+          "what Sodom was like"
+        ]
+      },
+      {
+        "type": "real_question",
+        "desc": "questions people actually search",
+        "examples": [
+          "Who was Cain's wife?",
+          "Who were the Nephilim?",
+          "What happened to the 12 apostles?"
+        ]
+      },
+      {
+        "type": "tradition",
+        "desc": "what ancient writers said happened beyond the text, labelled",
+        "examples": [
+          "outside Noah's ark when the rain began (Jasher)",
+          "Abraham and the idols (Midrash)"
+        ]
+      },
+      {
+        "type": "perspective_flip",
+        "desc": "famous story from an unexpected viewpoint",
+        "examples": [
+          "Goliath's side",
+          "an Egyptian soldier at the Red Sea",
+          "Lot's daughters' world"
+        ]
+      }
+    ],
+    "avoid": [
+      "plain retelling of well-known stories with no new angle",
+      "fear-bait end-times content",
+      "fake hidden codes",
+      "doctrinal debates"
+    ]
+  },
   "engine": {
     "system_rule": "Tell the most gripping version of this story that never contradicts scripture. Attribute anything from outside the Bible. Never open with a chapter reference.",
     "rules": [
       "Scripture is the spine: every event the passage gives happens in its order, with the right people, numbers and outcome. Nothing you add may contradict it or be mistaken for it.",
       "Build it as a story, not a reading: a hook in the first line, rising stakes, turns, and a payoff. Never read verse by verse.",
-      "Spoken storyteller voice: short sentences, present-tense energy, plain modern English. No sermon, no application, no moral at the end.",
+      "Spoken storyteller voice: plain modern English, natural rhythm, sentences of varied length (mostly 8-20 words), present-tense energy. No sermon, no application, no moral at the end.",
+      "Clarity first: someone who has never heard this story must follow it on one listen. Introduce every person the first time with who they are ('Jeroboam, the king of the northern tribes'), then keep the same name or role; never a 'he' or 'it' that could mean two people.",
+      "Say why things happen: connect events with cause and effect (because, so, but, then) and signpost every jump in time or place ('That night...', 'Back on the road...').",
+      "Explain in one plain phrase any place, custom, object or title the story turns on (why Bethel matters, what a man of God is) the first time it comes up.",
+      "Never trade understanding for speed: if the word budget is tight, leave out a minor event rather than compress every event into fragments.",
       "Words for God, Jesus or an angel come only from the passage itself, quoted or closely retold, in a scripture segment with its verse in 'ref'. Never invent what God says, thinks or feels.",
       "Tradition (Jewish or Christian writings outside the Bible) is always attributed out loud in the same segment: 'According to the Book of Jasher...', 'Jewish tradition says...'. Use only what the research notes give, with its exact source in 'cite'.",
       "History and culture come from the research notes only, said as background ('In Egypt at that time...'), with the source in 'cite'.",
       "Drama is the storyteller's colour: what the place looked, sounded and smelled like, the tension in a moment, pacing. It never adds an event, a name, a number, a motive or a line of dialogue the text doesn't give.",
-      "Respect the research file's 'Things NOT to say' list absolutely.",
+      "Respect the research file's myths / doctrinal traps / 'Things NOT to say' list absolutely.",
       "Neutral and respectful toward all faiths; no denominational claims."
     ],
     "tiers": {
@@ -234,34 +296,33 @@
       "turn",
       "reveal",
       "payoff",
-      "tease",
-      "cold_open",
-      "title",
-      "rewind",
-      "act",
-      "text_check"
+      "context",
+      "tease"
     ],
     "formats": {
       "short": {
         "seconds": [
-          45,
-          60
+          120,
+          170
         ],
         "words": [
-          120,
-          150
+          300,
+          400
         ],
-        "seconds_per_scene": 9,
+        "seconds_per_scene": 12,
         "turn_every_s": [
-          30,
-          60
+          20,
+          40
         ],
         "structure": [
-          "hook: a crisis in the very first line - the most dangerous or surprising moment, as it happens",
-          "stakes: who could lose what, in one or two sentences",
-          "escalation (job 'stakes' or 'reveal'): it gets worse; each beat raises the pressure",
-          "turn: the moment everything changes",
-          "payoff: how it resolves, ending on an image or line that loops back to the hook"
+          "hook -> stakes -> escalation -> turn -> payoff that echoes the hook"
+        ],
+        "sections": [
+          "hook",
+          "stakes",
+          "escalation",
+          "turn",
+          "payoff"
         ]
       },
       "long": {
@@ -279,15 +340,27 @@
           60
         ],
         "structure": [
-          "cold_open: open on the most intense moment of the story, 20-40 seconds, ending on a question",
-          "title: one line that names the story",
-          "rewind: go back to the beginning ('But to understand how he got there...')",
-          "three acts (beats with job 'act', 'stakes', 'turn', 'reveal'): a new turn every 30-60 seconds; act three reaches and passes the cold open",
-          "text_check: 'What the text actually says' - 60-90 seconds separating what scripture says from what tradition or history adds",
-          "tease: the next episode in one or two lines"
-        ]
+          "cold open (hook) -> title moment -> rewind -> act 1 (world + people) -> act 2 (rising trouble, at least 2 turns) -> act 3 (climax + aftermath) -> \"What the text actually says\" (scripture vs tradition) -> tease"
+        ],
+        "sections": [
+          "cold_open",
+          "title",
+          "rewind",
+          "act1",
+          "act2",
+          "act3",
+          "text_check",
+          "tease"
+        ],
+        "min_turns": {
+          "act2": 2
+        }
       }
-    }
+    },
+    "critic_rules": [
+      "a first-time listener couldn't follow it: a person not introduced, a 'he'/'it' that could mean two people, an event with no reason given, a jump in time or place with no signpost, or a string of fragments where a sentence is needed"
+    ],
+    "min_avg_sentence_words": 8
   },
   "visual": {
     "style_text": "high-detail 2D animated feature film concept art, stylised but anatomically proportioned characters, natural eye size, defined faces with clear cheekbones and expressive brows, rich painterly shading with soft cel-shaded gradients, detailed fabric folds and coarse wool weave texture, embroidered hems, warm rim light and volumetric dusk light, cinematic composition, crisp clean linework, characters rendered with the same detail as the background",
