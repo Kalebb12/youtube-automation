@@ -1,7 +1,7 @@
 # Story video pipeline
 
-Brief in, narrated YouTube Short (2-3 min) out: an LLM (Agnes `agnes-3.0-flash` by default, free for now;
-Gemini or Groq free tiers; Claude, paid) drafts the story, you approve it, the Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback),
+Brief in, narrated YouTube Short (2-3 min) out: an LLM (Gemini `gemini-3.5-flash` by default, free tier;
+Agnes or Groq, free; Claude, paid) drafts the story, you approve it, the Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback),
 and your laptop adds narration,
 parallax camera moves, crossfades, subtitles and music. Niche-agnostic: each channel is a profile
 in `channels/`.

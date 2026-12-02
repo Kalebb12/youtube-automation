@@ -79,10 +79,22 @@ steers what gets made: <code>hidden_story</code> (real stories most people never
 a famous story), <code>real_question</code> (questions people search), <code>tradition</code> (what ancient writers added,
 labelled) and <code>perspective_flip</code> (a famous story from an unexpected viewpoint) - never plain retellings,
 fear-bait end-times, fake hidden codes or doctrinal debates.</p>
+<p><strong>Question videos</strong> (<code>real_question</code>) answer what people search about the facts of a story - who,
+where, what happened, what was it like (Cain's wife, the Nephilim, Melchizedek) - never &quot;is it a sin to...&quot;, who goes
+to heaven, which church is right or end-times dates. They have their own structure: <strong>the question -&gt; what most
+people assume -&gt; what the text actually says (the turn) -&gt; what ancient writers guessed, each named aloud -&gt; the best
+answer, or an honest &quot;the Bible doesn't say&quot; -&gt; payoff that echoes the question</strong> (long: question, title,
+assumption, text with at least 2 turns, guesses, answer, tease). The beat sheet is checked against that order. A question
+usually spans books, so give its <code>passage:</code> line several references
+(<code>Genesis 14:17-24; Psalm 110:4; Hebrews 7:1-3</code>) and let <code>research</code> find what ancient writers said.</p>
+<pre><code class="language-bash">python ideas.py --channel bible --n 10 --type real_question
+python script.py init questions/melchizedek --channel bible --idea 9
+python script.py research questions/melchizedek
+</code></pre>
 <pre><code class="language-bash">python ideas.py --channel bible --n 20     # ideas -&gt; ideas/bible.md (table; no repeats of existing stories)
 python script.py init hidden/man_of_god --channel bible --idea 2   # title, angle, hook, passage from row 2
 python script.py init joseph/part1 --channel bible --passage &quot;Genesis 37:1-11&quot; --title &quot;Joseph's Dreams&quot;
-#   fill in stories/joseph/part1/research.md
+python script.py research joseph/part1     # drafts stories/joseph/part1/research.md from the source library - READ it
 python script.py beats joseph/part1        # pass 1: the beat sheet -&gt; stories/joseph/part1/beats.json
 python script.py write joseph/part1        # pass 2: the script -&gt; scenes/joseph_part1.json (draft)
 python checks.py joseph_part1 --approve    # after you have read it against the passage
@@ -93,11 +105,15 @@ python prompting.py joseph_part1 --print   # style-bible prompts -&gt; images/jo
 is a table - # | title | angle type | hook line | why people won't know it | sources to check (the first is the passage).
 Ideas that repeat a story in <code>stories/</code> or <code>scenes/</code>, or a row already in the table (similar title or an
 overlapping passage), are dropped. Every idea is a lead, not a fact.</li>
-<li><strong>Research file</strong> (you write it): what people think they know, what the text actually says (key verses),
+<li><strong>Research file</strong> (drafted by <code>research</code> from the <a href="#source-library">source library</a>, or
+written by you; either way you check it): what people think they know, what the text actually says (key verses),
 history and culture with source links, tradition with exact sources (&quot;Josephus, Antiquities 1.3&quot;), the surprising
 detail or open question, and myths and doctrinal traps to avoid. The header lines set <code>angle_type</code>,
 <code>passage</code>, <code>hook</code> (the chosen first line), <code>channel</code>, <code>format</code> (short or long) and
-<code>previous</code> (the last episode, for a series). The passage is fetched once and cached in <code>sources.json</code>.</li>
+<code>previous</code> (the last episode, for a series). The passage is fetched once from bible-api.com and cached in
+<code>sources.json</code> (if bible-api.com can't be reached, the library's KJV is used instead - it has a few typos, so
+check quotes from it). <code>passage:</code> may list several references separated
+by <code>;</code> (<code>Genesis 14:17-24; Psalm 110:4; Hebrews 7:1-3</code>) - useful for question videos.</li>
 <li><strong>Beat sheet</strong>: starts from the chosen hook. Each beat has an id, a section of the structure, a job (hook,
 stakes, turn, reveal, payoff, context, tease), the emotion, what happens, its source tiers with verse refs or citations,
 and the <strong>open loops</strong> it opens (a question in the viewer's head) or closes. Every beat must create curiosity,
@@ -113,6 +129,33 @@ stories are offered so recurring people keep their look. Each scene's narration 
 out loud) and <code>drama</code> (the storyteller's colour, never a new event, never words for God).
 Then the same model checks the script against the passage and the research file, and each picture against its narration.</li>
 </ol>
+<h3 id="source-library">The source library</h3>
+<p><code>library.py</code> keeps public-domain texts on the laptop, cut into citable units and indexed with SQLite full-text
+search (built into Python: offline, free, works the same with every LLM provider): the KJV (scripture), the KJV
+Apocrypha, Josephus (Antiquities, Wars, Against Apion; Whiston), the Book of Jasher (1840), 1 Enoch (Charles, 1917) and
+Ginzberg's <em>Legends of the Jews</em> vols. 1-4 (tradition), plus your own fact cards in <code>library/notes/*.md</code>
+(history: one line each, <code>- fact -- source (link)</code>). Only public-domain texts go in: anything in the library may
+be quoted aloud on a monetized channel. The list (URLs, citation formats, how each is attributed aloud) is
+<code>library/sources.json</code>; the downloads (<code>library/raw/</code>) and the index (<code>library/library.db</code>) are
+rebuilt by <code>build</code> and not committed.</p>
+<pre><code class="language-bash">python library.py build                          # once (~20 MB download), and after adding notes
+python library.py search &quot;Melchisedec bread wine&quot;   # [--source josephus_antiquities] [--n 10]
+python library.py show &quot;Josephus, Antiquities 1.10.2&quot;  # the exact text behind a citation (or &quot;Book of Jasher 16:9-12&quot;)
+python script.py research hidden/melchizedek    # [--provider gemini|groq|claude|agnes] [--force]
+</code></pre>
+<p><code>research</code> asks the model for searches (names, places, the old spellings Josephus uses), collects the best
+passages (about 60,000 characters; 12,000 on Groq's free tier), and has the model fill in the research file. Every
+history/tradition line must quote its passage <strong>word for word</strong> - the code checks the quote and works out the
+exact citation from where it is found (the model never types a citation), and a number in a note must be in its quote.
+Lines that still fail after the retries are dropped and printed. Scripture lines need real verse refs; useful verses outside
+the <code>passage:</code> line are marked and listed so you can add them. The passages it saw are saved in
+<code>library.json</code> next to the research file. It won't overwrite notes you have written (<code>--force</code> redoes them;
+the header lines are kept).</p>
+<p><strong>What it can't do:</strong> a real quote doesn't make a note right. Check that each note says no more than its
+quote, that the quote is about this episode, and the model's own lines (what people think, the surprise, the traps).
+Modern history and archaeology come only from your notes - the old books are out of date on history. The scanned texts
+(Jasher, Enoch) have a few OCR slips: where a verse number was misread, two verses share one citation; <code>show</code> it
+before you say a verse number aloud.</p>
 <p>The structure comes from the channel profile (<code>engine.formats</code>: <code>structure</code>, <code>sections</code>).
 <strong>Short</strong> (2-3 min: 120-170 s of narration, 300-400 words, so the finished video stays under YouTube's
 3-minute Shorts limit): hook -&gt; stakes -&gt; escalation -&gt; turn -&gt; payoff that echoes the hook.
@@ -152,7 +195,12 @@ Then a picture check: the same model compares each shot with its narration and t
 contradictions (roles reversed, wrong body state), which are also sent back. See <a href="images.html#checks-before-the-gpu">images</a>.</li>
 <li><code>scenes/fiery_furnace.json</code> is written with <code>&quot;status&quot;: &quot;draft&quot;</code>.</li>
 </ol>
-<p><strong>Which provider?</strong> Agnes (<code>--provider agnes</code>, the same <code>AGNES_API_KEY</code> as the
+<p><strong>Which provider?</strong> The best free one is <strong>Gemini</strong> (<code>gemini-3.5-flash</code>), the default
+(<code>LLM_PROVIDER=gemini</code> in this repo's <code>.env</code> since 2026-12-02). When it fails - usually 503 &quot;busy&quot; -
+the story engine (<code>research</code>, <code>beats</code>, <code>write</code>) and <code>ideas.py</code> fall back down the free chain
+<strong>Gemini -&gt; Agnes -&gt; Groq</strong> (only providers with a key in <code>.env</code>) and say so; Claude is never chosen
+for you because it is paid. Name a <code>--provider</code> to use exactly that one, with no fallback. The one-pass drafter
+(<code>script.py --channel ...</code>) has no fallback. Agnes (<code>--provider agnes</code>, the same <code>AGNES_API_KEY</code> as the
 images) runs <code>agnes-3.0-flash</code>, free for now: about 10 s per try, no per-minute token cap, so it gets 5 tries
 and each retry is shown its previous answer to revise. Its drafts still need the full check against the source
 (plain-English paraphrases of God's words without attribution, invented details). <code>agnes-3.0-pro</code> is
@@ -160,7 +208,7 @@ and each retry is shown its previous answer to revise. Its drafts still need the
 for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, <code>GROQ_API_KEY</code>), but each
 draft uses its whole per-minute allowance, so retries wait a minute each, and its drafts break the image rules more
 often (plain names, swapped roles). Use it as a fallback and check its drafts closely. Claude costs about $0.05-0.10 per draft and answers in under a
-minute. Put <code>LLM_PROVIDER=agnes</code>, <code>groq</code> or <code>claude</code> in <code>.env</code> to make it the default (this repo's <code>.env</code>: <code>agnes</code>, since 2026-12-01).</p>
+minute. Put <code>LLM_PROVIDER=agnes</code>, <code>groq</code> or <code>claude</code> in <code>.env</code> to make it the default (this repo's <code>.env</code>: <code>gemini</code>, since 2026-12-02; before that <code>agnes</code>).</p>
 <h2 id="2-review-it-required">2. Review it (required)<a class="anchor" href="#2-review-it-required" aria-label="Link to this section">#</a></h2>
 <p>Open <code>scenes/fiery_furnace.json</code> next to the passage. Check:</p>
 <ul>
@@ -229,9 +277,15 @@ differently but said right (&quot;Shiphrah&quot; heard as &quot;Shifra&quot;) pa
 <pre><code>  Pronunciation - these came back sounding different. ...
     scene 02: &quot;Jochebed&quot; heard as &quot;Jotchebed&quot;
 </code></pre>
-<p>Listen to that scene. If it's wrong, respell the word for the voice in the channel profile (or one story):
-<code>&quot;pronounce&quot;: {&quot;Jochebed&quot;: &quot;Yokebed&quot;}</code>. Only the voice uses the respelling; captions keep the real
-spelling. Run <code>voice.py</code> again: changed scenes are re-spoken and re-checked. <code>--no-check</code> skips the
+<p>Listen to that scene. If it's wrong, set how it's said in the channel profile (or one story). IPA in slashes is exact
+and goes straight to the voice as phonemes: <code>&quot;pronounce&quot;: {&quot;Jochebed&quot;: &quot;/dʒˈɒkəbɛd/&quot;}</code>; a respelling
+(<code>&quot;Yokebed&quot;</code>) also works but the voice still guesses its stress. Only the voice uses it; captions keep the real
+spelling.</p>
+<p><strong>Name gate.</strong> Before speaking, <code>voice.py</code> looks for names that are in neither an English word list
+(<code>/usr/share/dict</code>) nor a <code>pronounce</code> map. If there are any it stops (exit 2) and prints each with the voice's
+guess, ready to paste into the profile: fix the IPA, or set the name to itself if the guess is right. Every name is checked
+once, then the whole channel reuses it. <code>--names-ok</code> skips the gate for one run.</p>
+<p>After a fix, run <code>voice.py</code> again: changed scenes are re-spoken and re-checked. <code>--no-check</code> skips the
 listening pass (captions then fall back to estimated timing).</p>
 <h2 id="5-video">5. Video<a class="anchor" href="#5-video" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">python assemble.py fiery_furnace

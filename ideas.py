@@ -87,7 +87,9 @@ def passage_span(p):
 
 
 def overlaps(a, b):
-    sa, sb = passage_span(a), passage_span(b)
+    """Same book, overlapping verses. Only the main (first) passage of a 'A; B; C' list counts, so a question
+    that also cites a verse of another story isn't a repeat of it."""
+    sa, sb = passage_span(a.split(";")[0].strip()), passage_span(b.split(";")[0].strip())
     return bool(sa and sb and sa[0] == sb[0] and sa[1] <= sb[2] and sb[1] <= sa[2])
 
 
@@ -151,7 +153,8 @@ def prompt(channel, n, only_type):
     types = [t for t in a["story_types"] if not only_type or t["type"] == only_type]
     if not types:
         sys.exit(f"--type must be one of {', '.join(t['type'] for t in a['story_types'])}")
-    tlist = "\n".join(f"- {t['type']}: {t['desc']} (like: {', '.join(t.get('examples', []))})" for t in types)
+    tlist = "\n".join(f"- {t['type']}: {t['desc']} (like: {', '.join(t.get('examples', []))})"
+                      + (f"; never: {'; '.join(t['avoid'])}" if t.get("avoid") else "") for t in types)
     n_rule = channel.get("narrator", {})
     return f"""You find story ideas for the faceless YouTube channel "{channel['display_name']}".
 Channel promise: {a['promise']}
@@ -166,7 +169,8 @@ NEVER: {'; '.join(a.get('avoid', []))}.
 
 For each: title, angle_type, hook (the first spoken line - drop the viewer into the crisis or the question,
 never a reference or "Did you know"), why_unknown (one line), sources (first the exact Bible passage the
-episode is built on, as 'Book chapter:verse-verse'; then the outside sources a researcher should check, exactly
+episode is built on, as 'Book chapter:verse-verse' - a question that spans books lists its passages in one
+source separated by ';', main one first, e.g. 'Genesis 14:17-20; Psalm 110:4; Hebrews 7:1-3'; then the outside sources a researcher should check, exactly
 named). Return JSON."""
 
 

@@ -23,6 +23,7 @@ faithfully; any quoted words are checked word for word against that text.
 
 Story engine (research file -> beat sheet -> script, segments labelled by source tier):
     python script.py init joseph/part1 --channel bible --passage "Genesis 37:1-11" --title "Joseph's Dreams"
+    python script.py research joseph/part1   # research.md drafted from the source library (library.py)
     python script.py beats joseph/part1
     python script.py write joseph/part1
 (see story_engine.py). The flags above are the one-pass drafter, unchanged.
@@ -39,7 +40,7 @@ from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SC
 load_dotenv()
 PROVIDERS = ("gemini", "groq", "claude", "agnes")
 DEFAULT_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").lower()
-DEFAULT_MODELS = {"gemini": os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+DEFAULT_MODELS = {"gemini": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash"),
                   "groq": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
                   "claude": os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
                   # agnes-3.0-flash is free for now; agnes-3.0-pro is PAID (per-token), so only by --model
@@ -349,13 +350,20 @@ def call_gemini(model, system, user, schema=None):
                     response_mime_type="application/json", response_json_schema=schema or SCHEMA))
             break
         except errors.APIError as e:
-            if e.code in (429, 500, 503) and wait:
+            daily = e.code == 429 and "per day" in str(e)       # the free tier's daily request cap: retrying won't help
+            if e.code in (429, 500, 503) and wait and not daily:
                 print(f"  Gemini busy ({e.code}) - retrying in {wait}s...")
                 time.sleep(wait)
                 continue
             hint = ""
             if e.code == 404:
                 hint = "\nThat model may be retired - run python script.py --list-models and pass --model."
+            elif daily:
+                m = re.search(r"limit: (\d+)", str(e))
+                r = re.search(r"retry in (\d+)h", str(e))
+                hint = (f"\nGemini's free daily quota is used up ({m.group(1) if m else 'about 20'} requests a day for this "
+                        f"model{f'; it resets in about {r.group(1)} h' if r else ''}). The story engine falls back to "
+                        f"Agnes by itself; or try another --model (each has its own quota), or --provider agnes.")
             elif e.code == 429:
                 hint = "\nFree-tier rate limit hit - wait a few minutes, or try --provider claude."
             elif e.code in (500, 503):
@@ -702,7 +710,7 @@ def slugify(text):
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50] or "story"
 
 
-ENGINE_COMMANDS = ("init", "beats", "write")
+ENGINE_COMMANDS = ("init", "research", "beats", "write")
 
 
 def main(argv=None):

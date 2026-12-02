@@ -113,9 +113,12 @@ video, treat <code>style</code> and <code>negative</code> as frozen.</li>
 </tr>
 <tr>
 <td><code>angle</code></td>
-<td><code>{&quot;promise&quot;, &quot;story_types&quot;: [{type, desc, examples}], &quot;avoid&quot;}</code></td>
+<td><code>{&quot;promise&quot;, &quot;story_types&quot;: [{type, desc, examples, avoid?, rules?, formats?}], &quot;avoid&quot;}</code></td>
 <td>What kind of stories the channel tells (bible: hidden_story, world_behind, real_question, tradition,
-perspective_flip). Used by <code>ideas.py</code> and both story-engine passes. See
+perspective_flip). Used by <code>ideas.py</code> and the story engine. A type may add its own <code>avoid</code> (ideas.py
+won't suggest those), <code>rules</code> (added to every engine prompt for that type) and <code>formats</code>
+(<code>{short|long: {structure, sections, min_turns}}</code> replacing the format's structure for that type - bible's
+real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answer -&gt; payoff). See
 <a href="making-an-episode.html#story-engine">the story engine</a>.</td>
 </tr>
 <tr>
@@ -170,8 +173,8 @@ perspective_flip). Used by <code>ideas.py</code> and both story-engine passes. S
 </tr>
 <tr>
 <td><code>pronounce</code></td>
-<td><code>{&quot;Jochebed&quot;: &quot;Yokebed&quot;}</code></td>
-<td>Respellings for the voice only (captions keep the real spelling). Add a name when <code>voice.py</code> lists it as sounding wrong. A story's own <code>pronounce</code> adds to the channel's.</td>
+<td><code>{&quot;Abimelech&quot;: &quot;/əbˈɪməlɛk/&quot;, &quot;Shechem&quot;: &quot;Shechem&quot;}</code></td>
+<td>How names are said, for the voice only (captions keep the real spelling). A value is IPA in slashes (exact; spliced in as phonemes), a respelling, or the name itself (&quot;checked, the default is right&quot;). Every name in a narration must be here or in an English dictionary, or <code>voice.py</code> stops and lists it with espeak's guess. A story's own <code>pronounce</code> adds to the channel's.</td>
 </tr>
 <tr>
 <td><code>captions</code></td>

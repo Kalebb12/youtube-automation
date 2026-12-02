@@ -14,8 +14,12 @@ Voice engine, voice id and speed come from the story's channel profile
 (channels/<channel>.json -> "voice"); a story's own "voice" / "speed" override it.
 Cached: a scene is only re-spoken when its text, voice or speed changes.
 
-Pronunciation: the profile's "pronounce" map (story "pronounce" adds to it) respells words for the
-voice only - {"Shiphrah": "Shifrah"} - captions keep the real spelling.
+Pronunciation: the profile's "pronounce" map (story "pronounce" adds to it) sets how names are said,
+for the voice only (captions keep the real spelling). A value is IPA in slashes for an exact sound
+({"Abimelech": "/əbˈɪməlɛk/"}, spliced in as phonemes), a respelling ({"Shiphrah": "Shifrah"}), or
+the name itself ("checked, espeak says it right"). Name gate: a capitalised word that is in neither
+the system word list nor a "pronounce" map stops the run (exit 2) with espeak's guess for each, so
+no unchecked name reaches a video; --names-ok overrides.
 
 Word timings: each scene is transcribed back (faster-whisper, base.en, CPU, ~3 s per scene) and
 matched to the script, giving every narration word a start/end time in
@@ -46,21 +50,95 @@ def tts():
     return _tts
 
 
+def _name_re(word):
+    """Whole word, with an optional possessive 's captured (group 1)."""
+    return re.compile(rf"(?<![\w'’]){re.escape(word)}((?:['’]s)?)(?![\w'’])")
+
+
+def is_ipa(say):
+    return len(say) > 2 and say[0] == say[-1] == "/"
+
+
 def spoken_text(text, pronounce):
-    """The narration as the voice should say it: whole-word respellings from "pronounce"."""
+    """The narration as the voice should say it: whole-word respellings from "pronounce"
+    (IPA entries, "/.../", are left in place for speak() to splice in as phonemes)."""
     for word, say in sorted(pronounce.items(), key=lambda kv: -len(kv[0])):
-        text = re.sub(rf"(?<![\w']){re.escape(word)}(?![\w'])", say, text)
+        if not is_ipa(say) and say != word:
+            text = _name_re(word).sub(lambda m: say + m.group(1), text)
     return text
 
 
-def speak(text, voice, speed, lang, out_wav):
+def phonemes(text, pronounce, lang):
+    """Phonemes for the whole text, or None when no IPA entry occurs in it (let Kokoro phonemize).
+    Text around the names is phonemized by espeak as usual; each IPA name goes in exactly as written."""
+    ipa = {w: say.strip("/") for w, say in pronounce.items() if is_ipa(say)}
+    if not ipa:
+        return None
+    pat = re.compile(r"(?<![\w'’])(" + "|".join(re.escape(w) for w in sorted(ipa, key=len, reverse=True))
+                     + r")((?:['’]s)?)(?![\w'’])")
+    if not pat.search(text):
+        return None
+    out, pos = [], 0
+    for m in pat.finditer(text):
+        chunk = text[pos:m.start()]
+        if chunk.strip():
+            out.append(tts().tokenizer.phonemize(chunk, lang))
+        name = ipa[m.group(1)]
+        if m.group(2):                            # possessive: /z/, or /ɪz/ after a hissing sound
+            name += "ɪz" if name[-1] in "szʃʒ" or name.endswith(("tʃ", "dʒ")) else ("s" if name[-1] in "ptkfθ" else "z")
+        out.append(name)
+        pos = m.end()
+    if text[pos:].strip():
+        out.append(tts().tokenizer.phonemize(text[pos:], lang))
+    joined = ""
+    for o in (o.strip() for o in out):          # no space before punctuation that follows a name
+        joined += o if not joined or o[0] in ",.;:!?…—)\"”’" else " " + o
+    return joined
+
+
+# ---------- Name gate: no unchecked name reaches the voice ----------
+DICT_FILES = ["/usr/share/dict/words", "/usr/share/dict/american-english", "/usr/share/dict/british-english"]
+_dict = None
+def english_words():
+    """Lower-cased dictionary words, or None when the system has no word list."""
+    global _dict
+    if _dict is None:
+        _dict = set()
+        for f in DICT_FILES:
+            if os.path.exists(f):
+                _dict |= {w.strip().lower() for w in open(f, encoding="utf-8", errors="ignore")}
+    return _dict or None
+
+
+def unchecked_names(story, pronounce):
+    """Capitalised words that aren't English dictionary words and aren't in "pronounce" yet:
+    espeak would only be guessing at them. {name: first scene id}."""
+    words = english_words()
+    if words is None:
+        return {}
+    known = {w.lower() for w in pronounce}
+    found = {}
+    for s in story["scenes"]:
+        for w in re.findall(r"[A-Z][A-Za-z]+(?:-[A-Z][A-Za-z]+)*", s["narration"]):
+            lw = w.lower()
+            if lw in known or lw in words or any(lw.endswith(e) and lw[:-len(e)] in words for e in ("s", "es")):
+                continue
+            found.setdefault(w, s["id"])
+    return found
+
+
+def speak(text, voice, speed, lang, out_wav, pronounce=None):
     """Returns True if it (re)generated the file, False if the cached one was reused."""
-    key = hashlib.sha1(f"{voice}|{speed}|{lang}|{text}".encode()).hexdigest()[:12]
+    ph = phonemes(text, pronounce or {}, lang)
+    key = hashlib.sha1(f"{voice}|{speed}|{lang}|{ph or text}".encode()).hexdigest()[:12]
     stamp = out_wav + ".key"
     if os.path.exists(out_wav) and os.path.exists(stamp) and open(stamp).read() == key:
         return False
     import soundfile as sf
-    samples, rate = tts().create(text, voice=voice, speed=speed, lang=lang)
+    if ph:
+        samples, rate = tts().create(ph, voice=voice, speed=speed, lang=lang, is_phonemes=True)
+    else:
+        samples, rate = tts().create(text, voice=voice, speed=speed, lang=lang)
     sf.write(out_wav, samples, rate)
     open(stamp, "w").write(key)
     return True
@@ -94,7 +172,8 @@ def _norm(w):
 def sound_key(w):
     """Consonant skeleton, so spellings of the same sound match: Shiphrah/Shifra -> sfr,
     armoured/armored -> armrd, comest/commest -> cmst."""
-    w = _norm(w).replace("'", "").replace("ph", "f").replace("ck", "k").replace("q", "k")
+    w = _norm(w).replace("'", "").replace("ph", "f").replace("ck", "k").replace("ch", "k").replace("q", "k")
+    w = w.replace("x", "ks").replace("c", "k")
     if not w:
         return ""
     w = re.sub(r"(.)\1+", r"\1", w)
@@ -113,7 +192,8 @@ def word_timings(text, wav):
         if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
             for k in range(i2 - i1):
                 times[i1 + k] = heard[j1 + k][1:]
-                if tag == "replace" and sound_key(a[i1 + k]) != sound_key(b[j1 + k]):
+                if tag == "replace" and sound_key(a[i1 + k]) != sound_key(b[j1 + k]) \
+                        and not b[j1 + k].isdigit():      # "seventy" written as "70"
                     odd.append((script[i1 + k], heard[j1 + k][0]))
         elif tag == "replace" and j2 > j1:        # different word counts: spread the heard span evenly
             s0, e0 = heard[j1][1], heard[j2 - 1][2]
@@ -143,7 +223,7 @@ def timings_for(text, wav, key):
     return words, odd
 
 
-def voice_story(story_dir, voice_override=None, check=True):
+def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
     story, channel = load_story(story_dir)
     if voice_override:
         story = {**story, "voice": voice_override}
@@ -154,11 +234,21 @@ def voice_story(story_dir, voice_override=None, check=True):
     os.makedirs(audio_dir, exist_ok=True)
     print(f"\n=== {os.path.basename(story_dir)} [{channel['name']}]: voice {voice} ({lang}), speed {speed} ===")
     pronounce = {**channel.get("pronounce", {}), **story.get("pronounce", {})}
+    new = unchecked_names(story, pronounce)
+    if new and not names_ok:
+        print("  Names nobody has checked yet - espeak would guess at them. For each, add to the channel's")
+        print("  \"pronounce\" map (or the story's): IPA in slashes for an exact sound, a respelling, or the name")
+        print("  itself if the guess below is right. Then run this again.")
+        for w, sid in new.items():
+            print(f"    \"{w}\": \"/{tts().tokenizer.phonemize(w, lang)}/\",   (scene {sid:02d}: espeak's guess)")
+        sys.exit(2)
+    if english_words() is None:
+        print("  NOTE: no word list in /usr/share/dict, so unchecked names can't be spotted - listen for them.")
     total, odd_all = 0.0, []
     for s in story["scenes"]:
         wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
         say = spoken_text(s["narration"], pronounce)
-        made = speak(say, voice, speed, lang, wav)
+        made = speak(say, voice, speed, lang, wav, pronounce)
         d = duration(wav)
         total += d
         note = ""
@@ -173,8 +263,9 @@ def voice_story(story_dir, voice_override=None, check=True):
     if target and total > target * 1.15:
         print(f"  WARNING: {total - target:.0f}s over target - consider trimming the narration")
     if odd_all:
-        print("  Pronunciation - these came back sounding different. Listen; if a name is wrong, respell it in")
-        print("  the channel's (or story's) \"pronounce\" map, e.g. \"pronounce\": {\"Shiphrah\": \"Shifrah\"}:")
+        print("  Pronunciation - these came back sounding different. Listen; if a name is wrong, fix it in the")
+        print("  channel's (or story's) \"pronounce\" map: IPA for an exact sound, e.g. {\"Abimelech\": \"/əbˈɪməlɛk/\"},")
+        print("  or a respelling, e.g. {\"Shiphrah\": \"Shifrah\"}:")
         for sid, w, h in odd_all:
             print(f"    scene {sid:02d}: \"{w}\" heard as \"{h}\"")
 
@@ -184,6 +275,8 @@ if __name__ == "__main__":
     ap.add_argument("stories", nargs="*", help="story names (default: all in images/)")
     ap.add_argument("--voice", help="Kokoro voice id (default: from the channel profile)")
     ap.add_argument("--voices", action="store_true", help="list available voices and exit")
+    ap.add_argument("--names-ok", action="store_true",
+                    help="speak even if some names aren't in any \"pronounce\" map yet (espeak guesses them)")
     ap.add_argument("--no-check", action="store_true",
                     help="skip word timings + pronunciation check (captions fall back to estimated timing)")
     args = ap.parse_args()
@@ -191,4 +284,4 @@ if __name__ == "__main__":
         print(", ".join(sorted(tts().get_voices())))
         sys.exit(0)
     for d in story_dirs(args.stories):
-        voice_story(d, args.voice, check=not args.no_check)
+        voice_story(d, args.voice, check=not args.no_check, names_ok=args.names_ok)

@@ -6,13 +6,15 @@ Reached through script.py:
     python ideas.py --channel bible --n 20  # hidden-angle ideas -> ideas/bible.md (table)
     python script.py init ehud/part1 --channel bible --idea 3      # from row 3: title, angle, hook, passage
     python script.py init joseph/part1 --channel bible --passage "Genesis 37:1-11" --title "Joseph's Dreams"
-        # -> stories/joseph/part1/research.md (you fill it in) + sources.json (the passage, cached)
+        # -> stories/joseph/part1/research.md + sources.json (the passage, cached; several: "Gen 14:17-20; Psalm 110:4")
+    python script.py research joseph/part1  # drafts research.md from the source library (library.py) - READ it
     python script.py beats joseph/part1     # pass 1 -> stories/joseph/part1/beats.json (read/edit it)
     python script.py write joseph/part1     # pass 2 -> scenes/joseph_part1.json (DRAFT); runs beats if missing
     python checks.py joseph_part1 [--approve]
 
 Inputs: the channel profile ("angle" block: promise, story types, what to avoid; "engine" block: rules,
-tiers, structure and sections per format, word budgets), the passage (bible-api.com, cached in sources.json), research.md, 2-3 hand-written gold
+tiers, structure and sections per format, word budgets), the passage (local KJV from library.py, else bible-api.com;
+cached in sources.json), research.md (drafted by 'research' from the source library, checked by you), 2-3 hand-written gold
 scripts in examples/<channel>/*.md, optional examples/<channel>/lessons.md, and the format.
 Each scene's narration is made of "segments", each with a tier (scripture / history / tradition /
 drama on the bible channel) so what comes from where stays visible - and checkable (checks.py).
@@ -20,8 +22,9 @@ Pass 1 starts from the research file's hook and tracks open loops (questions pla
 writes one scene per beat, lists the loops in the story's "open_loops", and reuses the channel's characters
 and places so far.
 
-LLM: Gemini free tier by default; if it fails and GROQ_API_KEY is set (and you didn't pick a
---provider), the same request goes to Groq. --provider gemini|groq|claude|agnes picks one explicitly.
+LLM: LLM_PROVIDER from .env (Gemini by default). If it fails (e.g. Gemini busy) and you didn't pick a --provider,
+the same request goes down the free chain gemini -> agnes -> groq (those with a key in .env).
+--provider gemini|groq|claude|agnes picks one, with no fallback.
 """
 import json, os, re, sys, time
 import script as v1
@@ -101,21 +104,44 @@ def parse_research(path):
     return info
 
 
+def fetch_passages(passage, translation):
+    """One or more references separated by ';' ("Genesis 14:17-20; Psalm 110:4; Hebrews 7:1-3"), from
+    bible-api.com. If it can't be reached, KJV comes from the local library instead (library.py) - a backup
+    only: the Gutenberg KJV has a few typos (Judges 9:54 "A women slew him"), and quotes are checked
+    against this text."""
+    import library
+    labels, texts, via = [], [], set()
+    for ref in [r.strip() for r in passage.split(";") if r.strip()]:
+        try:
+            got = v1.fetch_passage(ref, translation)
+            via.add("bible-api.com")
+        except SystemExit as e:
+            got = library.passage(ref) if translation.lower() == "kjv" and library.available() else None
+            if not got:
+                raise
+            print(f"  {e} - using the library's KJV for {ref} (check quotes from it against a printed KJV)")
+            via.add("library (KJV)")
+        labels.append(got[0])
+        texts.append(got[1])
+    return "; ".join(labels), "\n".join(texts), " + ".join(sorted(via))
+
+
 def load_sources(folder, passage, translation):
-    """The passage from sources.json, fetched from bible-api.com the first time (or if it changed)."""
+    """The passage(s) from sources.json, fetched the first time (or if the passage line changed)."""
     p = os.path.join(folder, "sources.json")
     if os.path.exists(p):
         src = json.load(open(p))
         if src.get("request") == passage and src.get("translation", "").lower() == translation.lower():
             return src
-    label, text = v1.fetch_passage(passage, translation)
+    label, text, via = fetch_passages(passage, translation)
     verses = [m.group(1) for m in re.finditer(r"^(.+? \d+:\d+) ", text, re.M)]
     src = {"request": passage, "passage": label, "translation": translation.upper(), "text": text,
-           "verses": verses, "fetched": time.strftime("%Y-%m-%d"),
-           "url": f"https://bible-api.com/{passage}?translation={translation}"}
+           "verses": verses, "fetched": time.strftime("%Y-%m-%d"), "via": via}
+    if "bible-api" in via:
+        src["url"] = f"https://bible-api.com/{passage}?translation={translation}"
     os.makedirs(folder, exist_ok=True)
     json.dump(src, open(p, "w"), indent=2, ensure_ascii=False)
-    print(f"Fetched {label} ({translation.upper()}, {len(verses)} verses) -> {os.path.relpath(p, HERE)}")
+    print(f"Passage {label} ({translation.upper()}, {len(verses)} verses, from {via}) -> {os.path.relpath(p, HERE)}")
     return src
 
 
@@ -140,23 +166,38 @@ def load_previous(sid, channel):
     return prev
 
 
-# ---------- LLM with Groq fallback ----------
+# ---------- LLM with a free fallback chain ----------
+FALLBACK_ORDER = ("gemini", "agnes", "groq")      # free providers, best first; Claude is paid - only when chosen
+PROVIDER_KEYS = {"gemini": "GEMINI_API_KEY", "agnes": "AGNES_API_KEY", "groq": "GROQ_API_KEY"}
+
+
 class LLM:
+    """The default provider, moving down FALLBACK_ORDER (only providers with a key in .env) when one fails -
+    e.g. Gemini busy (503) -> Agnes -> Groq. A provider you pick with --provider is used alone."""
     def __init__(self, provider=None, model=None):
         self.explicit = provider is not None
         self.provider = provider or v1.DEFAULT_PROVIDER
         self.model = model or v1.DEFAULT_MODELS[self.provider]
+        self.tried = {self.provider}
+
+    def next_provider(self):
+        order = list(FALLBACK_ORDER)
+        after = order[order.index(self.provider) + 1:] if self.provider in order else order
+        return next((p for p in after if p not in self.tried and os.environ.get(PROVIDER_KEYS[p])), None)
 
     def __call__(self, system, user, schema, light=False):
-        try:
-            return v1.call_llm(self.provider, self.model, system, user, schema=schema, light=light)
-        except SystemExit as e:
-            if self.explicit or self.provider == "groq" or not os.environ.get("GROQ_API_KEY"):
-                raise
-            print(f"  {self.provider} failed ({e.code}) - falling back to Groq "
-                  f"(free; its drafts need extra checking against the source)")
-            self.provider, self.model = "groq", v1.DEFAULT_MODELS["groq"]
-            return v1.call_llm(self.provider, self.model, system, user, schema=schema, light=light)
+        while True:
+            try:
+                return v1.call_llm(self.provider, self.model, system, user, schema=schema, light=light)
+            except SystemExit as e:
+                nxt = None if self.explicit else self.next_provider()
+                if not nxt:
+                    raise
+                why = str(e.code).strip().splitlines()[-1][:160]
+                print(f"  {self.provider} failed ({why}) - falling back to {nxt} "
+                      f"(free; check its drafts against the source closely)")
+                self.provider, self.model = nxt, v1.DEFAULT_MODELS[nxt]
+                self.tried.add(nxt)
 
     def __str__(self):
         return f"{self.provider}/{self.model}"
@@ -166,12 +207,13 @@ class LLM:
         return v1.AGNES_ATTEMPTS if self.provider == "agnes" else MAX_ATTEMPTS
 
     def retry_msg(self, user, raw, errs, what="ANSWER"):
-        """The next request. On Agnes it carries the previous answer to revise, so a retry fixes
-        that answer instead of writing a new one with new mistakes (Groq's token cap can't take it)."""
+        """The next request. It carries the previous answer to revise, so a retry fixes that answer (e.g.
+        trims 4 words) instead of writing a new one with new mistakes - except on Groq, whose per-minute
+        token cap can't take it."""
         if not errs:
             return user
         listed = "\n".join(f"- {e}" for e in errs)
-        if self.provider == "agnes" and raw and "_raw" not in raw:
+        if self.provider != "groq" and raw and "_raw" not in raw:
             return (user + f"\nYOUR PREVIOUS {what} (JSON):\n" + json.dumps(raw, ensure_ascii=False)
                     + "\nRevise THAT answer: keep everything that was fine, change only what fixes these problems:\n"
                     + listed)
@@ -186,11 +228,25 @@ def engine_of(channel):
     return eng
 
 
+def angle_type_of(channel, research):
+    """This episode's story type from the profile's angle.story_types (None if unset/unknown)."""
+    types = {t["type"]: t for t in (channel.get("angle") or {}).get("story_types", [])}
+    return types.get(research.get("angle_type", ""))
+
+
 def fmt_of(channel, research):
+    """The format spec (engine.formats[fmt]), with the story type's own structure on top if it has one
+    (angle.story_types[].formats[fmt]: e.g. real_question goes question -> assumption -> text -> ...)."""
     fmt = research.get("format") or channel.get("format", "short")
     spec = engine_of(channel).get("formats", {}).get(fmt)
     if not spec:
         sys.exit(f"format '{fmt}' has no entry in the channel's engine.formats ({', '.join(engine_of(channel).get('formats', {}))})")
+    own = ((angle_type_of(channel, research) or {}).get("formats") or {}).get(fmt)
+    if own:
+        spec = dict(spec)
+        if "sections" in own:
+            spec.pop("min_turns", None)      # the format's min_turns name its own sections
+        spec.update(own)
     return fmt, spec
 
 
@@ -199,12 +255,14 @@ def angle_text(channel, research):
     a = channel.get("angle")
     if not a:
         return ""
-    types = {t["type"]: t for t in a.get("story_types", [])}
-    mine = types.get(research.get("angle_type", ""))
+    mine = angle_type_of(channel, research)
     out = f"CHANNEL PROMISE: {a['promise']}\n"
     if mine:
         out += (f"THIS EPISODE'S ANGLE: {mine['type']} - {mine['desc']} (like: {', '.join(mine.get('examples', []))}). "
                 f"Build everything around that angle; the research file's surprising detail is the centre.\n")
+        out += "".join(f"- {r}\n" for r in mine.get("rules", []))
+        if mine.get("avoid"):
+            out += "THIS ANGLE NEVER: " + "; ".join(mine["avoid"]) + ".\n"
     else:
         out += "STORY TYPES: " + "; ".join(f"{t['type']} = {t['desc']}" for t in a.get("story_types", [])) + "\n"
     if a.get("avoid"):
@@ -372,17 +430,23 @@ def beat_problems(beats, eng, fmt, spec, sources, research):
                     f"{spec['turn_every_s'][1]} s: give one of beats {a}-{z} the job 'turn' or 'reveal' "
                     f"(a real change in the passage), keeping its section")
     errs += loop_problems(beats, fmt)
+    import library
+    notes = norm_text(research["sections"].get("history", "") + " " + research["sections"].get("tradition", ""))
     known = set(sources.get("verses", []))
     for i, b in enumerate(beats, 1):
         for r in b.get("refs") or []:
             m = re.match(r"\s*(.+? \d+:\d+)", r)
-            if known and m and m.group(1) not in known:
+            if known and m and m.group(1) not in known and library.canon_ref(m.group(1)) not in known:
                 errs.append(f"beat {i}: ref {r} isn't in the passage ({sources['passage']})")
         for tier in b.get("tier_sources") or []:
             if tier in ("tradition", "history") and not research["sections"].get(tier):
                 errs.append(f"beat {i}: uses {tier} but the research file has no {tier} notes - only use what it gives")
         if any(t in ("tradition", "history") for t in b.get("tier_sources") or []) and not b.get("cites"):
             errs.append(f"beat {i}: uses history/tradition but gives no 'cites' from the research notes")
+        for c in b.get("cites") or []:
+            if norm_text(c) and norm_text(c) not in notes:
+                errs.append(f"beat {i}: cite {c!r} isn't in the research file's history/tradition notes - use a "
+                            f"source exactly as a note gives it (not the heading's example)")
     return errs
 
 
@@ -732,6 +796,247 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
     print(f"\nNext: read it against the passage and research, edit if needed, then python checks.py {sid} --approve")
 
 
+# ---------- Research from the library (library.py) ----------
+RESEARCH_CHARS = {"groq": 12000}     # library text per request; Groq's free tier caps tokens per minute
+DEFAULT_RESEARCH_CHARS = 60000
+HITS_PER_QUERY, PER_SOURCE, PASSAGE_CHARS = 12, 4, 3500
+RESEARCH_HEADINGS = (   # (key, research.md heading) - parse_research() reads them back via SECTIONS
+    ("known", "What people think they know"), ("scripture", "What the text actually says (key verses)"),
+    ("history", "History & culture (with source links)"),
+    ("tradition", 'Tradition (exact source: e.g. "Book of Jasher 6", "Josephus, Antiquities 1.3")'),
+    ("surprise", "The surprising detail / open question"), ("avoid", "Myths and doctrinal traps to avoid"))
+
+QUERY_SYSTEM = """You search a library of public-domain texts for material for one narrated video.
+The library: {sources}.
+Give 6-10 short keyword searches (2-5 words each, plain words, no question words) that would find passages about
+this episode: its people, places, objects and events, plus the spellings older translations use for the names
+(e.g. Josephus writes Melchisedec for Melchizedek and Achab for Ahab)."""
+
+QUERY_SCHEMA = {"type": "object", "properties": {"queries": {"type": "array", "items": {"type": "string"}}},
+                "required": ["queries"]}
+
+RESEARCH_SYSTEM = """You prepare the research file for one narrated video on the channel "{name}". A human editor
+checks it line by line, then a writer turns it into a script. The channel's source tiers:
+{tiers}
+
+You get the episode (title, angle, hook), the PASSAGE (the scripture it retells) and LIBRARY PASSAGES [L1], [L2], ...
+from public-domain books, each with its tier. Fill in:
+- known: what most viewers think they know about this (or that they've never heard of it). 1-3 lines.
+- scripture: what the PASSAGE says, in order (who, what, why), one line each with its verse "ref" written as in the
+  PASSAGE ("{verse_example}"). Only what the text says.
+- facts: what the LIBRARY PASSAGES add that a viewer would find surprising or that makes the story clearer. Each:
+  "passage": its library id ("L4"); "excerpt": 6-30 words copied WORD FOR WORD from that passage that prove the fact
+  (no "...", nothing changed or added); "note": the fact in one plain sentence that claims no more than the excerpt;
+  "say": how the narrator attributes it out loud ("{say_example}").
+  NEVER a fact from your own memory. If the passages hold nothing useful, give few facts or none.
+  Prefer facts about THIS episode's people and events. A source that contradicts the PASSAGE is not a fact - put
+  that under avoid.
+- surprise: the one detail or open question that makes people stop scrolling. 1-3 lines.
+- avoid: myths, things the text doesn't say, details that come only from tradition and must never be told as
+  scripture, places where a source contradicts the PASSAGE, doctrinal traps (no denominational verdicts). 3-8 lines.
+{angle}"""
+
+_LINES = {"type": "array", "items": {"type": "string"}}
+RESEARCH_SCHEMA = {"type": "object", "properties": {
+    "known": _LINES,
+    "scripture": {"type": "array", "items": {"type": "object", "properties": {
+        "note": {"type": "string"}, "ref": {"type": "string"}}, "required": ["note", "ref"]}},
+    "facts": {"type": "array", "items": {"type": "object", "properties": {
+        "passage": {"type": "string"}, "excerpt": {"type": "string"}, "note": {"type": "string"},
+        "say": {"type": "string"}}, "required": ["passage", "excerpt", "note", "say"]}},
+    "surprise": _LINES, "avoid": _LINES},
+    "required": ["known", "scripture", "facts", "surprise", "avoid"]}
+
+
+def gather(llm, research, sources):
+    """Library passages for this episode: the model's searches + title and hook, ranked by reciprocal rank
+    across searches, widened to their neighbours, merged, and cut to the provider's budget."""
+    import library
+    info = library.sources_info()
+    desc = "; ".join(f"{v['title']} ({v['tier']})" for k, v in info.items() if k != "notes")
+    user = (f"EPISODE: {research.get('title')}\nangle: {research.get('angle_type', '-')}\nhook: {research.get('hook', '-')}\n"
+            f"PASSAGE ({sources['passage']}):\n{sources['text'][:6000]}\n")
+    raw = llm(QUERY_SYSTEM.format(sources=desc), user, QUERY_SCHEMA, light=True)
+    queries = [q for q in (raw.get("queries") or []) if isinstance(q, str) and q.strip()][:10]
+    queries += [q for q in (research.get("title"), research.get("hook")) if q]
+    print("  searches: " + " | ".join(queries))
+    in_passage = set(sources.get("verses", []))
+    score, hits = {}, {}
+    for q in queries:
+        for rank, h in enumerate(library.search(q, HITS_PER_QUERY, per_source=PER_SOURCE)):
+            if h["cite"] in in_passage:
+                continue                                # the passage itself is already in the prompt
+            score[h["id"]] = score.get(h["id"], 0) + 1 / (rank + 3)
+            hits[h["id"]] = h
+    budget = RESEARCH_CHARS.get(llm.provider, DEFAULT_RESEARCH_CHARS)
+    picked, used = [], 0
+    for uid in sorted(score, key=score.get, reverse=True):
+        p = library.passage_of(hits[uid])
+        p["text"] = p["text"][:PASSAGE_CHARS]
+        merged = library.merge_passages(picked + [p])
+        size = sum(len(x["text"]) for x in merged)
+        if size > budget:
+            continue
+        picked, used = merged, size
+    for i, p in enumerate(picked, 1):
+        p["id"], p["tier"] = f"L{i}", info[p["source"]]["tier"]
+        p["say"] = info[p["source"]]["say"].format(book=p["grp"].rsplit(" ", 1)[0]) if info[p["source"]]["say"] else ""
+    print(f"  {len(picked)} library passages ({used:,} characters) from "
+          + ", ".join(sorted({p['source'] for p in picked})))
+    return picked
+
+
+NUMBER_WORDS = ("one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy "
+                "eighty ninety hundred thousand").split()
+
+
+def norm_text(text):
+    """Lower case, letters and digits only (for matching citations and quotes)."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", str(text).lower()).split())
+
+
+def numbers(text):
+    """Numbers in a text, as digits or number words ('500', 'five hundred' -> {'500', 'five', 'hundred'})."""
+    words = re.findall(r"[a-z]+|\d[\d,]*", text.lower())
+    return {w.replace(",", "") for w in words if w[0].isdigit() or w in NUMBER_WORDS} - {"one"}
+
+
+def research_problems(raw, passages, sources):
+    """Facts whose excerpt isn't word for word in its library passage, verse refs that don't exist."""
+    import library
+    errs, by_id = [], {p["id"]: p for p in passages}
+    known = set(sources.get("verses", []))
+    for i, f in enumerate(raw.get("facts") or [], 1):
+        p = by_id.get(str(f.get("passage", "")).strip().strip("[]"))
+        words = len(str(f.get("excerpt", "")).split())
+        if not p:
+            errs.append(f"fact {i}: passage {f.get('passage')!r} isn't one of the library passages (L1-L{len(passages)})")
+        elif not 4 <= words <= 40:
+            errs.append(f"fact {i}: excerpt should be 6-30 words copied from {p['id']} (has {words})")
+        elif not library.locate(f.get("excerpt", ""), p):
+            errs.append(f"fact {i}: the excerpt is not word for word in {p['id']} ({p['cite']}) - copy it exactly, "
+                        f"or drop the fact")
+        else:
+            extra = numbers(f.get("note", "")) - numbers(f.get("excerpt", ""))
+            if extra:
+                errs.append(f"fact {i}: the note says {', '.join(sorted(extra))} but its excerpt doesn't - a note may "
+                            f"claim only what its excerpt says (quote the words that give the number, or leave it out)")
+    given = numbers(sources["text"] + " " + " ".join(str(f.get("excerpt", "")) for f in raw.get("facts") or []))
+    for key in ("known", "surprise", "avoid"):
+        for i, line in enumerate(raw.get(key) or [], 1):
+            extra = numbers(str(line)) - given
+            if extra:
+                errs.append(f"{key} line {i}: says {', '.join(sorted(extra))}, which neither the passage nor a fact's "
+                            f"excerpt gives - drop the number or back it with a fact")
+    for i, s in enumerate(raw.get("scripture") or [], 1):
+        ref = str(s.get("ref", "")).strip()
+        if library.canon_ref(ref) not in known and not library.verse_exists(ref):
+            errs.append(f"scripture line {i}: ref {ref!r} isn't a verse (write it like \"{(sources.get('verses') or ['Genesis 1:1'])[0]}\")")
+    return errs
+
+
+def research_md(raw, passages, sources, llm):
+    """The research.md body: one section per heading; library facts carry their exact cite and excerpt."""
+    import library
+    by_id = {p["id"]: p for p in passages}
+    known = set(sources.get("verses", []))
+    lines = {k: [] for k, _ in RESEARCH_HEADINGS}
+    outside = []
+    lines["known"] = [f"- {x.strip()}" for x in raw.get("known") or [] if str(x).strip()]
+    for s in raw.get("scripture") or []:
+        ref = s["ref"].strip()
+        if library.canon_ref(ref) not in known:
+            outside.append(ref)
+            ref += " - NOT in the passage line: add it there to use it"
+        lines["scripture"].append(f"- {s['note'].strip()} ({ref})")
+    for f in raw.get("facts") or []:
+        p = by_id[f["passage"].strip().strip("[]")]
+        cite = library.locate(f["excerpt"], p)
+        line = f"- {f['note'].strip()} -- {cite}: \"{' '.join(f['excerpt'].split())}\""
+        if p["tier"] == "scripture" and library.canon_ref(cite) in known:
+            lines["scripture"].append(f"- {f['note'].strip()} ({cite})")
+        elif p["tier"] == "scripture":
+            outside.append(cite)
+            lines["scripture"].append(f"- {f['note'].strip()} ({cite} - NOT in the passage line: add it there to use it)")
+        elif p["tier"] == "history":
+            lines["history"].append(line)
+        else:
+            lines["tradition"].append(line + (f" (say: \"{f['say'].strip()}\")" if f.get("say") else ""))
+    lines["surprise"] = [f"- {x.strip()}" for x in raw.get("surprise") or [] if str(x).strip()]
+    lines["avoid"] = [f"- {x.strip()}" for x in raw.get("avoid") or [] if str(x).strip()]
+    empty = {"history": "<!-- Nothing in library/notes/ for this. Add fact cards there (one line each, with the source "
+                        "link) and rerun, or write notes here with their sources. -->",
+             "tradition": "<!-- The library had nothing usable for this episode. -->"}
+    out = [f"<!-- DRAFTED FROM THE LIBRARY by {llm} ({time.strftime('%Y-%m-%d')}). Every tradition/history line quotes "
+           f"its source word for word (checked); check that the NOTE says no more than the quote: "
+           f"python library.py show \"<cite>\". The rest (what people think, surprise, traps) is the model's - "
+           f"check it too. -->"]
+    for key, heading in RESEARCH_HEADINGS:
+        out += ["", f"## {heading}"] + (lines[key] or [empty.get(key, "")])
+    return "\n".join(out) + "\n", sorted(set(outside))
+
+
+def make_research(ep, llm, force=False):
+    import library
+    series, name, sid, folder = ep_paths(ep)
+    path = os.path.join(folder, "research.md")
+    research = parse_research(path)
+    channel = load_channel(research.get("channel") or sys.exit("research.md needs a 'channel:' line"))
+    eng = engine_of(channel)
+    filled = [k for k, v in research["sections"].items() if v.strip()]
+    if filled and not force:
+        sys.exit(f"{os.path.relpath(path, HERE)} already has notes ({', '.join(filled)}) - not overwriting them "
+                 f"(--force to redo it from the library; your header lines are kept)")
+    library.connect().close()                     # exits with the build hint if there is no library yet
+    sources = load_sources(folder, research.get("passage") or sys.exit("research.md needs a 'passage:' line"),
+                           channel.get("passage_translation", "kjv"))
+    print(f"Research for {research.get('title')} with {llm}: searching the library...")
+    passages = gather(llm, research, sources)
+    says = [p["say"] for p in passages if p.get("say")]
+    system = RESEARCH_SYSTEM.format(name=channel["display_name"], tiers=tiers_text(eng),
+                                    verse_example=(sources.get("verses") or ["Genesis 1:1"])[0],
+                                    say_example=says[0] if says else "According to ...",
+                                    angle=angle_text(channel, research))
+    user = (f"EPISODE: {research.get('title')}\nangle: {research.get('angle_type', '-')}\nhook: {research.get('hook', '-')}\n"
+            f"\nPASSAGE ({sources['passage']}, {sources['translation']}):\n<<<\n{sources['text']}\n>>>\n\nLIBRARY PASSAGES:\n"
+            + "\n\n".join(f"[{p['id']}] {p['cite']} ({p['tier']})\n{p['text']}" for p in passages) + "\n")
+    errs, raw, attempt = [], None, 0
+    while attempt < llm.attempts():
+        attempt += 1
+        raw = llm(system, llm.retry_msg(user, raw, errs, "RESEARCH NOTES"), RESEARCH_SCHEMA)
+        if "_raw" in raw:
+            errs = ["response was cut off (too long)" if "max_tokens" in str(raw["_raw"]) else "response was not valid JSON"]
+            continue
+        errs = research_problems(raw, passages, sources)
+        if not errs:
+            break
+        print(f"  attempt {attempt}: {len(errs)} problem(s): " + "; ".join(errs[:4]))
+    if not raw or "_raw" in raw:
+        sys.exit(f"{llm} didn't return usable research notes after {attempt} tries")
+    if errs:                                       # keep what checks out; never write an unchecked quote
+        bad = {int(m.group(1)) for e in errs if (m := re.match(r"fact (\d+):", e))}
+        raw["facts"] = [f for i, f in enumerate(raw.get("facts") or [], 1) if i not in bad]
+        for key in ("scripture", "known", "surprise", "avoid"):
+            bad = {int(m.group(1)) for e in errs if (m := re.match(rf"{key} line (\d+):", e))}
+            raw[key] = [s for i, s in enumerate(raw.get(key) or [], 1) if i not in bad]
+        print("  dropped what still didn't check out:\n    " + "\n    ".join(errs))
+    body, outside = research_md(raw, passages, sources, llm)
+    head = open(path, encoding="utf-8").read().split("\n## ", 1)[0]
+    head = re.sub(r"\n<!-- DRAFTED .*?-->\s*", "\n", head, flags=re.S).rstrip()
+    open(path, "w", encoding="utf-8").write(head + "\n\n" + body)
+    json.dump({"created": time.strftime("%Y-%m-%d %H:%M"), "model": str(llm),
+               "passages": [{k: p[k] for k in ("id", "source", "tier", "cite", "text")} for p in passages]},
+              open(os.path.join(folder, "library.json"), "w"), indent=2, ensure_ascii=False)
+    n_facts = len(raw.get("facts") or [])
+    print(f"\nWrote {os.path.relpath(path, HERE)}: {len(raw.get('scripture') or [])} scripture lines, {n_facts} library "
+          f"facts (each quote checked word for word){'' if n_facts else ' - the library had nothing usable'}.\n"
+          f"  Library passages it saw: {os.path.relpath(os.path.join(folder, 'library.json'), HERE)}")
+    if outside:
+        print(f"  Verses outside the passage line it found useful: {', '.join(outside)}\n"
+              f"  To use them, add them to 'passage:' (e.g. passage: {sources['request']}; {outside[0]})")
+    print(f"Next: READ research.md (python library.py show \"<cite>\" for any line), edit it, then python script.py beats {ep}")
+
+
 # ---------- CLI (via script.py) ----------
 def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=None, hook=None):
     series, name, sid, folder = ep_paths(ep)
@@ -770,7 +1075,8 @@ def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=
     if not ex:
         print(f"NOTE: no gold scripts in examples/{channel['name']}/*.md yet - add 2-3 hand-written ones "
               f"(they set the storytelling bar for every draft)")
-    print(f"Then: python script.py beats {ep}   (or straight to: python script.py write {ep})")
+    print(f"Then: python script.py research {ep}   (drafts research.md from the source library; or fill it in yourself)\n"
+          f"      python script.py beats {ep}      (or straight to: python script.py write {ep})")
 
 
 def main(argv):
@@ -787,12 +1093,14 @@ def main(argv):
     p.add_argument("--title")
     p.add_argument("--format", help="short or long (default: the channel's)")
     p.add_argument("--continue-from", metavar="STORY", help="previous episode (characters carry over)")
-    for name, help_ in (("beats", "pass 1: beat sheet -> beats.json"), ("write", "pass 2: script -> scenes/<id>.json")):
+    for name, help_ in (("research", "draft research.md from the source library (library.py)"),
+                        ("beats", "pass 1: beat sheet -> beats.json"), ("write", "pass 2: script -> scenes/<id>.json")):
         p = sub.add_parser(name, help=help_)
         p.add_argument("ep")
-        p.add_argument("--provider", choices=v1.PROVIDERS, help="default: Gemini, falling back to Groq")
+        p.add_argument("--provider", choices=v1.PROVIDERS, help="default: LLM_PROVIDER from .env (gemini), falling back to agnes, then groq; a provider named here is used alone")
         p.add_argument("--model")
-        p.add_argument("--force", action="store_true", help="beats: redo beats.json; write: overwrite even an approved story")
+        p.add_argument("--force", action="store_true", help="research: redo filled-in notes; beats: redo beats.json; "
+                                                            "write: overwrite even an approved story")
         if name == "write":
             p.add_argument("--redo-beats", action="store_true", help="make a new beat sheet first")
             p.add_argument("--no-critic", action="store_true", help="skip the source and picture checks by the LLM")
@@ -800,7 +1108,9 @@ def main(argv):
     if a.cmd == "init":
         return init(a.ep, a.channel, a.passage, a.title, a.format, a.continue_from, a.idea, a.angle_type, a.hook)
     llm = LLM(a.provider, a.model)
-    if a.cmd == "beats":
+    if a.cmd == "research":
+        make_research(a.ep, llm, force=a.force)
+    elif a.cmd == "beats":
         make_beats(a.ep, llm, force=a.force)
     else:
         write_script(a.ep, llm, force=a.force, no_critic=a.no_critic, redo_beats=a.redo_beats)

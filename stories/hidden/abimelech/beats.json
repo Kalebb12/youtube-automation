@@ -1,0 +1,263 @@
+{
+  "story": "hidden_abimelech",
+  "series": "hidden",
+  "format": "short",
+  "passage": "Judges 9:1-57",
+  "model": "claude/claude-opus-5-5",
+  "created": "2026-12-01 22:11",
+  "beats": [
+    {
+      "id": 1,
+      "section": "hook",
+      "job": "hook",
+      "emotion": "dread mixed with sudden curiosity",
+      "what": "Open cold on the hook: a man who killed seventy of his own brothers on a single stone to become king now stands at the door of one last tower. High above him, a woman on the roof lifts something heavy toward the edge.",
+      "tier_sources": [
+        "scripture",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:5",
+        "Judges 9:51",
+        "Judges 9:52"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "L1",
+          "question": "What is the woman lifting, and what happens when it falls?"
+        }
+      ],
+      "loops_closed": [],
+      "seconds": 12
+    },
+    {
+      "id": 2,
+      "section": "stakes",
+      "job": "context",
+      "emotion": "unease at a calculated grab for power",
+      "what": "Introduce Abimelech, son of Gideon (once called Jerubbaal) by a woman from Shechem. Abimelech asks his mother's family a question for the men of Shechem: do they want seventy sons ruling them, or one man who is their own bone and flesh? Shechem agrees and pays him seventy pieces of silver from the temple of Baal-berith, and he hires reckless, worthless men.",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "Judges 9:1",
+        "Judges 9:2",
+        "Judges 9:3",
+        "Judges 9:4"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "seconds": 16
+    },
+    {
+      "id": 3,
+      "section": "stakes",
+      "job": "stakes",
+      "emotion": "horror, then a flicker of hope",
+      "what": "At his father's house in Ophrah, Abimelech kills his brothers, seventy of them, on one stone. We see only the stone and the empty house. Only Jotham, the youngest, survives because he hid. The men of Shechem make Abimelech king by the pillar in Shechem. No one anointed him and God did not choose him.",
+      "tier_sources": [
+        "scripture",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:5",
+        "Judges 9:6"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "L2",
+          "question": "One brother hid and lived. What will he do?"
+        }
+      ],
+      "loops_closed": [],
+      "seconds": 15
+    },
+    {
+      "id": 4,
+      "section": "escalation",
+      "job": "reveal",
+      "emotion": "defiance and chill",
+      "what": "Jotham climbs Mount Gerizim, the mountain overlooking Shechem, and shouts a parable down to the city. The olive tree, the fig tree and the vine all refuse to be king, but the bramble accepts: trust my shade, or fire will come out of it. Then Jotham curses them: let fire come out from Abimelech and devour Shechem, and fire from Shechem devour Abimelech. He runs away to Beer.",
+      "tier_sources": [
+        "scripture",
+        "history",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:7",
+        "Judges 9:8",
+        "Judges 9:14",
+        "Judges 9:15",
+        "Judges 9:20",
+        "Judges 9:21"
+      ],
+      "cites": [
+        "https://www.britannica.com/place/Shechem"
+      ],
+      "loops_opened": [
+        {
+          "id": "L3",
+          "question": "Will Jotham's curse of fire actually come true?"
+        }
+      ],
+      "loops_closed": [
+        "L2"
+      ],
+      "seconds": 20
+    },
+    {
+      "id": 5,
+      "section": "escalation",
+      "job": "turn",
+      "emotion": "tension as the alliance cracks",
+      "what": "Abimelech reigns for three years. Then, as the text says, God sends an evil spirit between Abimelech and Shechem, so the blood of the seventy would fall on them. A newcomer named Gaal son of Ebed stirs the city to revolt. Zebul, the city's ruler and Abimelech's officer, secretly warns Abimelech. Abimelech sets ambushes, takes Shechem, beats it down and sows it with salt.",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "Judges 9:22",
+        "Judges 9:23",
+        "Judges 9:24",
+        "Judges 9:26",
+        "Judges 9:28",
+        "Judges 9:31",
+        "Judges 9:34",
+        "Judges 9:45"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "seconds": 18
+    },
+    {
+      "id": 6,
+      "section": "escalation",
+      "job": "reveal",
+      "emotion": "grim awe at the curse taking shape",
+      "what": "The men of the tower of Shechem shelter in the stronghold of the temple of the god Berith. Abimelech cuts a branch and tells his men to do as he did. They pile the branches against the stronghold and set it alight, and about a thousand men and women die. This is the first half of Jotham's curse: fire comes out from Abimelech and devours Shechem.",
+      "tier_sources": [
+        "scripture",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:46",
+        "Judges 9:48",
+        "Judges 9:49"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "seconds": 18
+    },
+    {
+      "id": 7,
+      "section": "escalation",
+      "job": "tease",
+      "emotion": "mounting suspense as he repeats his move",
+      "what": "Abimelech marches on Thebez and takes it. Everyone in the city, men and women alike, flees into a strong tower, shuts it and climbs to the roof. Abimelech walks right up to the tower door to burn it, the same thing he did at Shechem, and we are back at the opening moment.",
+      "tier_sources": [
+        "scripture",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:50",
+        "Judges 9:51",
+        "Judges 9:52"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [],
+      "seconds": 14
+    },
+    {
+      "id": 8,
+      "section": "turn",
+      "job": "turn",
+      "emotion": "shock",
+      "what": "A certain woman throws down a piece of a millstone, and it cracks his skull, told plainly and with nothing graphic. Explain the object: it is the upper stone of a household hand mill, used for the daily work of grinding grain, usually done by women. The Law even forbade taking a family's millstone as a pledge, because their bread depended on it.",
+      "tier_sources": [
+        "scripture",
+        "history"
+      ],
+      "refs": [
+        "Judges 9:53"
+      ],
+      "cites": [
+        "https://www.britannica.com/technology/quern",
+        "Deuteronomy 24:6"
+      ],
+      "loops_opened": [],
+      "loops_closed": [
+        "L1"
+      ],
+      "seconds": 14
+    },
+    {
+      "id": 9,
+      "section": "turn",
+      "job": "reveal",
+      "emotion": "stunned at his pride even while dying",
+      "what": "Abimelech calls quickly to the young man who carries his armour: draw your sword and kill me, so people won't say a woman killed him. The young man runs him through, and Abimelech dies. Tell it flatly, without praise or blame.",
+      "tier_sources": [
+        "scripture"
+      ],
+      "refs": [
+        "Judges 9:54"
+      ],
+      "cites": [],
+      "loops_opened": [
+        {
+          "id": "L4",
+          "question": "Did his last wish work? Did people forget the woman?"
+        }
+      ],
+      "loops_closed": [],
+      "seconds": 12
+    },
+    {
+      "id": 10,
+      "section": "payoff",
+      "job": "payoff",
+      "emotion": "solemn sense of justice completed",
+      "what": "The men of Israel see that Abimelech is dead and go home. The text says God repaid Abimelech for killing his seventy brothers, and the curse of Jotham came on Shechem. The fire went both ways. The narrator notes the mirror: seventy brothers killed on one stone, and the king ended by one stone.",
+      "tier_sources": [
+        "scripture",
+        "drama"
+      ],
+      "refs": [
+        "Judges 9:55",
+        "Judges 9:56",
+        "Judges 9:57"
+      ],
+      "cites": [],
+      "loops_opened": [],
+      "loops_closed": [
+        "L3"
+      ],
+      "seconds": 18
+    },
+    {
+      "id": 11,
+      "section": "payoff",
+      "job": "payoff",
+      "emotion": "quiet irony, a final grin of recognition",
+      "what": "Generations later, Joab, a commander serving King David, expects David to remember exactly one thing about this king: 'did not a woman cast a piece of a millstone upon him from the wall?' The one thing Abimelech died trying to hide is the thing he is remembered for. Close on the woman on the roof.",
+      "tier_sources": [
+        "history",
+        "drama"
+      ],
+      "refs": [],
+      "cites": [
+        "2 Samuel 11:21"
+      ],
+      "loops_opened": [],
+      "loops_closed": [
+        "L4"
+      ],
+      "seconds": 10
+    }
+  ]
+}

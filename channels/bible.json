@@ -39,6 +39,50 @@
     "speed": 0.95,
     "lang": "en-gb"
   },
+  "pronounce": {
+    "Adonizedek": "/ədˌɒnɪzˈiːdɛk/",
+    "Canaanite": "/kˈeɪnənˌaɪt/",
+    "Chedorlaomer": "/kˌɛdəlˈeɪəʊmə/",
+    "Ginzberg": "/ɡˈɪnzbɜːɡ/",
+    "Jasher": "/dʒˈeɪʃə/",
+    "Shem": "Shem",
+    "Abednego": "/əbˈɛdnɪɡəʊ/",
+    "Abimelech": "/əbˈɪməlɛk/",
+    "Bethel": "Bethel",
+    "Gaal": "/ɡˈeɪəl/",
+    "Gath": "Gath",
+    "Gerizim": "/ɡˈɛɹɪzɪm/",
+    "Gershom": "/ɡˈɜːʃəm/",
+    "Hebron": "/hˈiːbɹən/",
+    "Horeb": "Horeb",
+    "Imlah": "/ˈɪmlə/",
+    "Jethro": "Jethro",
+    "Joab": "Joab",
+    "Jochebed": "/dʒˈɒkəbɛd/",
+    "Jotham": "/dʒˈəʊθəm/",
+    "Levite": "Levite",
+    "Meshach": "/mˈiːʃak/",
+    "Micaiah": "/maɪkˈeɪə/",
+    "Midian": "Midian",
+    "Ophrah": "Ophrah",
+    "Pithom": "/pˈaɪθɒm/",
+    "Puah": "Puah",
+    "Raamses": "/ɹeɪˈamsiːz/",
+    "Ramoth": "/ɹˈeɪmɒθ/",
+    "Reuel": "Reuel",
+    "Samaria": "Samaria",
+    "Shadrach": "/ʃˈadɹak/",
+    "Shechem": "Shechem",
+    "Shiphrah": "Shiphrah",
+    "Thebez": "/θˈiːbɛz/",
+    "Zebul": "/zˈiːbəl/",
+    "Zipporah": "/zɪpˈɔːɹə/",
+    "Ish": "/ˈɪʃ/",
+    "Gibeon": "/ɡˈɪbiən/",
+    "Abishai": "/əbˈɪʃaɪ/",
+    "Asahel": "/ˈæsəhɛl/",
+    "Zeruiah": "/zˌɛɹuːˈaɪə/"
+  },
   "format": "short",
   "motion": {
     "parallax": true,
@@ -84,12 +128,61 @@
       },
       {
         "type": "real_question",
-        "desc": "questions people actually search",
+        "desc": "a question people actually search, about facts in the story - who, where, what happened, what was it like - answered from the text, honestly when the Bible doesn't say",
         "examples": [
           "Who was Cain's wife?",
           "Who were the Nephilim?",
-          "What happened to the 12 apostles?"
-        ]
+          "What happened to the 12 apostles?",
+          "Who was Melchizedek?",
+          "Where was the Garden of Eden?"
+        ],
+        "avoid": [
+          "questions about what is a sin or what a believer should do",
+          "who is saved or who goes to heaven or hell",
+          "which church, denomination or interpretation is right",
+          "end-times dates and predictions",
+          "questions whose only answer is a doctrine rather than something the text or ancient writers report"
+        ],
+        "rules": [
+          "Ask the question out loud in the first line, in the words a viewer would type into a search bar.",
+          "Say what most people assume, then what the text actually says - that gap is the turn.",
+          "Ancient answers (Josephus, Jasher, Enoch, the rabbis, church fathers) are guesses: name who gave each one out loud, and never present one as the Bible's answer.",
+          "End on the best answer the evidence supports, or say plainly that the Bible doesn't say - never invent certainty. The last line echoes the question.",
+          "Facts, not verdicts: no doctrine, no denominational view, no advice for the viewer's life.",
+          "Beat jobs by section: question = hook; assumption = stakes; text = turn (the gap between the assumption and the text); guesses = one 'reveal' beat per ancient writer; answer = reveal; payoff = payoff. No beat longer than 30 seconds, so a reveal lands at least every 30-40 s."
+        ],
+        "formats": {
+          "short": {
+            "structure": [
+              "the question -> what most people assume -> what the text actually says (the turn) -> what ancient writers guessed, each named aloud -> the best answer, or an honest 'the Bible doesn't say' -> payoff that echoes the question"
+            ],
+            "sections": [
+              "question",
+              "assumption",
+              "text",
+              "guesses",
+              "answer",
+              "payoff"
+            ]
+          },
+          "long": {
+            "structure": [
+              "cold open (the question) -> title moment -> what most people assume -> what the text actually says, clue by clue (at least 2 turns) -> what ancient writers guessed, each named aloud -> the best answer, or an honest 'the Bible doesn't say' -> tease"
+            ],
+            "sections": [
+              "question",
+              "title",
+              "assumption",
+              "text",
+              "guesses",
+              "answer",
+              "tease"
+            ],
+            "min_turns": {
+              "text": 2
+            }
+          }
+        }
       },
       {
         "type": "tradition",

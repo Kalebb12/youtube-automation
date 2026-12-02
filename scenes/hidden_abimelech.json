@@ -1,0 +1,604 @@
+{
+  "story": "hidden_abimelech",
+  "channel": "bible",
+  "title": "The King Killed by a Millstone",
+  "status": "approved",
+  "source": {
+    "passage": "Judges 9:1-57",
+    "translation": "KJV",
+    "research": "stories/hidden/abimelech"
+  },
+  "characters": {
+    "ABIMELECH": {
+      "desc": "a man about thirty-five, short black beard, black curly hair, dark olive-green robe, leather breastplate, short bronze sword at his belt",
+      "refs": []
+    },
+    "ABIMELECH_FALLEN": {
+      "desc": "a man about thirty-five lying on his back on dusty ground, short black beard, black curly hair, dark olive-green robe, leather breastplate",
+      "refs": []
+    },
+    "JOTHAM": {
+      "desc": "a twenty-year-old man, thin short dark beard, plain undyed wool tunic, sky-blue head cloth, rope belt",
+      "refs": []
+    },
+    "GAAL": {
+      "desc": "a man about forty, bushy brown beard, bright red robe, brown leather belt, holding a clay wine cup",
+      "refs": []
+    },
+    "ZEBUL": {
+      "desc": "a man about fifty-five, grey-streaked beard, long dark blue robe, white head cloth, silver neck chain",
+      "refs": []
+    },
+    "TOWER_WOMAN": {
+      "desc": "a woman about thirty, dark hair under a saffron-yellow head cloth, long plain rust-brown robe, sleeves pushed to her elbows",
+      "refs": []
+    },
+    "ARMOURBEARER": {
+      "desc": "a nineteen-year-old young man, beardless, smooth young face, short dark hair, tan tunic, leather jerkin, sword in a scabbard at his hip",
+      "refs": []
+    }
+  },
+  "places": {
+    "OPHRAH_HOUSE": "an open courtyard of a large village house: pale plastered stone walls, packed-earth floor, one broad flat grey rock in the centre, tall clay jars along one wall",
+    "SHECHEM_CITY": "a walled hill city in a narrow green valley pass between two steep mountains: rough brown stone walls, a wide timber gate, flat-roofed stone houses",
+    "MOUNT_GERIZIM": "the rocky summit of a high mountain outdoors: bare grey limestone ledges, scattered olive trees and dry scrub, a broad valley with a small walled city spread out beneath",
+    "SHECHEM_STRONGHOLD": "a squat fortified temple building on a dusty slope outdoors: thick rough-stone walls with no windows, one heavy timber door, a flat roof",
+    "THEBEZ_TOWER": "a tall square tower of rough brown stone blocks inside a small walled town, one heavy timber door at its base, a low parapet around its flat top, dusty ground",
+    "TOWER_ROOF": "the flat top of a tall stone tower outdoors: packed-earth surface, low rough stone parapet around the edge, open sky, small town rooftops spread out beyond"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "Judges 9:5"
+      ],
+      "narration": "He killed seventy of his own brothers on a single stone to become king.",
+      "image_prompt": "Leaning over a stone parapet, {TOWER_WOMAN} she stands large in the foreground at the parapet edge, both arms raised high, gripping a heavy broken half of a round grey millstone above the drop; at the very bottom of the frame, at the tower's base, {ABIMELECH} is a tiny figure holding a burning torch beside the door, no one else in sight, {TOWER_ROOF}, the dusty town square and flat rooftops filling the lower frame. High-angle shot, late afternoon sun, hard golden light, long dark shadows",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "He killed seventy of his own brothers on a single stone to become king.",
+          "tier": "scripture",
+          "ref": "Judges 9:5"
+        }
+      ],
+      "beat": 1,
+      "seed": 1235
+    },
+    {
+      "id": 2,
+      "refs": [
+        "Judges 9:51",
+        "Judges 9:52"
+      ],
+      "narration": "Now he stands at the door of one last tower. On the roof, a woman lifts something heavy.",
+      "image_prompt": "Standing at a timber door, {ABIMELECH} he stands at the base of the tower, right hand holding a burning torch, left hand resting on his sword hilt, head tilted back, looking straight up the sheer stone wall toward the empty parapet edge against the sky, {THEBEZ_TOWER}, the heavy timber door right beside him. Low-angle shot, late afternoon, warm sun on the stones, flickering torch flame",
+      "segments": [
+        {
+          "text": "Now he stands at the door of one last tower.",
+          "tier": "scripture",
+          "ref": "Judges 9:52"
+        },
+        {
+          "text": "On the roof, a woman lifts something heavy.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 1
+    },
+    {
+      "id": 3,
+      "refs": [
+        "Judges 9:1"
+      ],
+      "narration": "His name is Abimelech, a son of Gideon by a woman from Shechem.",
+      "image_prompt": "Standing tall, arms folded, {ABIMELECH} he stands alone in front of the open city gate, arms folded with hands hidden in his sleeves, chin raised, gazing at the city walls, {SHECHEM_CITY}, steep mountains rising on both sides. Medium shot, early morning, clear soft sunlight",
+      "segments": [
+        {
+          "text": "His name is Abimelech, a son of Gideon by a woman from Shechem.",
+          "tier": "scripture",
+          "ref": "Judges 9:1"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 4,
+      "refs": [
+        "Judges 9:1",
+        "Judges 9:2",
+        "Judges 9:3"
+      ],
+      "narration": "Through his mother's family, he asks Shechem: seventy rulers, or one man of your own flesh?",
+      "image_prompt": "Standing, watching closely, {ABIMELECH} Over the shoulder of he, standing in the left foreground, two grey-bearded older men in plain undyed robes speak with open hands to five elders in muted grey robes seated on stone benches beside the gate, {SHECHEM_CITY}, the shaded stone benches inside the gateway. Over-the-shoulder shot, midday, bright sun with cool shade under the gate",
+      "segments": [
+        {
+          "text": "Through his mother's family, he asks Shechem: seventy rulers, or one man of your own flesh?",
+          "tier": "scripture",
+          "ref": "Judges 9:2"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 5,
+      "refs": [
+        "Judges 9:3",
+        "Judges 9:4"
+      ],
+      "narration": "Shechem gives him seventy pieces of temple silver, and he hires reckless men.",
+      "image_prompt": "Receiving a pouch, {ABIMELECH} he at the right takes a small heavy leather pouch from a grey-bearded elder in a plain grey robe at the left; behind them five rough men in drab patched tunics wait, softly out of focus, the shadowed porch of a plain temple with bare stone walls and thick stone columns. Medium close-up, dim, cool light from an open doorway",
+      "segments": [
+        {
+          "text": "Shechem gives him seventy pieces of temple silver, and he hires reckless men.",
+          "tier": "scripture",
+          "ref": "Judges 9:4"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 6,
+      "refs": [
+        "Judges 9:5"
+      ],
+      "narration": "At his father's house in Ophrah, he kills seventy brothers on one stone.",
+      "image_prompt": "Lying flat and bare, a broad flat grey rock the broad flat grey rock sits alone in the middle of the empty courtyard, a wooden door hanging half open, a single overturned clay cup on the ground, no people anywhere, {OPHRAH_HOUSE}, long shadows across the earth floor. Wide shot, dusk, cold blue-grey light, deep shadows",
+      "segments": [
+        {
+          "text": "At his father's house in Ophrah, he kills seventy brothers on one stone.",
+          "tier": "scripture",
+          "ref": "Judges 9:5"
+        }
+      ],
+      "beat": 3
+    },
+    {
+      "id": 7,
+      "refs": [
+        "Judges 9:5"
+      ],
+      "narration": "Only Jotham, the youngest, survives, because he hid.",
+      "image_prompt": "Crouching low, hidden, {JOTHAM} he crouches behind a row of tall clay jars against the plastered wall, knees drawn up, hands clasped over his knees, peering out through a narrow gap between two jars, {OPHRAH_HOUSE}, deep shadow along the wall. Medium close-up, dim dusk light, one thin shaft of grey light",
+      "segments": [
+        {
+          "text": "Only Jotham, the youngest, survives, because he hid.",
+          "tier": "scripture",
+          "ref": "Judges 9:5"
+        }
+      ],
+      "beat": 3
+    },
+    {
+      "id": 8,
+      "refs": [
+        "Judges 9:6"
+      ],
+      "narration": "Then the men of Shechem, not God, make Abimelech king.",
+      "image_prompt": "Standing with chin raised, {ABIMELECH} he stands large in the foreground beside a tall rough standing-stone pillar, arms slightly spread, while in the background a crowd of men in plain muted grey and brown robes raise their arms toward him, softly out of focus, {SHECHEM_CITY}, a tall plain standing-stone pillar on open ground outside the gate. Low-angle shot, bright midday sun, hard shadows",
+      "segments": [
+        {
+          "text": "Then the men of Shechem, not God, make Abimelech king.",
+          "tier": "scripture",
+          "ref": "Judges 9:6"
+        }
+      ],
+      "beat": 3
+    },
+    {
+      "id": 9,
+      "refs": [
+        "Judges 9:7"
+      ],
+      "narration": "When Jotham hears, he climbs Mount Gerizim and shouts down. Shechem lies in the pass below.",
+      "image_prompt": "Standing on a ledge, shouting, {JOTHAM} he stands at the edge of a high limestone ledge, a small lone figure in the frame, right arm stretched out toward the valley, mouth open in a shout, the walled city tiny in the valley beneath, {MOUNT_GERIZIM}, a vast open view across the valley. Extreme wide shot, clear morning, crisp bright light",
+      "segments": [
+        {
+          "text": "When Jotham hears, he climbs Mount Gerizim and shouts down.",
+          "tier": "scripture",
+          "ref": "Judges 9:7"
+        },
+        {
+          "text": "Shechem lies in the pass below.",
+          "tier": "history",
+          "cite": "https://www.britannica.com/place/Shechem"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 10,
+      "refs": [
+        "Judges 9:8",
+        "Judges 9:9",
+        "Judges 9:10",
+        "Judges 9:11",
+        "Judges 9:12",
+        "Judges 9:13",
+        "Judges 9:14",
+        "Judges 9:15"
+      ],
+      "narration": "In his story, the olive, fig and vine refuse to rule the trees. The bramble accepts, threatening fire.",
+      "image_prompt": "Growing low among rocks, a low thorny bramble bush a dry thorny bramble bush crouches in the foreground among grey rocks; behind it stand a gnarled olive tree heavy with olives, a broad-leafed fig tree with ripe figs, and a grapevine with dark grape clusters spread over a low stone wall, no people in sight, {MOUNT_GERIZIM}, sunlit limestone ledges. Medium shot, warm morning sunlight, sharp shadows",
+      "segments": [
+        {
+          "text": "In his story, the olive, fig and vine refuse to rule the trees.",
+          "tier": "scripture",
+          "ref": "Judges 9:8-13"
+        },
+        {
+          "text": "The bramble accepts, threatening fire.",
+          "tier": "scripture",
+          "ref": "Judges 9:14-15"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 11,
+      "refs": [
+        "Judges 9:16",
+        "Judges 9:20",
+        "Judges 9:21"
+      ],
+      "narration": "Then Jotham curses them: let fire from Abimelech devour Shechem, and fire from Shechem devour Abimelech. And Jotham flees.",
+      "image_prompt": "Running downhill, {JOTHAM} he runs down a steep rocky slope away from the camera, head cloth trailing behind him, his whole figure outlined dark against the sky, {MOUNT_GERIZIM}, the slope dropping toward distant hills. Silhouette shot, sunset, deep orange sky behind",
+      "segments": [
+        {
+          "text": "Then Jotham curses them: let fire from Abimelech devour Shechem, and fire from Shechem devour Abimelech.",
+          "tier": "scripture",
+          "ref": "Judges 9:20"
+        },
+        {
+          "text": "And Jotham flees.",
+          "tier": "scripture",
+          "ref": "Judges 9:21"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 12,
+      "refs": [
+        "Judges 9:22",
+        "Judges 9:23",
+        "Judges 9:24"
+      ],
+      "narration": "Three years on, God sends an evil spirit between Abimelech and Shechem.",
+      "image_prompt": "Seated, turned away, {ABIMELECH} he sits on a plain wooden chair in the foreground, body turned away, jaw tight, while four elders in muted grey robes huddle behind him at the edge of the frame, heads close together, softly out of focus, {SHECHEM_CITY}, inside the shaded gateway passage. Medium shot, late afternoon, dusty shafts of light, deep shade",
+      "segments": [
+        {
+          "text": "Three years on, God sends an evil spirit between Abimelech and Shechem.",
+          "tier": "scripture",
+          "ref": "Judges 9:22-23"
+        }
+      ],
+      "beat": 5
+    },
+    {
+      "id": 13,
+      "refs": [
+        "Judges 9:26",
+        "Judges 9:27",
+        "Judges 9:28",
+        "Judges 9:30",
+        "Judges 9:31"
+      ],
+      "narration": "A newcomer, Gaal, stirs Shechem to revolt, but Zebul, the king's officer, secretly warns Abimelech.",
+      "image_prompt": "Raising a cup high, {GAAL} and {ZEBUL} the first man stands in the centre foreground, right arm raising a clay wine cup high, mouth open in a shout, among blurred revellers in drab robes; at the right edge the second man stands apart in the shadow of the gate, arms folded inside his sleeves, watching him, {SHECHEM_CITY}, the open gateway, trampled grape baskets on the ground. Wide shot, evening, warm light from burning torches on the wall",
+      "segments": [
+        {
+          "text": "A newcomer, Gaal, stirs Shechem to revolt, but Zebul, the king's officer, secretly warns Abimelech.",
+          "tier": "scripture",
+          "ref": "Judges 9:26-31"
+        }
+      ],
+      "beat": 5
+    },
+    {
+      "id": 14,
+      "refs": [
+        "Judges 9:34",
+        "Judges 9:43",
+        "Judges 9:44",
+        "Judges 9:45"
+      ],
+      "narration": "Abimelech ambushes Shechem, beats it down and sows it with salt.",
+      "image_prompt": "Standing amid rubble, {ABIMELECH} he stands among tumbled stones of broken walls, right arm swinging out to scatter a fan of white salt across the rubble, left hand holding an open cloth bag, {SHECHEM_CITY} in ruins, collapsed walls and smashed gate timbers. High-angle shot, grey overcast morning, flat pale light, drifting dust",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Abimelech ambushes Shechem, beats it down and sows it with salt.",
+          "tier": "scripture",
+          "ref": "Judges 9:34-45"
+        }
+      ],
+      "beat": 5,
+      "seed": 1248
+    },
+    {
+      "id": 15,
+      "refs": [
+        "Judges 9:46",
+        "Judges 9:47"
+      ],
+      "narration": "The men of Shechem's tower hide in their god's temple stronghold.",
+      "image_prompt": "Standing shut and silent, a heavy timber door the stronghold stands silent with its heavy timber door shut tight, empty dusty ground in front of it, a single crow perched on the roof edge, no people in sight, {SHECHEM_STRONGHOLD}. Wide shot, dusk, heavy grey clouds, dim cold light",
+      "segments": [
+        {
+          "text": "The men of Shechem's tower hide in their god's temple stronghold.",
+          "tier": "scripture",
+          "ref": "Judges 9:46"
+        }
+      ],
+      "beat": 6
+    },
+    {
+      "id": 16,
+      "refs": [
+        "Judges 9:48"
+      ],
+      "narration": "Abimelech cuts a branch and tells his men to copy him.",
+      "image_prompt": "Standing, bough on shoulder, {ABIMELECH} he stands among trees, a leafy cut bough balanced on his left shoulder and steadied by his left hand, a bronze-headed axe hanging from his right hand; behind him several soldiers in plain brown tunics swing axes at branches, softly out of focus, a wooded mountainside of oak and terebinth trees. Medium shot, midday, dappled sunlight through leaves",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Abimelech cuts a branch and tells his men to copy him.",
+          "tier": "scripture",
+          "ref": "Judges 9:48"
+        }
+      ],
+      "beat": 6,
+      "seed": 1250
+    },
+    {
+      "id": 17,
+      "refs": [
+        "Judges 9:49"
+      ],
+      "narration": "They pile them against it and burn it. About a thousand men and women die. Jotham's fire has begun.",
+      "image_prompt": "Engulfed in flame, the stronghold a great heap of cut leafy branches piled against the stronghold's walls and door burns in tall orange flames, thick black smoke pouring into the sky, no people in sight, {SHECHEM_STRONGHOLD}. Extreme wide shot, night, fierce orange firelight against a black sky",
+      "segments": [
+        {
+          "text": "They pile them against it and burn it. About a thousand men and women die.",
+          "tier": "scripture",
+          "ref": "Judges 9:49"
+        },
+        {
+          "text": "Jotham's fire has begun.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 6
+    },
+    {
+      "id": 18,
+      "refs": [
+        "Judges 9:50",
+        "Judges 9:51"
+      ],
+      "narration": "Then Abimelech takes Thebez, and the whole town climbs its tower.",
+      "image_prompt": "Crowding the parapet, the townspeople dozens of small figures in plain muted robes crowd the parapet at the top of the tower, more climbing a wooden ladder up its side, the town gate standing open and empty, {THEBEZ_TOWER}. Low-angle shot, afternoon, hazy bright sun",
+      "segments": [
+        {
+          "text": "Then Abimelech takes Thebez, and the whole town climbs its tower.",
+          "tier": "scripture",
+          "ref": "Judges 9:50-51"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 19,
+      "refs": [
+        "Judges 9:52"
+      ],
+      "narration": "He walks up to the door to burn it, as at Shechem.",
+      "image_prompt": "Striding toward a door, {ABIMELECH} Over the right shoulder of he in the foreground, his right hand holding a burning torch high, the heavy timber door of the tower looms close ahead with a heap of dry brushwood piled against it, {THEBEZ_TOWER}. Over-the-shoulder shot, late afternoon, golden light, curling torch smoke",
+      "segments": [
+        {
+          "text": "He walks up to the door to burn it, as at Shechem.",
+          "tier": "scripture",
+          "ref": "Judges 9:52"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 20,
+      "refs": [
+        "Judges 9:53"
+      ],
+      "narration": "Then a certain woman casts down a piece of a millstone. It cracks Abimelech's skull.",
+      "image_prompt": "Leaning over, arms thrust down, {TOWER_WOMAN} she leans out over the low parapet, both arms thrust downward, just releasing a heavy broken half of a round grey millstone that hangs in mid-air below her hands, no one else on the roof, {TOWER_ROOF}, wide pale sky behind. Medium shot, late afternoon, hard golden sidelight",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Then a certain woman casts down a piece of a millstone. It cracks Abimelech's skull.",
+          "tier": "scripture",
+          "ref": "Judges 9:53"
+        }
+      ],
+      "beat": 8,
+      "seed": 2254
+    },
+    {
+      "id": 21,
+      "refs": [],
+      "narration": "It came from a household hand mill, where women ground the daily grain.",
+      "image_prompt": "Resting on the floor, a household hand mill a stone hand mill rests on a packed-earth floor: a flat heavy lower stone with a smaller rounded upper stone on top, scattered wheat grains and pale flour around it, a woven basket of grain beside it, inside a simple stone house, a small clay oil lamp in a wall niche. Close-up, soft warm oil-lamp glow",
+      "segments": [
+        {
+          "text": "It came from a household hand mill, where women ground the daily grain.",
+          "tier": "history",
+          "cite": "https://www.britannica.com/technology/quern"
+        }
+      ],
+      "beat": 8
+    },
+    {
+      "id": 22,
+      "refs": [],
+      "narration": "The Law forbade taking a family's millstone in pledge; their bread depended on it.",
+      "image_prompt": "Kneeling at a hand mill, a woman in a plain grey robe and cream head cloth a woman in a plain grey robe and cream head cloth kneels on the floor pushing the upper stone of a hand mill with both hands, while a small boy in a brown tunic sits beside her holding a round flatbread, inside a simple stone house, a low doorway letting in daylight. Medium shot, soft morning daylight",
+      "segments": [
+        {
+          "text": "The Law forbade taking a family's millstone in pledge; their bread depended on it.",
+          "tier": "history",
+          "cite": "Deuteronomy 24:6"
+        }
+      ],
+      "beat": 8
+    },
+    {
+      "id": 23,
+      "refs": [
+        "Judges 9:54"
+      ],
+      "narration": "Abimelech orders his armourbearer to kill him, “that men say not of me, A woman slew him.”",
+      "image_prompt": "Lying on his back, {ABIMELECH_FALLEN} and {ARMOURBEARER} the first man lies on the dusty ground at the left, right arm raised toward the second man, who kneels on one knee beside him at the right, left hand on the hilt of his sheathed sword; a broken half of a grey millstone lies in the dust nearby, {THEBEZ_TOWER}, the ground before the timber door. High-angle shot, late afternoon, long shadows",
+      "takes": 3,
+      "quote": {
+        "text": "that men say not of me, A woman slew him.",
+        "ref": "Judges 9:54",
+        "translation": "KJV"
+      },
+      "segments": [
+        {
+          "text": "Abimelech orders his armourbearer to kill him, “that men say not of me, A woman slew him.”",
+          "tier": "scripture",
+          "ref": "Judges 9:54"
+        }
+      ],
+      "beat": 9,
+      "seed": 1257
+    },
+    {
+      "id": 24,
+      "refs": [
+        "Judges 9:54"
+      ],
+      "narration": "The young man runs him through, and Abimelech dies.",
+      "image_prompt": "Standing, head bowed, {ARMOURBEARER} he stands alone beside the tower wall, head bowed, right hand holding his sword pointed down at the ground, his figure outlined dark against the sky, {THEBEZ_TOWER}, the base of the wall. Silhouette shot, sunset, glowing orange sky",
+      "segments": [
+        {
+          "text": "The young man runs him through, and Abimelech dies.",
+          "tier": "scripture",
+          "ref": "Judges 9:54"
+        }
+      ],
+      "beat": 9
+    },
+    {
+      "id": 25,
+      "refs": [
+        "Judges 9:55",
+        "Judges 9:56"
+      ],
+      "narration": "The men of Israel go home. God has repaid Abimelech for his brothers.",
+      "image_prompt": "Walking away, a column of soldiers a long column of soldiers in plain brown tunics with spears on their shoulders walks away down a dusty road, tiny figures in the frame, the tower standing behind them, {THEBEZ_TOWER} rising behind the town wall, a winding road through dry hills. Extreme wide shot, dusk, fading gold light",
+      "segments": [
+        {
+          "text": "The men of Israel go home. God has repaid Abimelech for his brothers.",
+          "tier": "scripture",
+          "ref": "Judges 9:55-56"
+        }
+      ],
+      "beat": 10
+    },
+    {
+      "id": 26,
+      "refs": [
+        "Judges 9:56",
+        "Judges 9:57"
+      ],
+      "narration": "Jotham's curse has come true. Seventy brothers died on one stone, and one stone ended their killer.",
+      "image_prompt": "Lying still in the dust, a broken millstone piece a broken half of a round grey millstone lies alone in the dust at the foot of the tower, beside a burnt-out torch on the ground, no people in sight, {THEBEZ_TOWER}, the bottom edge of the timber door. Close-up, evening, low soft amber light",
+      "segments": [
+        {
+          "text": "Jotham's curse has come true.",
+          "tier": "scripture",
+          "ref": "Judges 9:57"
+        },
+        {
+          "text": "Seventy brothers died on one stone, and one stone ended their killer.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 10
+    },
+    {
+      "id": 27,
+      "refs": [],
+      "narration": "Generations later, King David's commander Joab remembers Abimelech for one thing: a woman's millstone.",
+      "image_prompt": "Seated, gesturing, a grizzled grey-bearded army commander in bronze scale armour a grizzled grey-bearded army commander in bronze scale armour sits on a wooden stool, right hand raised as he speaks to a young messenger in a plain undyed cream tunic standing before him, inside a goat-hair army tent, a small clay oil lamp on a low wooden table. Medium shot, warm oil-lamp light, deep shadows",
+      "segments": [
+        {
+          "text": "Generations later, King David's commander Joab remembers Abimelech for one thing: a woman's millstone.",
+          "tier": "history",
+          "cite": "2 Samuel 11:21"
+        }
+      ],
+      "beat": 11
+    },
+    {
+      "id": 28,
+      "refs": [],
+      "narration": "He died to keep a woman out of his story. She is the one we remember.",
+      "image_prompt": "Standing at the parapet, {TOWER_WOMAN} she stands quietly at the low parapet, hands resting on the stone, gazing out over the town, her head cloth stirring in the wind, no one else on the roof, {TOWER_ROOF}. Medium close-up, sunset, soft warm golden light",
+      "segments": [
+        {
+          "text": "He died to keep a woman out of his story. She is the one we remember.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 11
+    }
+  ],
+  "series": "hidden",
+  "passage": "Judges 9:1-57",
+  "research": "stories/hidden/abimelech",
+  "era": "israel",
+  "sources_used": [
+    {
+      "tier": "history",
+      "cite": "https://www.britannica.com/place/Shechem"
+    },
+    {
+      "tier": "history",
+      "cite": "https://www.britannica.com/technology/quern"
+    },
+    {
+      "tier": "history",
+      "cite": "Deuteronomy 24:6"
+    },
+    {
+      "tier": "history",
+      "cite": "2 Samuel 11:21"
+    }
+  ],
+  "open_loops": [
+    {
+      "question": "What is the woman on the roof lifting, and what will it do to this king?",
+      "opened_scene": 2,
+      "answered_scene": 20
+    },
+    {
+      "question": "One brother hid and survived. What will he do?",
+      "opened_scene": 7,
+      "answered_scene": 11
+    },
+    {
+      "question": "Will Jotham's curse of fire come true?",
+      "opened_scene": 11,
+      "answered_scene": 26
+    },
+    {
+      "question": "Will his dying order keep people from saying a woman killed him?",
+      "opened_scene": 23,
+      "answered_scene": 28
+    }
+  ],
+  "angle_type": "hidden_story",
+  "hook": "He had murdered seventy of his own brothers on a single stone to become king, and now, at the foot of one last tower, a woman on the roof was lifting something heavy over the edge."
+}

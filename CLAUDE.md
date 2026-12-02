@@ -26,7 +26,7 @@ recurring cost, flag it before making it. **Exception, chosen by the user:** `sc
 --provider claude` is paid (~$0.05-0.10 per draft, billed to the user's Anthropic org via the
 `ant auth login` profile); Gemini's free tier stays available and is the default unless
 `LLM_PROVIDER=claude` is set in `.env`. `--provider groq` (free tier, `GROQ_API_KEY`) is also ₦0. `--provider agnes` (`agnes-3.0-flash` via `AGNES_API_KEY`, free for
-now) is the `.env` default since 2026-12-01; `agnes-3.0-pro` is paid per token - never default to it. **Images: Agnes is the renderer** (`--backend agnes`, the default; free
+now) was the `.env` default 2026-12-01; since 2026-12-02 it is `LLM_PROVIDER=gemini` (`gemini-3.5-flash`, best free quality), and the story engine + ideas.py fall back gemini -> agnes -> groq on failure (`story_engine.FALLBACK_ORDER`; never to paid Claude; none when `--provider` is given). `agnes-3.0-pro` is paid per token - never default to it. **Images: Agnes is the renderer** (`--backend agnes`, the default; free
 per the user as of 2026-11-30) **until its free API becomes paid**; then switch to the Kaggle GPU (`IMAGE_BACKEND=kaggle`
 in `.env`), the weaker but free substitute. Keep the Kaggle path working, but don't put new effort into it.
 
@@ -68,7 +68,8 @@ saves outputs, shuts down. GPU quota (~30 h/week) is only spent while running.
 | `run_kaggle.py` | laptop | Image controller for both backends. Picks **approved**, valid stories; `agnes` (default) hands them to `agnes.py`; `kaggle` stages them + channel profiles, uploads, pushes the GPU job, polls, downloads. `default_backend()` = `IMAGE_BACKEND` or agnes. |
 | `agnes.py` | laptop | The default image renderer (Agnes API, `agnes-image-2.5-flash`): same outputs as Kaggle (`scene_XX.png`, takes, `story.json`, `images/manifest.json`), retries, skips current scenes. |
 | `ideas.py` | laptop | `--channel bible --n 20 [--type T]`: hidden-angle story ideas from the profile's `angle` block -> `ideas/<channel>.md` table (# \| title \| angle type \| hook line \| why people won't know it \| sources to check; first source = passage). Drops repeats of `stories/`, `scenes/` or existing rows (similar title / overlapping passage). |
-| `story_engine.py` | laptop | Story engine behind `script.py init/beats/write`: hidden-angle storytelling (profile `angle`; `init --idea N` from `ideas/<channel>.md`); pass 1 starts from the research `hook`, beats carry `section` + open loops (checked: order, all closed); pass 2 = one scene per beat, long beats split into up to 3 (a new image every `seconds_per_scene`: bible short 6 s, long 20 s), `open_loops`, channel-wide character/place registry, repeated placeholders collapsed by `script.once_each()`; `stories/<series>/<ep>/research.md` (human) + `sources.json` (passage cache) -> pass 1 `beats.json` -> pass 2 `scenes/<series>_<ep>.json` with tiered `segments`. Gemini, falling back to Groq. Validation + `checks.py` + an LLM source critic + the picture critic, retried with the errors. |
+| `story_engine.py` | laptop | Story engine behind `script.py init/research/beats/write`: hidden-angle storytelling (profile `angle`; `init --idea N` from `ideas/<channel>.md`); pass 1 starts from the research `hook`, beats carry `section` + open loops (checked: order, all closed); pass 2 = one scene per beat, long beats split into up to 3 (a new image every `seconds_per_scene`: bible short 6 s, long 20 s), `open_loops`, channel-wide character/place registry, repeated placeholders collapsed by `script.once_each()`; `stories/<series>/<ep>/research.md` (drafted by `script.py research` from `library.py`: model picks searches, every tradition/history line quotes its library passage word for word - checked by code, which also computes the cite; numbers in a note must be in its quote; then checked by the human) + `sources.json` (passage cache, bible-api.com - the library's KJV only if it's unreachable: Gutenberg's has typos, e.g. Judges 9:54 "A women"; `passage:` may hold several refs separated by `;`) + `library.json` (passages the research step saw) -> pass 1 `beats.json` -> pass 2 `scenes/<series>_<ep>.json` with tiered `segments`. LLM_PROVIDER (gemini), falling back to Agnes, then Groq. Validation + `checks.py` + an LLM source critic + the picture critic, retried with the errors. |
+| `library.py` | laptop | The source library: public-domain texts listed in `library/sources.json` (KJV, KJV Apocrypha, Josephus x3, Jasher 1840, 1 Enoch Charles 1917, Ginzberg vols 1-4) + your fact cards `library/notes/*.md` (history tier), cut into citable units (verse / numbered section / paragraph under a heading), SQLite FTS5 index `library/library.db`. `build`, `list`, `search`, `show "<cite>"`. Its KJV checks verse refs (`verse_exists`, `canon_ref`) and is the offline backup for passages (`passage()`). `library/raw/` + `library.db` gitignored. |
 | `checks.py` | laptop | Automatic checks for engine stories (rules from the profile's `engine` block). Block rendering (`run_kaggle.py`, both backends) and gate `--approve`. |
 | `prompting.py` | laptop | Prompt builder from the profile's `visual` style bible: scene + era + people + style + positive "forbidden" text, numbered refs (max 4) and a reference instruction line -> `images/<story>/render_jobs.json`. Job list only; not yet read by a renderer. |
 | `kaggle_sd/generate.py` | Kaggle GPU | Groups stories by image model (`flux2-klein` / `sdxl`), loads each once from its cache, renders every scene with its channel's style. |
@@ -119,10 +120,13 @@ python make_episode.py <story>           # images (only what's needed) -> voice 
 python voice.py [story]                  # narration → images/<story>/audio/
 python assemble.py [story]               # → images/<story>/<story>.mp4
 python music.py list | preview <story> | set <story> [--track f.mp3 --volume-db -16 --start 10 --no-duck]
+python library.py build                 # source library: download public-domain texts + index (once; again after editing library/notes/)
+python library.py search "Melchisedec" | show "Josephus, Antiquities 1.10.2"
 python ideas.py --channel bible --n 20   # hidden-angle ideas → ideas/bible.md
 python script.py init hidden/man_of_god --channel bible --idea 2   # from a row: title, angle_type, hook, passage
 python script.py init joseph/part3 --channel bible --passage "Genesis 37:25-36" --title "..." [--format long] [--continue-from joseph_part2]
-#   → fill in stories/joseph/part3/research.md (what people think / what the text says / history / tradition with sources / surprising detail / myths to avoid)
+python script.py research joseph/part3  # drafts research.md from the source library [--provider gemini --force] - READ it
+#   → check/edit stories/joseph/part3/research.md (what people think / what the text says / history / tradition with sources / surprising detail / myths to avoid)
 python script.py beats joseph/part3     # pass 1 → stories/joseph/part3/beats.json (read, edit)
 python script.py write joseph/part3     # pass 2 → scenes/joseph_part3.json (DRAFT); [--redo-beats --no-critic --provider ...]
 python checks.py joseph_part3 [--approve]   # automatic checks; --approve only if they pass (after YOU read it)
@@ -175,9 +179,9 @@ Kaggle). **Agnes is the renderer while its API is free; Kaggle is the fallback f
 | `motion` | motion.py, assemble.py | `parallax`, `strength`, `zoom`, `transition` (xfade name), `transition_s`, `fade_in`, `fade_out` |
 | `music_mood` | assemble.py (hint) | what to put in `music/<channel>/` |
 | `music` | music.py, assemble.py | house mix: `pick` (rotate/first), `volume_db`, `fade_in`/`fade_out`, `duck`, `start`, `mood`, `track` |
-| `pronounce` | voice.py | `{"Jochebed": "Yokebed"}` respellings for the voice only; story `pronounce` adds to it |
+| `pronounce` | voice.py | how names are said, voice only: IPA `"/əbˈɪməlɛk/"` (exact, spliced in as phonemes), a respelling, or the name itself (= checked). Unlisted non-dictionary names stop `voice.py` (exit 2; `--names-ok`). Story `pronounce` adds to it |
 | `captions` | assemble.py | `{"words": 6, "highlight": false}`; `highlight` true = gold current word (or an ASS colour) |
-| `angle` | ideas.py, story_engine.py | `promise`, `story_types` [{type, desc, examples}] (bible: hidden_story, world_behind, real_question, tradition, perspective_flip), `avoid` |
+| `angle` | ideas.py, story_engine.py | `promise`, `story_types` [{type, desc, examples, avoid?, rules?, formats?}] (bible: hidden_story, world_behind, real_question, tradition, perspective_flip), `avoid`. A type's `formats` {short/long: structure, sections, min_turns} replaces `engine.formats`' structure for that type (`story_engine.fmt_of`); its `rules` join the engine prompts, its `avoid` the ideas prompt. bible `real_question`: question -> assumption -> text -> guesses -> answer -> payoff; facts only (who/where/what happened), no sin/salvation/denomination/end-times questions |
 | `engine` | story_engine.py, checks.py | story engine: `system_rule`, `rules` (replace `story_rules` for engine drafts), `tiers` {name: {means, needs: ref\|cite, attribution: [phrases]}}, `divine_names` + `speech_verbs` (drama may not put words in God's mouth), `min_avg_sentence_words` (choppiness check, bible 8), `critic_rules` (bible: the clarity check), `faceless` (names/placeholders whose face is never shown, `hidden_phrases`, `face_words`), `banned_terms` {kid, style_names}, `no_opening_patterns` (regex), `beat_jobs`, `formats` {short/long: seconds, words, seconds_per_scene, turn_every_s, structure, sections, min_turns}, |
 | `visual` | prompting.py, story_engine.py | style bible: `style_text`, `people_text`, `forbidden_text` (positive wording), `era_text` {era: material culture}, `default_era`, `era_by_book` {book: era}, `default_refs` + `era_refs` {era: [paths]} (relative to `refs/<channel>/`), `max_refs`. Separate from `style`/`negative`, which the renderers still use |
 | `references` | run_kaggle.py, make_episode.py | `true` = draw scenes with characters' approved portraits as FLUX.2 klein reference images (`refs.py`) |
@@ -273,7 +277,11 @@ Never flip a story to `approved` on the user's behalf.
 - **Story engine tiers** (bible): `scripture` (the passage; needs `ref`), `history` (research notes; needs `cite`),
   `tradition` (outside the Bible, e.g. Book of Jasher; needs `cite` AND an attribution said aloud: "According to..."),
   `drama` (storyteller's colour: setting, senses, tension - never a new event, number, name or dialogue, never words
-  for God). Nothing may contradict scripture. History/tradition only from the human's research file. The faithfulness
+  for God). Nothing may contradict scripture. History/tradition only from the human's research file.
+- **Source library** (`library/`): public-domain texts only (anything in it may be quoted aloud on a monetized
+  channel) - no modern commentaries, Sefaria's CC-BY-NC Talmud, Britannica pages etc. Modern history goes in as the
+  user's own fact cards in `library/notes/`. The research step never lets the model type a citation: it is computed
+  from where the checked quote sits. A real quote doesn't make a note right - the human still checks each line. The faithfulness
   rules above still hold for every `scripture` segment.
 - Narrator voice only. No AI avatar posing as a pastor or giving spiritual counsel
   (YouTube won't monetize AI personas on sensitive topics).
@@ -333,7 +341,8 @@ Never flip a story to `approved` on the user's behalf.
   overflowed - the style was lost. `common.image_problems()` catches this before rendering.
 - Gemini 404: the default model was retired. `python script.py --list-models`, then
   `--model <name>` or `GEMINI_MODEL=<name>` in `.env`. 429/503 = free tier busy; `script.py`
-  retries for ~2 min, then use `--provider claude`.
+  retries for ~2 min; the engine then falls back to Agnes, then Groq. The 3.8-flash default was overloaded for days
+  (Dec 2026), so the default is `gemini-3.5-flash`.
 - Music: tracks are loudness-levelled before `volume_db`, so never "fix" a quiet track by
   editing the file. Keep `music/` gitignored; only royalty-free tracks (channels are monetized).
 - Groq: stdlib HTTP to its OpenAI-compatible API, default `openai/gpt-oss-120b` (`GROQ_MODEL`).
@@ -351,7 +360,7 @@ Never flip a story to `approved` on the user's behalf.
   reference images that OOMed (5.2 GB extra). `generate.py` slices attention by queries on GPUs with
   compute < 8 (exact; same result). Don't remove `_sliced_attention()`.
 - Agnes text: OpenAI-style `POST /v1/chat/completions`, `response_format` json_schema at **top level** (unlike the image
-  API's `extra_body`). Fast (~10 s/try), no token cap, so 5 tries and each retry revises its previous answer
+  API's `extra_body`). Fast (~10 s/try), no token cap, so 5 tries; every retry (all providers but Groq) revises its previous answer
   (`script.AGNES_ATTEMPTS`; the story engine too, via `LLM.attempts()`/`LLM.retry_msg()`). Writes long: the retry
   error lists words per scene. Its engine drafts come out with too few beats/scenes for a short and invented
   settings - check them as closely as Groq's.

@@ -70,7 +70,7 @@ you add a model.</li>
 </li>
 <li><strong>Drafting model (pick one or both):</strong>
 <ul>
-<li>Gemini (free): create a key at https://aistudio.google.com/apikey and put <code>GEMINI_API_KEY=...</code> in <code>.env</code></li>
+<li>Gemini (free, the default: <code>gemini-3.5-flash</code>; the story engine falls back to Agnes, then Groq): create a key at https://aistudio.google.com/apikey and put <code>GEMINI_API_KEY=...</code> in <code>.env</code></li>
 <li>Groq (free): create a key at https://console.groq.com/keys and put <code>GROQ_API_KEY=...</code> in <code>.env</code>;
 add <code>LLM_PROVIDER=groq</code> to <code>.env</code> to make it the default (model: <code>openai/gpt-oss-120b</code>, change with <code>GROQ_MODEL</code>)</li>
 <li>Agnes (free for now): the image backend's <code>AGNES_API_KEY</code> also drafts; add <code>LLM_PROVIDER=agnes</code>
@@ -125,7 +125,8 @@ python assemble.py [story]           # -&gt; images/&lt;story&gt;/&lt;story&gt;.
 <code>--voice am_michael</code> to try one). First run downloads the voice model (~350 MB) once.</li>
 <li>Narration is cached and read from <code>scenes/</code>, so fixing a typo doesn't need a GPU re-run.</li>
 <li><code>voice.py</code> also listens back to each scene (a small speech-recognition model, CPU): it times every word
-for the captions and lists names that came out sounding wrong. Fix one with the profile's <code>pronounce</code> map.</li>
+for the captions and lists names that came out sounding wrong. Fix one with the profile's <code>pronounce</code> map.
+A name that isn't in that map (or an English dictionary) stops <code>voice.py</code> before anything is spoken.</li>
 <li>Each image stays up exactly as long as its narration as a slow camera move with <strong>depth parallax</strong>
 (near things move against the background), <strong>crossfading</strong> into the next, with a fade in from and
 out to black, and burned-in subtitles. Tune with <code>--strength</code>, <code>--transition</code>, <code>--flat</code>. See <a href="motion.html">motion</a>.</li>

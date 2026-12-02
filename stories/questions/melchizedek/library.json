@@ -1,0 +1,447 @@
+{
+  "created": "2026-12-02 13:05",
+  "model": "gemini/gemini-3.5-flash",
+  "passages": [
+    {
+      "id": "L1",
+      "source": "ginzberg_1",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 1, \"The War of the Kings\"",
+      "text": "Somewhat arrogantly the king of Sodom set out to meet Abraham. He was proud that a great miracle, his rescue from the slime pit, had been performed for him, too. He made Abraham the proposition that he keep the despoiled goods for himself. But Abraham refused them, and said: \"I have lift up mine hand unto the Lord, God Most High, who hath created the world for the sake of the pious, that I will not take a thread nor a shoe-latchet nor aught that is thine. I have no right upon any goods taken as spoils, save only that which the young men have eaten, and the portion of the men who tarried by the stuff, though they went not down to the battle itself.\" The example of Abraham in giving a share in the spoils even unto the men not concerned directly in the battle, was followed later by David, who heeded not the protest of the wicked men and the base fellows with him, that the watchers who staid by the stuff were not entitled to share alike with the warriors that had gone down to the battle. In spite of his great success, Abraham nevertheless was concerned about the issue of the war. He feared that the prohibition against shedding the blood of man had been transgressed, and he also dreaded the resentment of Shem, whose descendants had perished in the encounter. But God reassured him, and said: \"Be not afraid! Thou hast but extirpated the thorns, and as to Shem, he will bless thee rather than curse thee.\" So it was. When Abraham returned from the war, Shem, or, as he is sometimes called, Melchizedek, the king of righteousness, priest of God Most High, and king of Jerusalem, came forth to meet him with bread and wine. And this high priest instructed Abraham in the laws of the priesthood and in the Torah, and to prove his friendship for him he blessed him, and called him the partner of God in the possession of the world, seeing that through him the Name of God had first been made known among men. But Melchizedek arranged the words of his blessing in an unseemly way. He named Abraham first and then God. As a punishment, he was deposed by God from the priestly dignity, and instead it was passed over to Abraham, with whose descendants it remained forever. As a reward for the sanctification of the Holy Name, which Abraham had brought about when he refused to keep aught of the goods taken in battle, his descendants received two commands, the command of the threads in the borders of their garments, and the command of the latchets to be bound upon their hands and to be used as frontlets between their eyes. Thus they commemorate that their ancestor refused to take so much as a thread or a latchet. And because he would not touch a shoe-latchet of the spoils, his descendants cast their shoe upon Edom."
+    },
+    {
+      "id": "L2",
+      "source": "josephus_antiquities",
+      "tier": "tradition",
+      "cite": "Josephus, Antiquities 1.10.2",
+      "text": "So Abram, when he had saved the captive Sodomites, who had been taken by the Assyrians, and Lot also, his kinsman, returned home in peace. Now the king of Sodom met him at a certain place, which they called The King's Dale, where Melchisedec, king of the city Salem, received him. That name signifies, the righteous king: and such he was, without dispute, insomuch that, on this account, he was made the priest of God: however, they afterward called Salem Jerusalem. Now this Melchisedec supplied Abram's army in an hospitable manner, and gave them provisions in abundance; and as they were feasting, he began to praise him, and to bless God for subduing his enemies under him. And when Abram gave him the tenth part of his prey, he accepted of the gift: but the king of Sodom desired Abram to take the prey, but entreated that he might have those men restored to him whom Abram had saved from the Assyrians, because they belonged to him. But Abram would not do so; nor would make any other advantage of that prey than what his servants had eaten; but still insisted that he should afford a part to his friends that had assisted him in the battle. The first of them was called Eschol, and then Enner, and Mambre."
+    },
+    {
+      "id": "L3",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Judith 4:2-6",
+      "text": "Therefore they were exceedingly afraid of him, and were troubled for Jerusalem, and for the temple of the Lord their God: For they were newly returned from the captivity, and all the people of Judea were lately gathered together: and the vessels, and the altar, and the house, were sanctified after the profanation. Therefore they sent into all the coasts of Samaria, and the villages and to Bethoron, and Belmen, and Jericho, and to Choba, and Esora, and to the valley of Salem: And possessed themselves beforehand of all the tops of the high mountains, and fortified the villages that were in them, and laid up victuals for the provision of war: for their fields were of late reaped. Also Joacim the high priest, which was in those days in Jerusalem, wrote to them that dwelt in Bethulia, and Betomestham, which is over against Esdraelon toward the open country, near to Dothaim,"
+    },
+    {
+      "id": "L4",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Hebrews 5:4-12",
+      "text": "And no man taketh this honour unto himself, but he that is called of God, as was Aaron. So also Christ glorified not himself to be made an high priest; but he that said unto him, Thou art my Son, to day have I begotten thee. As he saith also in another place, Thou art a priest for ever after the order of Melchisedec. Who in the days of his flesh, when he had offered up prayers and supplications with strong crying and tears unto him that was able to save him from death, and was heard in that he feared; Though he were a Son, yet learned he obedience by the things which he suffered; And being made perfect, he became the author of eternal salvation unto all them that obey him; Called of God an high priest after the order of Melchisedec. Of whom we have many things to say, and hard to be uttered, seeing ye are dull of hearing. For when for the time ye ought to be teachers, ye have need that one teach you again which be the first principles of the oracles of God; and are become such as have need of milk, and not of strong meat."
+    },
+    {
+      "id": "L5",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Genesis 35:7-11",
+      "text": "And he built there an altar, and called the place Elbethel: because there God appeared unto him, when he fled from the face of his brother. But Deborah Rebekah's nurse died, and she was buried beneath Bethel under an oak: and the name of it was called Allonbachuth. And God appeared unto Jacob again, when he came out of Padanaram, and blessed him. And God said unto him, Thy name is Jacob: thy name shall not be called any more Jacob, but Israel shall be thy name: and he called his name Israel. And God said unto him, I am God Almighty: be fruitful and multiply; a nation and a company of nations shall be of thee, and kings shall come out of thy loins;"
+    },
+    {
+      "id": "L6",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 16:1-5",
+      "text": "AT that time king Chedorlaomer of Elam sent a message to all the neighboring kings, to king Nimrod of Shinar who was then under his power, and to king Tidal of Goyim and to king Arioch of Elasar, with whom he made a covenant, saying, come up to me and assist me, that we may smite all the towns of Sodom and its inhabitants, for they have rebelled against me these thirteen years. Lot and his family are taken captive when Chedorlaomer and his allies attack Sodom. Abram frees Lot. Adonizedek, the same was Shem, blesses Abram, after having met him with bread and wine. Abram gives him a tenth of all his spoil. God promises Abram a great reward and land as an inheritance. Hagar conceives a son for Abram. Because of strive Hagar fleds into the wilderness. She returns and bares a son to Abram, called Ish- mael. And these four kings went up with all their camps, about eight hundred thousand men, and they went as they were, and smote every man they found in their road. And the five kings of Sodom and Gomorrah, Shinab king of Admah, Shemeber king of Zeboyim, Bera king of Sodom, Bersha king of Gomorrah, and Bela king of Zoar, went out to meet them, and they all joined together in the valley of Siddim. And these nine kings made war in the valley of Siddim; and the kings of Sodom and Gomorrah were smitten before the kings of Elam. And the valley of Siddim was full of limepits and the kings of Elam pursued the kings of Sodom, and the kings of 47 Sodom with their camps fled and fell into the limepits, and all that remained went to the mountain for safety, and the five kings of Elam came after them and pursued them to the gates of Sodom, and they took all that there was in Sodom."
+    },
+    {
+      "id": "L7",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Psalms 76:1-4",
+      "text": "In Judah is God known: his name is great in Israel. In Salem also is his tabernacle, and his dwelling place in Zion. There brake he the arrows of the bow, the shield, and the sword, and the battle. Selah. Thou art more glorious and excellent than the mountains of prey."
+    },
+    {
+      "id": "L8",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 9:28-32",
+      "text": "And behold these ascended and others descended the whole day; and if a brick should fall from their hands and get bro- ken, they would all weep over it, and if a man fell and died, none of them would look at him. And the Lord knew their thoughts, and it came to pass when they were building they cast the arrows toward the heavens, and all the arrows fell upon them filled with blood, and when they saw them they said to each other, surely we have slain all those that are in heaven. For this was from the Lord in order to cause them to err, and in order to destroy them from off the face of the ground. And they built the tower and the city, and they did this thing daily until many days and years were elapsed. 34 And God said to the seventy angels who stood foremost before Him, to those who were near to Him, saying, come let us descend and confuse their tongues, that one man shall not understand the language of his neighbor, and they did so unto them."
+    },
+    {
+      "id": "L9",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 10:37-39",
+      "text": "And these are the families of the children of Shem according to their language and cities, after they were scattered upon the earth after the tower. And every kingdom, city and family of the families of the children of Noah built themselves many cities after this. And they established governments in all their cities, in order to be regulated by their orders; so did all the families of the children of Noah forever. 36."
+    },
+    {
+      "id": "L10",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Proverbs 4:15-19",
+      "text": "Avoid it, pass not by it, turn from it, and pass away. For they sleep not, except they have done mischief; and their sleep is taken away, unless they cause some to fall. For they eat the bread of wickedness, and drink the wine of violence. But the path of the just is as the shining light, that shineth more and more unto the perfect day. The way of the wicked is as darkness: they know not at what they stumble."
+    },
+    {
+      "id": "L11",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Genesis 14:3-7",
+      "text": "All these were joined together in the vale of Siddim, which is the salt sea. Twelve years they served Chedorlaomer, and in the thirteenth year they rebelled. And in the fourteenth year came Chedorlaomer, and the kings that were with him, and smote the Rephaims in Ashteroth Karnaim, and the Zuzims in Ham, and the Emins in Shaveh Kiriathaim, And the Horites in their mount Seir, unto Elparan, which is by the wilderness. And they returned, and came to Enmishpat, which is Kadesh, and smote all the country of the Amalekites, and also the Amorites, that dwelt in Hazezontamar."
+    },
+    {
+      "id": "L12",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Hebrews 7:15-19",
+      "text": "And it is yet far more evident: for that after the similitude of Melchisedec there ariseth another priest, Who is made, not after the law of a carnal commandment, but after the power of an endless life. For he testifieth, Thou art a priest for ever after the order of Melchisedec. For there is verily a disannulling of the commandment going before for the weakness and unprofitableness thereof. For the law made nothing perfect, but the bringing in of a better hope did; by the which we draw nigh unto God."
+    },
+    {
+      "id": "L13",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Genesis 26:22-26",
+      "text": "And he removed from thence, and digged another well; and for that they strove not: and he called the name of it Rehoboth; and he said, For now the LORD hath made room for us, and we shall be fruitful in the land. And he went up from thence to Beersheba. And the LORD appeared unto him the same night, and said, I am the God of Abraham thy father: fear not, for I am with thee, and will bless thee, and multiply thy seed for my servant Abraham's sake. And he builded an altar there, and called upon the name of the LORD, and pitched his tent there: and there Isaac's servants digged a well. Then Abimelech went to him from Gerar, and Ahuzzath one of his friends, and Phichol the chief captain of his army."
+    },
+    {
+      "id": "L14",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 44:67-71",
+      "text": "And all the men heard the words of the child and they wondered greatly at the child's words, and the child ceased to speak and be came still. And Poti- phar was very much ashamed at the words of his son, and he commanded his men not to beat Joseph any more, and the men ceased beating Joseph. And Potiphar took Joseph and ordered him to be brought to justice before the priests, who were judges belonging to the king, in order to judge him concerning this affair. And Potiphar and Joseph came before the priests who were the king's judges, and he said unto them, decide I pray you what judgment is due to a servant, for thus has he done. And the priests said unto Joseph, why didst thou do this thing to thy master? And Joseph answered them, saying, not so my lords, thus was the matter. And Potiphar said unto Joseph, surely I entrusted in thy hands all that belonged to me, and I withheld nothing from thee but my wife, and how couldst thou do this evil?"
+    },
+    {
+      "id": "L15",
+      "source": "josephus_wars",
+      "tier": "tradition",
+      "cite": "Josephus, Wars 6.10.1",
+      "text": "And thus was Jerusalem taken, in the second year of the reign of Vespasian, on the eighth day of the month Gorpeius [Elul]. It had been taken five 34 times before, though this was the second time of its desolation; for Shishak, the king of Egypt, and after him Antiochus, and after him Pompey, and after them Sosius and Herod, took the city, but still preserved it; but before all these, the king of Babylon conquered it, and made it desolate, one thousand four hundred and sixty-eight years and six months after it was built. But he who first built it was a potent man among the Canaanites, and is in our own tongue called [Melchisedek], the Righteous King, for such he really was; on which account he was [there] the first priest of God, and first built a temple [there], 35 and called the city Jerusalem, which was formerly called Salem. However, David, the king of the Jews, ejected the Canaanites, and settled his own people therein. It was demolished entirely by the Babylonians, four hundred and seventy-seven years and six months after him. And from king David, who was the first of the Jews who reigned therein, to this destruction under Titus, were one thousand one hundred and seventy-nine years; but from its first building, till this last destruction, were two thousand one hundred and seventy-seven years; yet hath not its great antiquity, nor its vast riches, nor the diffusion of its nation over all the habitable earth, nor the greatness of the veneration paid to it on a religious account, been sufficient to preserve it from being destroyed. And thus ended the siege of Jerusalem. WAR BOOK 6 FOOTNOTES"
+    },
+    {
+      "id": "L16",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "1 Esdras 8:17-21",
+      "text": "And the holy vessels of the Lord, which are given thee for the use of the temple of thy God, which is in Jerusalem, thou shalt set before thy God in Jerusalem. And whatsoever thing else thou shalt remember for the use of the temple of thy God, thou shalt give it out of the king’s treasury. And I king Artexerxes have also commanded the keepers of the treasures in Syria and Phenice, that whatsoever Esdras the priest and the reader of the law of the most high God shall send for, they should give it him with speed, To the sum of an hundred talents of silver, likewise also of wheat even to an hundred cors, and an hundred pieces of wine, and other things in abundance. Let all things be performed after the law of God diligently unto the most high God, that wrath come not upon the kingdom of the king and his sons."
+    },
+    {
+      "id": "L17",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Proverbs 9:3-7",
+      "text": "She hath sent forth her maidens: she crieth upon the highest places of the city, Whoso is simple, let him turn in hither: as for him that wanteth understanding, she saith to him, Come, eat of my bread, and drink of the wine which I have mingled. Forsake the foolish, and live; and go in the way of understanding. He that reproveth a scorner getteth to himself shame: and he that rebuketh a wicked man getteth himself a blot."
+    },
+    {
+      "id": "L18",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Joel 3:12-16",
+      "text": "Let the heathen be wakened, and come up to the valley of Jehoshaphat: for there will I sit to judge all the heathen round about. Put ye in the sickle, for the harvest is ripe: come, get you down; for the press is full, the fats overflow; for their wickedness is great. Multitudes, multitudes in the valley of decision: for the day of the LORD is near in the valley of decision. The sun and the moon shall be darkened, and the stars shall withdraw their shining. The LORD also shall roar out of Zion, and utter his voice from Jerusalem; and the heavens and the earth shall shake: but the LORD will be the hope of his people, and the strength of the children of Israel."
+    },
+    {
+      "id": "L19",
+      "source": "josephus_antiquities",
+      "tier": "tradition",
+      "cite": "Josephus, Antiquities 7.3.2",
+      "text": "When David had cast the Jebusites out of the citadel, he also rebuilt Jerusalem, and named it The City of David, and abode there all the time of his reign; but for the time that he reigned over the tribe of Judah only in Hebron, it was seven years and six months. Now when he had chosen Jerusalem to be his royal city, his affairs did more and more prosper, by the providence of God, who took care that they should improve and be augmented. Hiram also, the king of the Tyrians, sent ambassadors to him, and made a league of mutual friendship and assistance with him. He also sent him presents, cedar-trees, and mechanics, and men skillful in building and architecture, that they might build him a royal palace at Jerusalem. Now David made buildings round about the lower city: he also joined the citadel to it, and made it one body; and when he had encompassed all with walls, he appointed Joab to take care of them. It was David, therefore, who first cast the Jebusites out of Jerusalem, and called it by his own name, The City of David: for under our forefather Abraham it was called [Salem, or] Solyma; 5 but after that time, some say that Homer mentions it by that name of Solyma, [for he named the temple Solyma, according to the Hebrew language, which denotes security.] Now the whole time from the warfare under Joshua our general against the Canaanites, and from that war in which he overcame them, and distributed the land among the Hebrews, [nor could the Israelites ever cast the Canaanites out of Jerusalem until this time, when David took it by siege,] this whole time was five hundred and fifteen years."
+    },
+    {
+      "id": "L20",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 54:39-43",
+      "text": "And their number was five hundred cavalry and ten thousand infantry, and four hundred men who could fight without sword or spear, only with their hands and strength. And all the mighty men came with great storming and shouting, and they all surroun- ded the sons of Jacob and terrified them, and the ground quaked at the sound of their shouting. And when the sons of Jacob saw these troops they were greatly afraid of their lives. Joseph did so in order to terrify the sons of Jacob in order to become tranqui- lized. And Judah, seeing some of his brethren terrified, said unto them, why are you afraid whilst the grace of God is with us? And when Judah saw all the people of Egypt surrounding them at the command of Joseph to terrify them, only Joseph commanded them, saying, do not touch any of them. Then Judah hastened and drew his sword, and uttered a loud and bitter scream, and he smote with his sword, and he sprang upon the ground, and he still continued to shout against all the people."
+    },
+    {
+      "id": "L21",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 37:5-9",
+      "text": "And they said, shall the sons of Jacob the Hebrew again come to the city and dwell therein, after that they have smitten its inhabitants and driven them out? Shall they now return and also drive out those who are dwelling in the city or slay them? And all the kings of Canaan again assembled, and they came together to make war with Jacob and his sons. And king Jashub of Tapnach sent also messengers to all his neighboring kings, to Elan king of Gaash, and to Ihuri king of Shiloh, and to Parathon king of Chazar, and to Susi king of Sarton, and to Laban king of Beth-Horan, and to Shabir king of Othnaymah, say- ing, Come up to me and assist me, and let us smite Jacob the Hebrew and his sons, and all belonging to him, for they have again come to Shechem to possess it and to slay its in- habitants as before; And all these kings assembled together and came with all their camps, a people exceedingly plentiful like the sand upon the seashore, and they were all opposite to Tapnach."
+    },
+    {
+      "id": "L22",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Judith 10:3-7",
+      "text": "And pulled off the sackcloth which she had on, and put off the garments of her widowhood, and washed her body all over with water, and anointed herself with precious ointment, and braided the hair of her head, and put on a tire upon it, and put on her garments of gladness, wherewith she was clad during the life of Manasses her husband. And she took sandals upon her feet, and put about her her bracelets, and her chains, and her rings, and her earrings, and all her ornaments, and decked herself bravely, to allure the eyes of all men that should see her. Then she gave her maid a bottle of wine, and a cruse of oil, and filled a bag with parched corn, and lumps of figs, and with fine bread; so she folded all these things together, and laid them upon her. Thus they went forth to the gate of the city of Bethulia, and found standing there Ozias and the ancients of the city, Chabris and Charmis. And when they saw her, that her countenance was altered, and her apparel was changed, they wondered at her beauty very greatly, and said unto her."
+    },
+    {
+      "id": "L23",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Psalms 57:1-4",
+      "text": "Be merciful unto me, O God, be merciful unto me: for my soul trusteth in thee: yea, in the shadow of thy wings will I make my refuge, until these calamities be overpast. I will cry unto God most high; unto God that performeth all things for me. He shall send from heaven, and save me from the reproach of him that would swallow me up. Selah. God shall send forth his mercy and his truth. My soul is among lions: and I lie even among them that are set on fire, even the sons of men, whose teeth are spears and arrows, and their tongue a sharp sword."
+    },
+    {
+      "id": "L24",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 46:1-6",
+      "text": "IN those days Joseph was still confined in the prisonhouse in the land of Egypt. Joseph is in prison and explains the dream of the chief of the butlers and the chief of the bakers. After three days, as foretold, the butler was released as a favor because the Pharao had a firstborn boy. Within three, as foretold, the baker was hanged. However, the butler forgot about Joseph, who remained in prison for two more years, until he had completed twelve years At that time the attendants of Pharaoh were standing before him, the chief of the butlers and the chief of the bakers which belonged to the king of Egypt. And the butler took wine and placed it before the king to drink, and the baker placed bread before the king to eat, and the king drank of the wine and ate of the bread, he and his servants and ministers that ate at the king's table. And whilst they were eating and drinking, the butler and the baker remained there, and Pharaoh's ministers found many flies in the wine, which the butler had brought, and stones of nitre were found in the baker's bread. And the captain of the guard placed Joseph as an attendant on Pharaoh's officers, and Pharaoh's officers were in confinement one year. And at the end of the year, they both dreamed dreams in one night, in the place of confinement where they were, and in the morning Joseph came to them to attend upon them as usual, and he saw them, and behold their countenances were dejected and sad."
+    },
+    {
+      "id": "L25",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Jeremiah 49:2-6",
+      "text": "Therefore, behold, the days come, saith the LORD, that I will cause an alarm of war to be heard in Rabbah of the Ammonites; and it shall be a desolate heap, and her daughters shall be burned with fire: then shall Israel be heir unto them that were his heirs, saith the LORD. Howl, O Heshbon, for Ai is spoiled: cry, ye daughters of Rabbah, gird you with sackcloth; lament, and run to and fro by the hedges; for their king shall go into captivity, and his priests and his princes together. Wherefore gloriest thou in the valleys, thy flowing valley, O backsliding daughter? that trusted in her treasures, saying, Who shall come unto me? Behold, I will bring a fear upon thee, saith the Lord GOD of hosts, from all those that be about thee; and ye shall be driven out every man right forth; and none shall gather up him that wandereth. And afterward I will bring again the captivity of the children of Ammon, saith the LORD."
+    },
+    {
+      "id": "L26",
+      "source": "enoch",
+      "tier": "tradition",
+      "cite": "1 Enoch 2:1-3",
+      "text": "Observe ye everything that takes place in the heaven, how they do not change their orbits, [and] the luminaries which are in the heaven, how they all rise and set in order each in its season, and transgress not against their appointed order. Behold ye the earth, and give heed to the things which take place upon it from first to last, [how steadfast they are], how [none of the things upon earth] change, [but] all the works of God appear [to you]. Behold the summer and the winter, [[ how the whole earth is filled with water, and clouds and dew and rain lie upon it]]."
+    },
+    {
+      "id": "L27",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Hebrews 6:18-20",
+      "text": "That by two immutable things, in which it was impossible for God to lie, we might have a strong consolation, who have fled for refuge to lay hold upon the hope set before us: Which hope we have as an anchor of the soul, both sure and stedfast, and which entereth into that within the veil; Whither the forerunner is for us entered, even Jesus, made an high priest for ever after the order of Melchisedec."
+    },
+    {
+      "id": "L28",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Genesis 11:8-12",
+      "text": "So the LORD scattered them abroad from thence upon the face of all the earth: and they left off to build the city. Therefore is the name of it called Babel; because the LORD did there confound the language of all the earth: and from thence did the LORD scatter them abroad upon the face of all the earth. These are the generations of Shem: Shem was an hundred years old, and begat Arphaxad two years after the flood: And Shem lived after he begat Arphaxad five hundred years, and begat sons and daughters. And Arphaxad lived five and thirty years, and begat Salah:"
+    },
+    {
+      "id": "L29",
+      "source": "ginzberg_3",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 3, \"The Blessing of Moses\"",
+      "text": "Moses called Asher the favorite of his brethren, for it was this tribe that in the years of release provided nourishment for all Israel, as its soil was so productive that what grew of its own accord sufficed to sustain all. But Moses blessed Asher in particular with a land rich in olives, so that oil flowed in streams through Asher's land. Hence Moses blessed him the words: \"The treasures of all lands shall flow to thee, for the nations shall give thee gold and silver for thine oil.\" He blessed Asher moreover with many sons, and with daughters that preserved the charms of youth in their old age. As Moses uttered eleven benedictions, so likewise did he compose eleven psalms, corresponding to the eleven tribes blessed by him. These psalms of Moses were later received into David's Psalter, where the psalms of Adam, Melchizedek, Abraham, Solomon, Asaph, and the three sons of Korah also found their place. Moses' first psalms says, \"'Thou turnest man to destruction; and sayest, Return, ye children of men,' and forgivest the forefather of the tribe of Reuben who sinned, but returned again to God.\" Another one of Moses' psalms reads, \"He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty,\" which corresponds to the tribe of Levi that dwelled in the sanctuary, the shadow of the Almighty. To the tribe of Judah, whose name signifies, \"Praise the Lord,\" belongs the psalm, \"It is a good thing to give thanks unto the Lord.\" The psalm: \"The Lord is apparelled with majesty,\" is Benjamin's, for the sanctuary stood in his possession, hence this psalm closes with the words, \"Holiness becometh Thine house, O Lord, forevermore.\" The psalm: \"O Lord, Thou God to whom vengeance belongeth; Thou God to whom vengeance belongeth, shine forth,\" was composed by Moses for the tribe of Gad; for Elijah, a member of this tribe, was to destroy the foundations of the heathens, and to wreak upon them the vengeance of the Lord. To the tribe of learned men, Issachar, goes the psalm: \"O come, let us sing unto the Lord: let us make a joyful noise to the rock of our salvation,\" for it is this tribe that occupy themselves with the Torah, the book of praise."
+    },
+    {
+      "id": "L30",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 40:21-25",
+      "text": "And the inhabitants of the land observed them from afar, and all the inhabitants of the land were afraid of the sons of Jacob who had done this thing, for no king from the days of old had ever done the like. And the seven kings of the Canaanites resolved to make peace with the sons of Jacob, for they were greatly afraid of their lives, on account of the sons of Jacob. 97 And on that day, being the seventh day, king Japhia of Hebron sent secretly a mes- sage to the king of Ai, and to the king of Gibeon, and to the king of Shalem, and to the king of Adulam, and to the king of Lachish, and to the king of Ghazar, and to all the Canaanitish kings who were under their subjection, saying, Go up with me, and come to me that we may go to the sons of Jacob, and I will make peace with them, and form a treaty with them, lest all your lands be destroyed by the swords of the sons of Jacob, as they did to Shechem and the cities around it, as you have heard and seen. And when you come to me, do not come with many men, but let every king bring his three chief captains, and every captain bring three of his officers."
+    },
+    {
+      "id": "L31",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Judith 2:14-18",
+      "text": "Then Holofernes went forth from the presence of his lord, and called all the governors and captains, and the officers of the army of Assur; And he mustered the chosen men for the battle, as his lord had commanded him, unto an hundred and twenty thousand, and twelve thousand archers on horseback; And he ranged them, as a great army is ordered for the war. And he took camels and asses for their carriages, a very great number; and sheep and oxen and goats without number for their provision: And plenty of victual for every man of the army, and very much gold and silver out of the king’s house."
+    },
+    {
+      "id": "L32",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Psalms 50:12-16",
+      "text": "If I were hungry, I would not tell thee: for the world is mine, and the fulness thereof. Will I eat the flesh of bulls, or drink the blood of goats? Offer unto God thanksgiving; and pay thy vows unto the most High: And call upon me in the day of trouble: I will deliver thee, and thou shalt glorify me. But unto the wicked God saith, What hast thou to do to declare my statutes, or that thou shouldest take my covenant in thy mouth?"
+    },
+    {
+      "id": "L33",
+      "source": "ginzberg_1",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 1, \"The Journey to Moriah\"",
+      "text": "God: \"To the land I will show thee, and offer Isaac there for a burnt offering.\" Abraham: \"Am I fit to perform the sacrifice, am I a priest? Ought not rather the high priest Shem to do it?\" God: \"When thou wilt arrive at that place, I will consecrate thee and make thee a priest.\""
+    },
+    {
+      "id": "L34",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Luke 7:31-35",
+      "text": "And the Lord said, Whereunto then shall I liken the men of this generation? and to what are they like? They are like unto children sitting in the marketplace, and calling one to another, and saying, We have piped unto you, and ye have not danced; we have mourned to you, and ye have not wept. For John the Baptist came neither eating bread nor drinking wine; and ye say, He hath a devil. The Son of man is come eating and drinking; and ye say, Behold a gluttonous man, and a winebibber, a friend of publicans and sinners! But wisdom is justified of all her children."
+    },
+    {
+      "id": "L35",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 75:17-21",
+      "text": "For this evil was from the Lord against the children of Ephraim, for they transgressed the word of the Lord in going forth from Egypt before the period had arrived, which the Lord in the days of old had appointed for Israel. And of the Philistines also there fell a great many, about twenty thousand men, and their brethren carried them and buried them in their cities. And the slain of the children of Ephraim remained forsaken in the valley of Gath for many days and years, and were not brought to burial, and the valley was filled with men's bones. And the men who had escaped from the battle came to Egypt, and told all the children of Israel all that had befallen them. And their father Ephraim mourned over them for many days, and his brethren came to console him."
+    },
+    {
+      "id": "L36",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "2 Esdras 13:53-57",
+      "text": "This is the interpretation of the dream which thou sawest, and whereby thou only art here lightened. For thou hast forsaken thine own way, and applied thy diligence unto my law, and sought it. Thy life hast thou ordered in wisdom, and hast called understanding thy mother. And therefore have I shewed thee the treasures of the Highest: after other three days I will speak other things unto thee, and declare unto thee mighty and wondrous things. Then went I forth into the field, giving praise and thanks greatly unto the most High because of his wonders which he did in time;"
+    },
+    {
+      "id": "L37",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "1 Chronicles 1:22-26",
+      "text": "And Ebal, and Abimael, and Sheba, And Ophir, and Havilah, and Jobab. All these were the sons of Joktan. Shem, Arphaxad, Shelah, Eber, Peleg, Reu, Serug, Nahor, Terah,"
+    },
+    {
+      "id": "L38",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Genesis 24:1-3",
+      "text": "And Abraham was old, and well stricken in age: and the LORD had blessed Abraham in all things. And Abraham said unto his eldest servant of his house, that ruled over all that he had, Put, I pray thee, thy hand under my thigh: And I will make thee swear by the LORD, the God of heaven, and the God of the earth, that thou shalt not take a wife unto my son of the daughters of the Canaanites, among whom I dwell:"
+    },
+    {
+      "id": "L39",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Additions to Esther 16:14-18",
+      "text": "For by these means he thought, finding us destitute of friends to have translated the kingdom of the Persians to the Macedonians. But we find that the Jews, whom this wicked wretch hath delivered to utter destruction, are no evildoers, but live by most just laws: And that they be children of the most high and most mighty, living God, who hath ordered the kingdom both unto us and to our progenitors in the most excellent manner. Wherefore ye shall do well not to put in execution the letters sent unto you by Aman the son of Amadatha. For he that was the worker of these things, is hanged at the gates of Susa with all his family: God, who ruleth all things, speedily rendering vengeance to him according to his deserts."
+    },
+    {
+      "id": "L40",
+      "source": "enoch",
+      "tier": "tradition",
+      "cite": "1 Enoch 53:1-3",
+      "text": "There mine eyes saw a deep valley with open mouths, and all who dwell on the earth and sea and islands shall bring to him gifts and presents and tokens of homage, but that deep valley shall not become full. And their hands commit lawless deeds, And the sinners devour all whom they lawlessly oppress: Yet the sinners shall be destroyed before the face of the Lord of Spirits, And they shall be banished from off the face of His earth, And they shall perish for ever and ever. For I saw all the angels of punishment abiding (there) and preparing all the instruments of Satan."
+    },
+    {
+      "id": "L41",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 45:21-25",
+      "text": "And Jacob sent to Aram the son of Zoba, the son of Terah, and for his son Benjamin he took Mechalia, the daughter of Aram, and she came to the land of Canaan to the house of Jacob; and Ben- jamin was ten years old when he took Mechalia the daughter of Aram for a wife. And Mechalia conceived and bare unto Benjamin, Bela, Becher, Ashbel, Gera and Naaman, five sons; and Benjamin went afterward and took for a wife Aribath, the daughter of Shomron, the son of Abraham, in addition to his first wife, and he was eighteen years old; and Aribath bare unto Benjamin, Achi, Vosh, Mupim, Chupim, and Ord; five sons. And in those days Judah went to the house of Shem and took Tamar the daughter of Elam, the son of Shem, for a wife for his firstborn Er. And Er came to his wife Tamar, and she became his wife, and when he came to her, he outwardly destroyed his seed, and his work was evil in the sight of the Lord, and the Lord slew him. And it was after the death of Er, Judah's firstborn, that Judah said unto Onan, go to thy brother's wife and marry her as the next of kin, and raise up seed to thy brother."
+    },
+    {
+      "id": "L42",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 16:9-14",
+      "text": "And when he returned from smiting these kings, he and his men passed the valley of Siddim where the kings had made war together. And Beraking of Sodom, and the rest of his men that were with him, went out from the limepits into which they had fallen, to meet Abram and his men. And king Adonizedek of Jerusalem, the same was Shem, went out with his men to meet Abram and his people, with bread and wine, and they remained together in the valley of Melech. And Adonizedek blessed Abram, and Abram gave him a tenth from all that he had brought from the spoil of his enemies, for Adonizedek was a priest before God. And all the kings of Sodom and Gomorrah who were there, with their servants, approached Abram and begged of him to return them their servants whom he had made captive, and to take unto himself all the property. And Abram answered the kings of Sodom, saying, as the Lord liveth who created heaven and earth, and who redeemed my soul from all affliction, and who delivered me this day from my enemies, and gave them into my hand, I will not take anything belonging to you, that you may not boast tomorrow, saying, Abram became rich from our property that he saved."
+    },
+    {
+      "id": "L43",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Sirach 1:3-7",
+      "text": "Who can find out the height of heaven, and the breadth of the earth, and the deep, and wisdom? Wisdom hath been created before all things, and the understanding of prudence from everlasting. The word of God most high is the fountain of wisdom; and her ways are everlasting commandments. To whom hath the root of wisdom been revealed? or who hath known her wise counsels? [Unto whom hath the knowledge of wisdom been made manifest? and who hath understood her great experience?]"
+    },
+    {
+      "id": "L44",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Judith 10:9-13",
+      "text": "And she said unto them, Command the gates of the city to be opened unto me, that I may go forth to accomplish the things whereof ye have spoken with me. So they commanded the young men to open unto her, as she had spoken. And when they had done so, Judith went out, she, and her maid with her; and the men of the city looked after her, until she was gone down the mountain, and till she had passed the valley, and could see her no more. Thus they went straight forth in the valley: and the first watch of the Assyrians met her, And took her, and asked her, Of what people art thou? and whence comest thou? and whither goest thou? And she said, I am a woman of the Hebrews, and am fled from them: for they shall be given you to be consumed: And I am coming before Holofernes the chief captain of your army, to declare words of truth; and I will shew him a way, whereby he shall go, and win all the hill country, without losing the body or life of any one of his men."
+    },
+    {
+      "id": "L45",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Exodus 40:2-6",
+      "text": "On the first day of the first month shalt thou set up the tabernacle of the tent of the congregation. And thou shalt put therein the ark of the testimony, and cover the ark with the vail. And thou shalt bring in the table, and set in order the things that are to be set in order upon it; and thou shalt bring in the candlestick, and light the lamps thereof. And thou shalt set the altar of gold for the incense before the ark of the testimony, and put the hanging of the door to the tabernacle. And thou shalt set the altar of the burnt offering before the door of the tabernacle of the tent of the congregation."
+    },
+    {
+      "id": "L46",
+      "source": "ginzberg_1",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 1, \"The Curse of Drunkenness\"",
+      "text": "As Ham was made to suffer requital for his irreverence, so Shem and Japheth received a reward for the filial, deferential way in which they took a garment and laid it upon both their shoulders, and walking backward, with averted faces, covered the nakedness of their father. Naked the descendants of Ham, the Egyptians and Ethiopians, were led away captive and into exile by the king of Assyria, while the descendants of Shem, the Assyrians, even when the angel of the Lord burnt them in the camp, were not exposed, their garments remained upon their corpses unsinged. And in time to come, when Gog shall suffer his defeat, God will provide both shrouds and a place of burial for him and all his multitude, the posterity of Japheth. Though Shem and Japheth both showed themselves to be dutiful and deferential, yet it was Shem who deserved the larger meed of praise. He was the first to set about covering his father. Japheth joined him after the good deed had been begun. Therefore the descendants of Shem received as their special reward the tallit, the garment worn by them, while the Japhethites have only the toga. A further distinction accorded to Shem was the mention of his name in connection with God's in the blessing of Noah. \"Blessed be the Lord, the God of Shem,\" he said, though as a rule the name of God is not joined to the name of a living person, only to the name of one who has departed this life. The relation of Shem to Japheth was expressed in the blessing their father pronounced upon them: God will grant a land of beauty to Japheth, and his sons will be proselytes dwelling in the academies of Shem. At the same time Noah conveyed by his words that the Shekinah would dwell only in the first Temple, erected by Solomon, a son of Shem, and not in the second Temple, the builder of which would be Cyrus, a descendant of Japheth."
+    },
+    {
+      "id": "L47",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 91:14-17",
+      "text": "And He accomplished all the words, which he had spoken to Abraham, Isaac and Jacob, and the oath which he had sworn, to give to them and to their children, the land of the Canaanites. And the Lord gave to the children of Israel the whole land of Canaan, as He had sworn to their ancestors, and the Lord gave them rest from those around them, and the children of Israel dwelt securely in their cities. Blessed be the Lord forever, amen, and amen. Strengthen yourselves, and let the hearts of all you that trust in the Lord be of good courage! 188 A FINAL NOTE ON SECOND SAMUEL The original Book of Jasher ought to have been considerably longer, because the follo- wing passage, taken from Second Samuel ch. i, v. 18 to 27, lacks from the Venice Edition of 1625. And David lamented with this lamentation over Saul and over Jonathan his son; also he bade them to teach the children of Judah the Song of the Bow: behold, it is written in the Book of Jasher [see also Jasher ch. Lvi, v. 9 ]: The beauty of Israel is slain upon thy high places. - How are the mighty fallen! - Tell it not in Gath, publish it not in the streets of Askelon; lest the daughters of the Philistines rejoice, lest the daughters of the uncircumcised triumph. Ye mountains of Gilboa, let there be no dew, neither let there be rain, upon you, nor fields of offerings, for there the shield of the mighty is vilely cast away, the shield of Saul, as though he had not been anointed with oil. From the blood of the slain, from the fat of the mighty, the bow of Jonathan turned not back, and the sword of Saul returned not empty. Saul and Jonathan were lovely and pleasant in their lives, and in their death they were not divided: they were swifter than eagles, they were stronger than lions. Ye daughters of Israel, weep over Saul, who clothed you in scarlet, and with other delights, who put on ornaments of gold upon your apparel. - How are the mighty fallen in the midst of the battle! - O Jonathan, thou wast slain in thine high places. I am distressed for thee, my brother Jonathan: very pleasant hast thou been unto me: thy love to me was wonderful, passing the love of women. - How are the mighty fallen, and the weapons of war perished! - Ju 189. ANALYTICAL INDEX,* •^"
+    },
+    {
+      "id": "L48",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Sirach 7:7-11",
+      "text": "Offend not against the multitude of a city, and then thou shalt not cast thyself down among the people. Bind not one sin upon another; for in one thou shalt not be unpunished. Say not, God will look upon the multitude of my oblations, and when I offer to the most high God, he will accept it. Be not fainthearted when thou makest thy prayer, and neglect not to give alms. Laugh no man to scorn in the bitterness of his soul: for there is one which humbleth and exalteth."
+    },
+    {
+      "id": "L49",
+      "source": "enoch",
+      "tier": "tradition",
+      "cite": "1 Enoch 54:1-4",
+      "text": "And I looked and turned to another part of the earth, and saw there a deep valley with burning fire. And they brought the kings and the mighty, and began to cast them into this deep valley. And there mine eyes saw how they made these their instruments, iron chains of immeasurable weight. And I asked the angel of peace who went with me, saying: 'For whom are these chains being prepared?’"
+    },
+    {
+      "id": "L50",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 28:22-26",
+      "text": "And Esau there saw in the land of Seir the daughter of a man of Canaan, and her name was Jehudith, the daughter of Beeri, son of Epher, from the families of Heth the son of Canaan. And Esau took her for a wife, and he came unto her; forty years old was Esau when he took her, and he brought her to Hebron the land of his father's dwelling place, and he dwelt there. And it came to pass in those days, in the hundred and tenth year of the life of Isaac, that is in the fiftieth year of the life of Jacob, in that year died Shem the son of Noah; Shem was six hundred years old at his death. And when Shem died, Jacob returned to his father to Hebron which is in the land of Canaan. And in the fifty sixth year of the life of Jacob, people came from Haran, and Rebecca was told concerning her brother Laban the son of Bethuel."
+    },
+    {
+      "id": "L51",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 12:60-64",
+      "text": "And Eliezer said to Abram, hasten, rise up and save thy soul, that thou mayest not die through the hands of the king, for thus did he see in a dream concerning thee, and thus did Anuki interpret it, and thus also did Anuki advise the king concerning thee. And Abram hearkened to the voice of Eliezer, and Abram has- tened and ran for safety to the house of Noah and his son Shem, and he concealed himself there and found a place of safety. 61b. And the king's servants came to Abram's house to seek him, but they could not find him, and they searched throughout the country and he was not to be found, and they went and searched in every direction and he was not to be met with. And when the king's servants could not find Abram they returned to the king, but the king's anger against Abram was stilled, as they did not find him, and the king drove from his mind this matter concerning Abram. And Abram was concealed in Noah's house for one month until the king had forgotten this matter, but Abram was still afraid of the king. 63b. And Terah came to see Abram his son secretly in the house of Noah, and Terah was very great in the eyes of the king. And Abram said to his father, dost thou not know that the king thinketh to slay me, and to annihilate my name from the earth by the advice of his wicked counsellors?"
+    },
+    {
+      "id": "L52",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 24:8-12",
+      "text": "And these are the names of the witnesses, Amigal son of Abishna the Hittite, Adichorom son of Ashunach the Hivite, Abdon son of Achiram the Gomerite, Bakdil the son of Abudish the Sidonite. And Abraham took the book of the purchase, and placed it in his treasures, and these are the words that Abraham wrote in the book, namely: That the cave and the field Abraham bought from Ephron the Hittite, and from his seed, and from those that go out of his city, and from their seed forever, are to be a purchase to Abraham and to his seed and to those that go forth from his loins, for a possession of a burial place forever; and he put a signet to it and testified it with witnesses. And the field and the cave that was in it and all that place were made sure unto Abraham and unto his seed after him, from the children of Heth; behold it is before Mamre in Hebron, which is in the land of Canaan. And after this Abraham buried his wife Sarah there, and that place and all its boun- dary became to Abraham and unto his seed for a possession of a burial place."
+    },
+    {
+      "id": "L53",
+      "source": "ginzberg_3",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 3, \"The Priestly Robes\"",
+      "text": "Simultaneously with the construction of the Tabernacle and its vessels, were fashioned the priestly robes for Aaron and his sons. It was at this time that God made known Aaron's appointment to the office of high priest, saying: \"Go and appoint a high priest.\" Moses: \"Out of which tribe?\" God: \"Of the tribe of Levi.\" Moses was most happy upon hearing that the high priest was to be chosen out of his tribe, and his joy was increased when God added: \"Appoint thy brother Aaron as high priest.\" This choice of Aaron was, of course, also a disappointment to Moses, who had hoped God would appoint him as His high priest, but God had designed this dignity for Aaron to reward him for his pious deeds when Israel worshipped the Golden Calf. For when Moses returned from Sinai and saw the Calf fashioned by Aaron, he thought his brother was no better than the rest of the people, and had, like them, devoted himself to idolatry. But God knew that Aaron's participation in the construction of the Calf was merely due to the pious motive of delaying the people until Moses should return, hence He even then said to Aaron: \"I am fully aware of they motive, and, as truly as thou livest, I shall appoint thee as warden over the sacrifices that My children offer Me.\" In consideration of Moses' feelings, God gave into his hands the appointment of Aaron, saying to him: \"I might have installed thy brother as high priest without having informed thee of it, but I relinquish his appointment to thee, that thou mayest have an opportunity of showing the people thy humility, in that thou dost not seek this high office for thyself.\" At God's bidding, Aaron and his two sons were now chosen as priest, and, moreover, not for a limited period, but Aaron and his house were invested with the priesthood for all eternity. As soon as these were installed as priests, Moses set to work to instruct them thoroughly in the priestly laws. God ordered the following eight garments as Aaron's garb: coat, breeches, mitre, girdle, breastplate, ephod, robe, and golden plate; but his sons needed only the first four garments. All these garments had expiatory virtues, and each expiated a definite sin. The coat atoned for murder, the breeches for unchastity, the mitre for pride, the girdle for theft, the breastplate for partial verdicts, the ephod for idolatry, the bells on the robe for slander, and the golden plate for effrontery."
+    },
+    {
+      "id": "L54",
+      "source": "enoch",
+      "tier": "tradition",
+      "cite": "1 Enoch 67:3-7",
+      "text": "And I will make fast thy seed before me for ever and ever, and I will spread abroad those who dwell with thee: it shall not be unfruitful on the face of the earth, but it shall be blessed and multiply on the earth in the name of the Lord.' And He will imprison those angels, who have shown unrighteousness, in that burning valley which my grandfather Enoch had formerly shown to me in the west among the mountains of gold and silver and iron and soft metal and tin. And I saw that valley in which there was a great convulsion and a convulsion of the waters. And when all this took place, from that fiery molten metal and from the convulsion thereof in that place, there was produced a smell of sulphur, and it was connected with those waters, and that valley of the angels who had led astray (mankind) burned beneath that land. And through its valleys proceed streams of fire, where these angels are punished who had led astray those who dwell upon the earth."
+    },
+    {
+      "id": "L55",
+      "source": "kjv",
+      "tier": "scripture",
+      "cite": "Hebrews 7:9-13",
+      "text": "And as I may so say, Levi also, who receiveth tithes, payed tithes in Abraham. For he was yet in the loins of his father, when Melchisedec met him. If therefore perfection were by the Levitical priesthood, (for under it the people received the law,) what further need was there that another priest should rise after the order of Melchisedec, and not be called after the order of Aaron? For the priesthood being changed, there is made of necessity a change also of the law. For he of whom these things are spoken pertaineth to another tribe, of which no man gave attendance at the altar."
+    },
+    {
+      "id": "L56",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 7:17-21",
+      "text": "And the sons of Lud were Pethor and Bizayon, and the sons of Aram were Uz, Chul, Gather and Mash. These are the sons of Shem, according to their families; and their numbers in those days were about three hundred men. These are the generations of Shem; Shem begat Arpachshad and Arpachshad begat Shelach, and Shelach begat Eber and to Eber were born two children, the name of one was Peleg, for in his days the sons of men were divided, and in the latter days, the earth was divided. And the name of the second was Yoktan, meaning that in his day the lives of the sons of men were diminished and lessened. These are the sons of Yoktan; Almodad, Shelaf, Chazarmoveth, Yerach, Hadurom, Ozel, Diklah Obal, Abimael, Sheba, Ophir, Havilah and Jobab; all these are the sons of Yoktan."
+    },
+    {
+      "id": "L57",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 12:17-21",
+      "text": "But Haran did not advise his father to anything, for Terah said this to the king in order to deliver his soul from the king and feared greatly; and the king said to Terah, Haran thy son who advised thee to this shall die through fire with Abram; for the sentence of death is upon him for having rebelled against the king's desire in doing this thing. And Haran at that time felt inclined to follow the ways of Abram, but he kept it within himself. And Haran earlier said in his heart, behold now the king has seized Abram on account of these things which Abram did, and it shall come to pass that if Abram prevails over the king I will follow him, but if the king prevails I will go after the king. And when Terah had spoken this to the king concerning Haran his son, the king orde- red Haran to be seized with Abram. And they brought them both, Abram and Haran his brother, to cast them into the fire; and all the inhabitants of the land and the king's servants and princes and all the women and little ones were there, standing that day over them."
+    },
+    {
+      "id": "L58",
+      "source": "ginzberg_1",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 1, \"The War of the Kings\"",
+      "text": "Now, when the strife extended from the servants to the masters, and Abraham vainly called his nephew Lot to account for his unbecoming behavior, Abraham decided he would have to part from his kinsman, though he should have to compel Lot thereto by force. Lot thereupon separated himself not from Abraham alone, but from the God of Abraham also, and he betook himself to a district in which immorality and sin reigned supreme, wherefore punishment overtook him, for his own flesh seduced him later unto sin. God was displeased with Abraham for not living in peace and harmony with his own kindred, as he lived with all the world beside. On the other hand, God also took it in ill part that Abraham was accepting Lot tacitly as his heir, though He had promised him, in clear, unmistakable words, \"To thy seed will I give the land.\" After Abraham had separated himself from Lot, he received the assurance again that Canaan should once belong to his seed, which God would multiply as the sand which is upon the sea-shore. As the sand fills the whole earth, so the offspring of Abraham would be scattered over the whole earth, from end to end; and as the earth is blessed only when it is moistened with water, so his offspring would be blessed through the Torah, which is likened unto water; and as the earth endures longer than metal, so his offspring would endure forever, while the heathen would vanish; and as the earth is trodden upon, so his offspring would be trodden upon by the four kingdoms. The departure of Lot had a serious consequence, for the war waged by Abraham against the four kings is intimately connected with it. Lot desired to settle in the well-watered circle of the Jordan, but the only city of the plain that would receive him was Sodom, the king of which admitted the nephew of Abraham out of consideration for the latter. The five impious kings planned first to make war upon Sodom on account of Lot and then advance upon Abraham. For one of the five, Amraphel, was none other than Nimrod, Abraham's enemy from of old. The immediate occasion for the war was this: Chedorlaomer, one of Nimrod's generals, rebelled against him after the builders of the tower were dispersed, and he set himself up as king of Elam. Then he subjugated the Hamitic tribes living in the five cities of the plain of the Jordan, and made them tributary. For twelve years they were faithful to their sovereign ruler Chedorlaomer, but then they refused to pay the tribute, and they persisted in their insubordination for thirteen years. Making the most of Chedorlaomer's embarrassment, Nimrod led a host of seven thousand warriors against his former general. In the battle fought between Elam and Shinar, Nimrod suffered a disastrous defeat, he lost six hundred of his army, and among the slain was the king's son Mardon. Humiliated and abased, he returned to his country, and he was forced to acknowledge the suzerainty of Chedorlaomer, who now proceeded to form an alliance with Arioch king of Ellasar, and Tidal, the king of several nations, the purpose of which was to crush the cities of the circle of the Jordan. The united forces of these kings, numbering eight hundred thousand, marched upon the five cities, subduing whatever they encountered in their course, and annihilating the descendants of the giants. Fortified places, unwalled cities, and flat, open country, all fell in their hands. They pushed on through the desert as far as the spring issuing from the rock at Kadesh, the spot appoin"
+    },
+    {
+      "id": "L59",
+      "source": "ginzberg_3",
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 3, \"The Stones in the Breastplate\"",
+      "text": "Jasper was Benjamin's stone, and as this stone turns color, being now red, now green, now even black, so did Benjamin's feelings vary to his brothers. Sometimes he was angry with them for having sold into slavery Joseph, the only other brother by his mother Rachel, and in this mood he came near betraying their deed to his father; but, that he might not disgrace his brothers, he did not divulge their secret. To this discretion on his part alludes the Hebrew name of his stone, Yashpeh, which signifies, \"There is a mouth,\" for Benjamin, though he had a mouth, did not utter the words that would have covered his brothers with disgrace. The twelve stones in the breastplate, with their bright colors, were of great importance in the oracular sentences of the high priest, who by means of these stones made the Urim and Tummim exercise their functions. For whenever the king or the head of the Sanhedrin wished to get directions from the Urim and Tummim he betook himself to the high priest. The latter, robed in his breastplate and ephod, bade him look into his face and submit his inquiry. The high priest, looking down on his breastplate, then looked to see which of the letters engraved on the stones shone out most brightly, and then constructed the answer out of these letters. Thus, for example, when David inquired of the Urim and Tummim if Saul would pursue him, the high priest Abiathar beheld gleaming forth the letter Yod in Judah's name, Resh in Reuben's name, and Dalet in Dan's name, hence the answer read as follows: Yered, \"He will pursue.\" The information of this oracle was always trustworthy, for the meaning of the name Urim and Tummim is in the fact that \"these answers spread light and truth,\" but not every high priest succeeded in obtaining them. Only a high priest who was permeated with the Holy Spirit, and over whom rested the Shekinah, might obtain an answer, for in other cases the stones withheld their power. But if the high priest was worthy, he received an answer to every inquiry, for on these stones were engraved all the letters of the alphabet, so that all conceivable words could be constructed from them."
+    },
+    {
+      "id": "L60",
+      "source": "apocrypha",
+      "tier": "tradition",
+      "cite": "Sirach 31:23-29",
+      "text": "Whoso is liberal of his meat, men shall speak well of him; and the report of his good housekeeping will be believed. But against him that is a niggard of his meat the whole city shall murmur; and the testimonies of his niggardness shall not be doubted of. Shew not thy valiantness in wine; for wine hath destroyed many. The furnace proveth the edge by dipping: so doth wine the hearts of the proud by drunkeness. Wine is as good as life to a man, if it be drunk moderately: what life is then to a man that is without wine? for it was made to make men glad. Wine measurably drunk and in season bringeth gladness of the heart, and cheerfulness of the mind: But wine drunken with excess maketh bitterness of the mind, with brawling and quarrelling."
+    },
+    {
+      "id": "L61",
+      "source": "enoch",
+      "tier": "tradition",
+      "cite": "1 Enoch 30:2-3",
+      "text": "And [therein there was] a tree, the colour (?) of fragrant trees such as the mastic. And on the sides of those valleys I saw fragrant cinnamon. And beyond these I proceeded to the east."
+    },
+    {
+      "id": "L62",
+      "source": "jasher",
+      "tier": "tradition",
+      "cite": "Book of Jasher 47:17-21",
+      "text": "And Jacob said unto Esau: Hear thou I pray thee what I will speak unto thee, saying, the Lord God of heaven and earth spoke unto our fathers Abraham and Isaac, saying, unto thy seed will I give this land for an inheritance forever. Now therefore all that our father has left is before thee, and behold all the land is before thee; choose thou from them what thou de- sirest. If thou desirest the whole land take it for thee and thy children forever, and I will take this riches, and if thou desirest the riches take it unto thee, and I will take this land for me and for my children to inherit it forever. And Nebayoth, the son of Ishmael, was then in the land with his children, and Esau went on that day and consulted with him, saying, thus has Jacob spoken unto me, and 112 thus has he answered me, now give thy advice and we will hear."
+    },
+    {
+      "id": "L63",
+      "source": "josephus_antiquities",
+      "tier": "tradition",
+      "cite": "Josephus, Antiquities 6.14.9",
+      "text": "To this his end did Saul come, according to the prophecy of Samuel, because he disobeyed the commands of God about the Amalekites, and on the account of his destroying the family of Ahimelech the high priest, with Ahimelech himself, and the city of the high priests. Now Saul, when he had reigned eighteen years while Samuel was alive, and after his death two [and twenty], ended his life in this manner."
+    }
+  ]
+}

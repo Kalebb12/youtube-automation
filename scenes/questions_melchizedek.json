@@ -1,0 +1,475 @@
+{
+  "story": "questions_melchizedek",
+  "channel": "bible",
+  "title": "Who Was Melchizedek? The Priest-King Who Vanished From Genesis",
+  "status": "approved",
+  "source": {
+    "passage": "Genesis 14:17-24; Psalms 110:4; Hebrews 7:1-3",
+    "translation": "KJV",
+    "research": "stories/questions/melchizedek"
+  },
+  "characters": {
+    "MELCHIZEDEK": {
+      "desc": "a man about sixty, long silver-white beard, calm dark eyes, white linen robe, deep purple mantle, thin gold circlet, small clay wine jug hanging at his belt",
+      "refs": []
+    },
+    "ABRAM": {
+      "desc": "a man about eighty, long grey-brown beard, weathered tanned face, dusty dark brown wool robe, cream head cloth, short bronze sword at his leather belt",
+      "refs": []
+    },
+    "KING_OF_SODOM": {
+      "desc": "a man about forty-five, clean-shaven, round fleshy face, bright yellow robe, heavy gold necklaces, tall red cap",
+      "refs": []
+    },
+    "JOSEPHUS": {
+      "desc": "a man about fifty, short dark beard, short dark hair, off-white Roman-era tunic, grey wool mantle, holding a reed pen",
+      "refs": []
+    }
+  },
+  "places": {
+    "KINGS_DALE": "a broad open valley floor outdoors: dry golden grass, scattered pale stones, a dusty track, low rocky brown hills rising on both sides",
+    "SALEM": "a small hilltop town outdoors: pale limestone flat-roofed houses inside rough stone walls, a wooden gate, a plain square stone altar on an open terrace at the top"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "refs": [
+        "Genesis 14:18"
+      ],
+      "narration": "Who was Melchizedek? A king walks into Genesis carrying bread and wine.",
+      "image_prompt": "Standing tall, arms held forward, {MELCHIZEDEK} alone in the foreground, large and sharp in the frame his left hand holds a round flat loaf of bread and his right hand holds a clay wine cup, both offered forward toward the viewer, no one else in sight, a rocky rise above {KINGS_DALE}, fine dust drifting across the valley behind him. Low-angle shot, golden late-afternoon sun low behind him, long shadows, warm dramatic sky",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Who was Melchizedek?",
+          "tier": "drama"
+        },
+        {
+          "text": "A king walks into Genesis carrying bread and wine.",
+          "tier": "scripture",
+          "ref": "Genesis 14:18"
+        }
+      ],
+      "beat": 1,
+      "seed": 3235
+    },
+    {
+      "id": 2,
+      "refs": [
+        "Genesis 14:19",
+        "Genesis 14:20"
+      ],
+      "narration": "He blesses Abram, the man later called Abraham, and receives a tenth of everything.",
+      "image_prompt": "Standing with right hand raised, {MELCHIZEDEK} standing on the left of the frame, {ABRAM} kneeling on the right with his head bowed the first man holds his right hand raised in blessing above the bowed head of the second man, his left hand resting at his side; the second man kneels on one knee, both hands resting on his raised knee, {KINGS_DALE}, a dusty track behind them. Medium shot, warm golden afternoon light, soft shadows",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "He blesses Abram, the man later called Abraham, and receives a tenth of everything.",
+          "tier": "scripture",
+          "ref": "Genesis 14:19-20"
+        }
+      ],
+      "beat": 1,
+      "seed": 1236
+    },
+    {
+      "id": 3,
+      "refs": [],
+      "narration": "Then he walks off the page, and Genesis never mentions him again.",
+      "image_prompt": "Walking away, back turned, {MELCHIZEDEK} as a small dark figure seen from behind walking alone up a winding stony path toward the town gate, no one else on the path, {SALEM} on its hilltop ahead of him. Silhouette shot, dusk, deep orange sky behind the town, the figure in dark outline",
+      "segments": [
+        {
+          "text": "Then he walks off the page, and Genesis never mentions him again.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 1
+    },
+    {
+      "id": 4,
+      "refs": [],
+      "narration": "Most people assume he must have been more than a man.",
+      "image_prompt": "Standing still, gazing ahead, {MELCHIZEDEK} filling the frame from the chest up looking calmly into the distance, hands resting folded in his sleeves, silver beard stirring in the wind, open sky and rocky hills softly blurred behind him. Medium close-up, soft early evening light from the side, gentle shadows on his face",
+      "segments": [
+        {
+          "text": "Most people assume he must have been more than a man.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 5,
+      "refs": [],
+      "narration": "A heavenly visitor, some believe, or even Jesus himself, appearing long before Bethlehem.",
+      "image_prompt": "Standing alone on a hilltop, {MELCHIZEDEK} standing in the foreground, clearly the focus standing motionless on a bare rocky summit, facing the viewer, hands at rest in his sleeves, no one else in sight, an empty rocky hilltop with wide valleys spreading below. Wide shot, evening sunbeams breaking through heavy clouds behind the hilltop",
+      "segments": [
+        {
+          "text": "A heavenly visitor, some believe, or even Jesus himself, appearing long before Bethlehem.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 6,
+      "refs": [
+        "Hebrews 7:3"
+      ],
+      "narration": "After all, the Letter to the Hebrews says he had no father, no mother, no end of life.",
+      "image_prompt": "Standing alone, head slightly bowed, {MELCHIZEDEK} standing in the centre of an empty stone terrace standing beside the plain stone altar, hands folded in his sleeves, no one else anywhere on the terrace, {SALEM}, its plain pale stone houses around the terrace. High-angle shot, cool still morning light, long soft shadows",
+      "segments": [
+        {
+          "text": "After all, the Letter to the Hebrews says he had no father, no mother, no end of life.",
+          "tier": "scripture",
+          "ref": "Hebrews 7:3"
+        }
+      ],
+      "beat": 2
+    },
+    {
+      "id": 7,
+      "refs": [
+        "Genesis 14:17"
+      ],
+      "narration": "But Genesis puts him somewhere real. Abram is marching home after defeating a king named Chedorlaomer and his allies. In the king's valley, the king of Sodom comes out to meet him.",
+      "image_prompt": "Striding at the head, {ABRAM} leading the column in the foreground he strides ahead with one hand on his sword belt, followed by a long column of about twenty men in plain tan robes carrying spears, with laden donkeys trailing small in the background, {KINGS_DALE}, dust rising from the track. Extreme wide shot, hazy bright midday sun, dust glowing in the air",
+      "segments": [
+        {
+          "text": "But Genesis puts him somewhere real. Abram is marching home after defeating a king named Chedorlaomer and his allies.",
+          "tier": "scripture",
+          "ref": "Genesis 14:17"
+        },
+        {
+          "text": "In the king's valley, the king of Sodom comes out to meet him.",
+          "tier": "scripture",
+          "ref": "Genesis 14:17"
+        }
+      ],
+      "beat": 3
+    },
+    {
+      "id": 8,
+      "refs": [
+        "Genesis 14:18",
+        "Genesis 14:19"
+      ],
+      "narration": "Then Melchizedek arrives, king of Salem and priest of the most high God. He brings bread and wine and blesses Abram.",
+      "image_prompt": "Walking forward with arms open, {MELCHIZEDEK} approaching, seen over the shoulder of {ABRAM} in the near foreground the first man walks toward the second man with both palms open in welcome; two servants in plain grey tunics follow small behind him carrying baskets of round loaves and clay wine jars, {KINGS_DALE}, low rocky hills behind. Over-the-shoulder shot, warm golden afternoon light",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Then Melchizedek arrives, king of Salem and priest of the most high God. He brings bread and wine and blesses Abram.",
+          "tier": "scripture",
+          "ref": "Genesis 14:18-19"
+        }
+      ],
+      "beat": 3,
+      "seed": 2242
+    },
+    {
+      "id": 9,
+      "refs": [
+        "Genesis 14:20",
+        "Genesis 14:21",
+        "Genesis 14:22",
+        "Genesis 14:23"
+      ],
+      "narration": "Abram gives him a tenth of all the spoils. The king of Sodom offers Abram the plunder, but Abram refuses even a thread or a sandal strap.",
+      "image_prompt": "Turning away, palm raised, {ABRAM} on the left of the frame, {KING_OF_SODOM} on the right the first man turns his shoulder away with his right palm raised in refusal; the second man stands gesturing toward a heap of bronze bowls and bundled cloth piled on the ground between them, {KINGS_DALE}, dusty track and golden grass. Medium shot, late-afternoon sun, sharp contrasting shadows",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Abram gives him a tenth of all the spoils.",
+          "tier": "scripture",
+          "ref": "Genesis 14:20"
+        },
+        {
+          "text": "The king of Sodom offers Abram the plunder, but Abram refuses even a thread or a sandal strap.",
+          "tier": "scripture",
+          "ref": "Genesis 14:21-23"
+        }
+      ],
+      "beat": 3,
+      "seed": 3243
+    },
+    {
+      "id": 10,
+      "refs": [],
+      "narration": "So who was this priest-king? Ancient writers rushed to fill the silence.",
+      "image_prompt": "Standing tiny at the altar, {MELCHIZEDEK} as a tiny distant figure beside the altar standing alone on the terrace at the top of the town, a thin line of smoke rising from the altar, {SALEM} seen whole on its ridge, empty hills rolling away on every side. Extreme wide shot, dusk, purple and amber sky, first faint stars",
+      "segments": [
+        {
+          "text": "So who was this priest-king? Ancient writers rushed to fill the silence.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 11,
+      "refs": [],
+      "narration": "Jewish legend, collected by Louis Ginzberg, says Melchizedek was really Shem, the son of Noah.",
+      "image_prompt": "Standing on a mountain slope, {MELCHIZEDEK} in the foreground, large and sharp standing on a rocky mountainside looking back over his shoulder at a huge weathered wooden ark resting far up the slope, small and softly hazy, high barren mountain slopes, wide misty valleys below. Wide shot, pale clear morning light after rain, wet stones glinting",
+      "segments": [
+        {
+          "text": "Jewish legend, collected by Louis Ginzberg, says Melchizedek was really Shem, the son of Noah.",
+          "tier": "tradition",
+          "cite": "Ginzberg, Legends of the Jews vol. 1, The War of the Kings"
+        }
+      ],
+      "beat": 4
+    },
+    {
+      "id": 12,
+      "refs": [],
+      "narration": "In Ginzberg's legend, a man who lived through the Flood comes out to greet Abram.",
+      "image_prompt": "Handing over a loaf, {MELCHIZEDEK} on the left, {ABRAM} on the right the first man holds out a round flat loaf with both hands, the second man reaches out with both hands to receive it, their faces close and solemn, {KINGS_DALE}, golden grass softly blurred behind. Medium close-up, warm low sunlight from the side",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "In Ginzberg's legend, a man who lived through the Flood comes out to greet Abram.",
+          "tier": "tradition",
+          "cite": "Ginzberg, Legends of the Jews vol. 1, The War of the Kings"
+        }
+      ],
+      "beat": 4,
+      "seed": 2246
+    },
+    {
+      "id": 13,
+      "refs": [],
+      "narration": "The first-century Jewish historian Josephus writes that Melchizedek was a powerful Canaanite, the first priest of God in that place.",
+      "image_prompt": "Seated, bent over a desk, {JOSEPHUS} in the foreground, sharp and large seated at a wooden writing desk, right hand holding the reed pen over a blank unrolled parchment, left hand resting flat on the desk, a small study with plain plastered walls, rolled scrolls stacked in wooden cubbies, a small clay oil lamp burning in a wall niche. Medium shot, warm flickering glow of the clay oil lamp, deep shadows",
+      "segments": [
+        {
+          "text": "The first-century Jewish historian Josephus writes that Melchizedek was a powerful Canaanite, the first priest of God in that place.",
+          "tier": "tradition",
+          "cite": "Josephus, Wars 6.10.1"
+        }
+      ],
+      "beat": 5,
+      "era": "first_century"
+    },
+    {
+      "id": 14,
+      "refs": [],
+      "narration": "Josephus says this righteous king first built a temple there. And Josephus adds that Salem was later called Jerusalem.",
+      "image_prompt": "Standing with hand on stone, {MELCHIZEDEK} in the foreground, clearly the focus resting his right hand on a large plain dressed stone of a simple half-built shrine, while a few workers in plain undyed tunics lift blocks small and blurred in the background, {SALEM}, the terrace at the top of the town. Low-angle shot, bright clear morning sun, crisp shadows on pale stone",
+      "segments": [
+        {
+          "text": "Josephus says this righteous king first built a temple there.",
+          "tier": "tradition",
+          "cite": "Josephus, Wars 6.10.1"
+        },
+        {
+          "text": "And Josephus adds that Salem was later called Jerusalem.",
+          "tier": "tradition",
+          "cite": "Josephus, Antiquities 1.10.2"
+        }
+      ],
+      "beat": 5
+    },
+    {
+      "id": 15,
+      "refs": [],
+      "narration": "Josephus even says Melchizedek fed Abram's whole army, like a generous host.",
+      "image_prompt": "Walking among seated men, {MELCHIZEDEK} in the foreground handing out loaves, {ABRAM} standing beside him the first man passes round loaves from a basket to tired men in plain tan robes seated on the ground, small and soft in the background; the second man stands watching with arms folded, {KINGS_DALE}, spears stacked upright in the grass. Wide shot, soft amber early evening light",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Josephus even says Melchizedek fed Abram's whole army, like a generous host.",
+          "tier": "tradition",
+          "cite": "Josephus, Antiquities 1.10.2"
+        }
+      ],
+      "beat": 5,
+      "seed": 1249
+    },
+    {
+      "id": 16,
+      "refs": [],
+      "narration": "The Book of Jasher, a medieval Hebrew retelling, tells the same scene its own way.",
+      "image_prompt": "Leading a procession out, {MELCHIZEDEK} at the front of a small procession walking out through the open wooden gate, followed by about eight men in plain grey tunics carrying bread baskets and clay wine jars on their shoulders, {SALEM}, its rough stone walls and gate. High-angle shot, bright mid-afternoon sun",
+      "segments": [
+        {
+          "text": "The Book of Jasher, a medieval Hebrew retelling, tells the same scene its own way.",
+          "tier": "tradition",
+          "cite": "Book of Jasher 16:11-12"
+        }
+      ],
+      "beat": 6
+    },
+    {
+      "id": 17,
+      "refs": [],
+      "narration": "Jasher calls him Adonizedek, king of Jerusalem, coming out with bread and wine.",
+      "image_prompt": "Clasping forearms in greeting, {MELCHIZEDEK} on the left, {ABRAM} on the right the two men grip each other's right forearms in greeting, left hands at their sides, face to face, {KINGS_DALE}, the dusty track between them. Medium shot, warm golden afternoon light",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "Jasher calls him Adonizedek, king of Jerusalem, coming out with bread and wine.",
+          "tier": "tradition",
+          "cite": "Book of Jasher 16:11-12"
+        }
+      ],
+      "beat": 6,
+      "seed": 2251
+    },
+    {
+      "id": 18,
+      "refs": [],
+      "narration": "And Jasher claims this king was Shem as well.",
+      "image_prompt": "Standing in profile, {MELCHIZEDEK} seen in profile, filling much of the frame looking back toward distant mountains, hands folded in his sleeves, beard lifted by the wind, rocky hills and far blue mountains softly blurred. Medium close-up, low sunset light rimming his face and beard",
+      "segments": [
+        {
+          "text": "And Jasher claims this king was Shem as well.",
+          "tier": "tradition",
+          "cite": "Book of Jasher 16:11-12"
+        }
+      ],
+      "beat": 6
+    },
+    {
+      "id": 19,
+      "refs": [],
+      "narration": "Three ancient guesses. But what does the Bible itself actually say?",
+      "image_prompt": "Standing beside the altar, {MELCHIZEDEK} as a dark outline standing alone beside the stone altar, head lifted, a thin line of smoke rising beside him, {SALEM}, the terrace at the top of the town. Silhouette shot, blazing red-orange sunset behind him",
+      "segments": [
+        {
+          "text": "Three ancient guesses. But what does the Bible itself actually say?",
+          "tier": "drama"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 20,
+      "refs": [
+        "Genesis 14:18",
+        "Genesis 14:19",
+        "Genesis 14:20"
+      ],
+      "narration": "Genesis gives him no father, no family line, no birth and no death.",
+      "image_prompt": "Resting on a flat rock, three round flat loaves and a clay wine jug lying on a broad flat stone, a few crumbs scattered beside them, no people in the frame, dry golden grass around the stone. Top-down shot, soft late-day light, gentle shadows",
+      "segments": [
+        {
+          "text": "Genesis gives him no father, no family line, no birth and no death.",
+          "tier": "scripture",
+          "ref": "Genesis 14:18-20"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 21,
+      "refs": [
+        "Hebrews 7:3"
+      ],
+      "narration": "Hebrews points to that silence: “Without father, without mother, without descent.”",
+      "image_prompt": "Walking alone across a plain, {MELCHIZEDEK} as a small figure in the middle distance walking alone across a wide empty plain toward the horizon, no one else anywhere, a vast empty plain of dry grass under a huge open sky. Wide shot, hazy early evening light, long shadow trailing behind him",
+      "quote": {
+        "text": "Without father, without mother, without descent",
+        "ref": "Hebrews 7:3",
+        "translation": "KJV"
+      },
+      "segments": [
+        {
+          "text": "Hebrews points to that silence: “Without father, without mother, without descent.”",
+          "tier": "scripture",
+          "ref": "Hebrews 7:3"
+        }
+      ],
+      "beat": 7
+    },
+    {
+      "id": 22,
+      "refs": [
+        "Genesis 14:18"
+      ],
+      "narration": "Yet here he is, serving the most high God in Canaan, long before Moses is even born.",
+      "image_prompt": "Standing with arms raised, {MELCHIZEDEK} in the foreground, sharp and large standing before the plain stone altar with both arms raised in prayer, palms open, smoke rising from the altar, {SALEM}, the terrace at the top of the town. Medium shot, clear golden dawn light",
+      "segments": [
+        {
+          "text": "Yet here he is, serving the most high God in Canaan, long before Moses is even born.",
+          "tier": "scripture",
+          "ref": "Genesis 14:18"
+        }
+      ],
+      "beat": 8
+    },
+    {
+      "id": 23,
+      "refs": [
+        "Psalms 110:4"
+      ],
+      "narration": "Centuries later, a psalm records the LORD swearing an oath: the promised king will be a priest forever, after the order of Melchizedek.",
+      "image_prompt": "Standing, looking upward, {MELCHIZEDEK} standing on the terrace standing still with his face turned up toward the sky, hands folded in his sleeves, {SALEM}, the altar beside him, a vast star-filled night sky above. Low-angle shot, deep blue night, bright stars, faint glow of embers on the altar",
+      "segments": [
+        {
+          "text": "Centuries later, a psalm records the LORD swearing an oath: the promised king will be a priest forever, after the order of Melchizedek.",
+          "tier": "scripture",
+          "ref": "Psalms 110:4"
+        }
+      ],
+      "beat": 8
+    },
+    {
+      "id": 24,
+      "refs": [
+        "Genesis 14:18"
+      ],
+      "narration": "So who was Melchizedek? Shem, a Canaanite king, or something more? The Bible never says. It leaves him at the story's edge, holding out bread and wine.",
+      "image_prompt": "Standing, arms held forward, {MELCHIZEDEK} alone, large in the frame left hand holding a round flat loaf, right hand holding a clay wine cup, both offered gently forward, no one else in sight, the edge of {KINGS_DALE}, the valley falling away behind him. Medium close-up, last warm light of sunset, sky fading to violet",
+      "takes": 3,
+      "segments": [
+        {
+          "text": "So who was Melchizedek? Shem, a Canaanite king, or something more? The Bible never says.",
+          "tier": "drama"
+        },
+        {
+          "text": "It leaves him at the story's edge, holding out bread and wine.",
+          "tier": "drama"
+        }
+      ],
+      "beat": 8,
+      "seed": 1258
+    }
+  ],
+  "series": "questions",
+  "passage": "Genesis 14:17-24; Psalms 110:4; Hebrews 7:1-3",
+  "research": "stories/questions/melchizedek",
+  "era": "patriarchs",
+  "sources_used": [
+    {
+      "tier": "tradition",
+      "cite": "Ginzberg, Legends of the Jews vol. 1, The War of the Kings"
+    },
+    {
+      "tier": "tradition",
+      "cite": "Josephus, Wars 6.10.1"
+    },
+    {
+      "tier": "tradition",
+      "cite": "Josephus, Antiquities 1.10.2"
+    },
+    {
+      "tier": "tradition",
+      "cite": "Book of Jasher 16:11-12"
+    }
+  ],
+  "open_loops": [
+    {
+      "question": "Who was Melchizedek?",
+      "opened_scene": 1,
+      "answered_scene": 24
+    },
+    {
+      "question": "Was Melchizedek really Shem, the son of Noah?",
+      "opened_scene": 11,
+      "answered_scene": 20
+    }
+  ],
+  "angle_type": "real_question",
+  "hook": "He appears out of nowhere with bread and wine, blesses Abraham, takes a tenth of everything, and then vanishes from Genesis forever."
+}

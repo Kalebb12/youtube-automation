@@ -211,8 +211,10 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     out = os.path.join(story_dir, f"{sid}.mp4")
     cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-r", str(FPS),
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", out]
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
+            "-f", "mp4", out + ".part"]
     run(cmd)
+    os.replace(out + ".part", out)     # only a finished file gets the real name
     shutil.rmtree(work, ignore_errors=True)
     print(f"  -> {out}  ({total:.1f}s)")
 
