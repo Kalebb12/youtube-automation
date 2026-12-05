@@ -20,3 +20,25 @@ scenes/dataset-metadata.json
 kaggle.json
 .env
 .kaggle_cache/
+
+# Character portrait takes (approved portraits in refs/<channel>/ ARE committed)
+refs/*/takes/
+
+# Source library: downloads and index are rebuilt by `python library.py build`
+# (library/sources.json and library/notes/ ARE committed)
+library/raw/
+library/library.db
+library/library.db.tmp
+
+# Personal channel content - kept on your machine, never published.
+# A new clone starts from channels/example.json (copy it to channels/<your-channel>.json) and .env.example.
+channels/*.json
+!channels/example.json
+scenes/
+stories/
+ideas/
+examples/
+refs/
+library/notes/*
+!library/notes/README.md
+CLAUDE.md

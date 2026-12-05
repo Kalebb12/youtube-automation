@@ -12,6 +12,17 @@ FORMATS = ("short", "long")
 CHAR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 STORY_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+# Ambient effects the video adds inside a scene (motion.py): type -> what it is for (fed to the drafter)
+EFFECTS = {
+    "sway": "trees, palms, grass, crops, reeds: a slow side-to-side sway",
+    "wave": "loose cloth not worn by anyone - banners, flags, sails, tent flaps, curtains: a ripple",
+    "water": "water surfaces - a river, sea, well water, a pool: ripples and a shimmer of light",
+    "fire": "fire - flames, a torch, a campfire, a lamp, an altar fire, a furnace: flicker and heat haze",
+    "smoke": "smoke, mist, dust clouds, incense: a slow drifting haze",
+    "drift": "clouds in the sky: a slow sideways drift",
+    "glow": "a light source or beam - sunbeams, a glowing lamp, a bright window: a slow pulse of light",
+}
+MAX_EFFECTS = 2
 
 
 def load_dotenv(path=os.path.join(HERE, ".env")):
@@ -74,10 +85,163 @@ def story_voice(story, channel):
     return v.get("engine", "kokoro"), vid, float(v.get("speed", 1.0)), lang
 
 
+# ---------- Names for the voice: which need a "pronounce" entry, and the drafters' respellings ----------
+DICT_FILES = ["/usr/share/dict/words", "/usr/share/dict/american-english", "/usr/share/dict/british-english"]
+_dict = None
+def english_words():
+    """Lower-cased dictionary words, or None when the system has no word list."""
+    global _dict
+    if _dict is None:
+        _dict = set()
+        for f in DICT_FILES:
+            if os.path.exists(f):
+                _dict |= {w.strip().lower() for w in open(f, encoding="utf-8", errors="ignore")}
+    return _dict or None
+
+
+def unchecked_names(story, pronounce):
+    """Capitalised words that aren't English dictionary words and aren't in "pronounce" yet:
+    espeak would only be guessing at them. {name: first scene id}."""
+    words = english_words()
+    if words is None:
+        return {}
+    known = {w.lower() for w in pronounce}
+    found = {}
+    for s in story["scenes"]:
+        for w in re.findall(r"[A-Z][A-Za-z]+(?:-[A-Z][A-Za-z]+)*", s.get("narration", "")):
+            lw = w.lower()
+            if lw in known or lw in words or any(lw.endswith(e) and lw[:-len(e)] in words for e in ("s", "es")):
+                continue
+            found.setdefault(w, s["id"])
+    return found
+
+
+# What the LLM drafters return for names (script.py and the story engine): plain-English respellings.
+# Lower case on purpose: Kokoro spells out capitals letter by letter ("POO-rah" -> "P. O. O. rah").
+PRONOUNCE_SCHEMA = {"type": "array", "description": "how the narrator says every unusual name in the narration",
+                    "items": {"type": "object", "properties": {
+                        "name": {"type": "string", "description": "the name exactly as written in the narration"},
+                        "say": {"type": "string", "description": "plain-English respelling: lower-case syllables "
+                                                                 "joined by hyphens, e.g. poo-rah"}},
+                        "required": ["name", "say"]}}
+PRONOUNCE_RULE = ("pronounce: for EVERY name in the narration that isn't an everyday English word (people, places, "
+                  "peoples, books and writers - e.g. Phurah, Harod, Midianites, Josephus), say how an English "
+                  "narrator should pronounce it as a plain-English respelling: lower-case syllables joined by "
+                  "hyphens, spelled the way an English reader would sound them out (Phurah -> poo-rah, Harod -> "
+                  "hay-rod, Joash -> joe-ash, Midianites -> mid-ee-uh-nights). Spell the SOUND, not the letters: an "
+                  "ending said like 'nights' is written -nights, never -ites (which is read 'its'). No capitals, "
+                  "no accents, no IPA. "
+                  "The narration itself keeps the normal spelling.")
+RESPELLING = re.compile(r"^[a-z]+(?:[-' ][a-z]+)*$")
+
+
+def to_pronounce(raw, story, channel):
+    """The drafter's [{name, say}] -> the story's {"Name": "respelling"}: only names the voice doesn't know
+    (not dictionary words, which espeak already says well, and never over the channel's own human-checked
+    entries)."""
+    unknown = {w.lower() for w in unchecked_names(story, channel.get("pronounce", {}))}
+    out = {}
+    for x in raw or []:
+        name, say = " ".join(str(x.get("name", "")).split()), " ".join(str(x.get("say", "")).split())
+        if name and say and name.lower() in unknown:
+            out[name] = say
+    return out
+
+
+def pronounce_problems(story, channel):
+    """Drafter errors: a name the voice would stop on (no respelling), or a respelling Kokoro can't read."""
+    errs = []
+    for name, say in (story.get("pronounce") or {}).items():
+        if not RESPELLING.match(say):
+            errs.append(f"pronounce \"{name}\": \"{say}\" isn't a plain respelling - lower-case English syllables "
+                        f"joined by hyphens only (e.g. \"poo-rah\"), no capitals, accents or IPA")
+    missing = unchecked_names(story, {**channel.get("pronounce", {}), **(story.get("pronounce") or {})})
+    if missing:
+        errs.append("pronounce: give a respelling for every unusual name - missing: "
+                    + ", ".join(f"{w} (scene {sid})" for w, sid in missing.items()))
+    return errs
+
+
+# ---------- Characters: "NAME": "description" (v1) or {"desc": "...", "refs": ["characters/x/front.png"]} ----------
+def char_desc(value):
+    """A character's visual description, whichever form the story uses."""
+    return value.get("desc", "") if isinstance(value, dict) else value
+
+
+def char_texts(story):
+    """{NAME: description} for every character (both forms)."""
+    return {k: char_desc(v) for k, v in (story.get("characters") or {}).items()}
+
+
 # ---------- Story validation ----------
 def _norm(text):
     """Lower-case words only - for comparing quotes regardless of punctuation/spacing."""
     return " ".join(re.findall(r"[a-z0-9']+", text.lower().replace("’", "'")))
+
+
+def playlist_of(channel, pid):
+    """The profile's playlist entry with this id, or None (no id / unknown id)."""
+    return next((p for p in channel.get("playlists") or [] if p.get("id") == pid), None) if pid else None
+
+
+def playlist_for_type(channel, angle_type):
+    """The playlist an angle type always belongs to (a playlist's 'angle_types'), or None."""
+    return next((p for p in channel.get("playlists") or [] if angle_type in (p.get("angle_types") or [])), None)
+
+
+def story_cta(channel, playlist=None):
+    """The closing call to action: the playlist's own 'cta' if it has one, else the profile's ending.cta."""
+    pl = playlist_of(channel, playlist)
+    return ((pl or {}).get("cta") or (channel.get("ending") or {}).get("cta") or "").strip()
+
+
+def ending_rules(channel, playlist=None):
+    """The profile's 'ending' block as prompt lines: how the last scene closes. The call to action
+    (story_cta) is not written by the model; add_cta() appends it word for word."""
+    end = channel.get("ending") or {}
+    lines = [f"ENDING: {r}" for r in end.get("rules", [])]
+    pl = playlist_of(channel, playlist)
+    if pl:
+        lines.append(f"PLAYLIST: this episode is part of the series \"{pl['title']}\" ({pl.get('desc', '')}). "
+                     f"Tell it so it fits the series, and make the closing words leave the viewer wanting the next one.")
+    cta = story_cta(channel, playlist)
+    if cta:
+        lines.append(f"ENDING: Don't write a subscribe / follow line; \"{cta}\" is added after your last "
+                     f"line automatically, so your last line must lead into it naturally.")
+    return lines
+
+
+def add_cta(story, channel, tier=None):
+    """Append the call to action (story_cta: the story's playlist's, else the profile's) to the last scene's
+    narration (and, for engine stories, as a final segment of tier `tier`). Does nothing if there is none
+    or the story already ends with it."""
+    cta = story_cta(channel, story.get("playlist"))
+    if not cta or not story.get("scenes"):
+        return story
+    last = story["scenes"][-1]
+    if _norm(last.get("narration", "")).endswith(_norm(cta)):
+        return story
+    last["narration"] = (last.get("narration", "").rstrip() + " " + cta).strip()
+    if isinstance(last.get("segments"), list):
+        last["segments"].append({"text": cta, "tier": tier or "outro"})
+    return story
+
+
+def segment_problems(scene, where):
+    """Shape of a scene's "segments" (story engine): [{"text", "tier", "ref"?, "cite"?}], and the
+    narration must be exactly the segments read in order. What each tier may say: checks.py."""
+    segs, errs = scene["segments"], []
+    if not isinstance(segs, list) or not segs:
+        return [f"{where}: 'segments' must be a non-empty list"]
+    for i, g in enumerate(segs, 1):
+        if not (isinstance(g, dict) and isinstance(g.get("text"), str) and g["text"].strip()
+                and isinstance(g.get("tier"), str) and g["tier"].strip()):
+            errs.append(f"{where}: segment {i} needs non-empty 'text' and 'tier'")
+        elif set(g) - {"text", "tier", "ref", "cite"}:
+            errs.append(f"{where}: segment {i} has unknown key(s) {sorted(set(g) - {'text', 'tier', 'ref', 'cite'})}")
+    if not errs and " ".join(" ".join(g["text"] for g in segs).split()) != " ".join(str(scene.get("narration", "")).split()):
+        errs.append(f"{where}: narration must be the segments' text joined in order (edit both together)")
+    return errs
 
 
 def validate_story(story, source_text=None):
@@ -104,14 +268,35 @@ def validate_story(story, source_text=None):
         errs.append(f"'format' must be one of {FORMATS}")
 
     chars = story["characters"]
-    for name, desc in chars.items():
+    for name, val in chars.items():
         if not CHAR_NAME.match(name):
             errs.append(f"character name '{name}' must be UPPER_SNAKE_CASE")
+        desc = char_desc(val)
         if not isinstance(desc, str) or not desc.strip():
-            errs.append(f"character '{name}' needs a visual description")
+            errs.append(f"character '{name}' needs a visual description (a string, or {{\"desc\": ...}})")
+        if isinstance(val, dict):
+            extra = set(val) - {"desc", "refs"}
+            if extra:
+                errs.append(f"character '{name}': unknown key(s) {sorted(extra)} (allowed: desc, refs)")
+            if not (isinstance(val.get("refs", []), list) and all(isinstance(r, str) for r in val.get("refs", []))):
+                errs.append(f"character '{name}': 'refs' must be a list of image paths")
+    places = story.get("places", {})
+    if not isinstance(places, dict):
+        errs.append("'places' must be an object of NAME: description")
+        places = {}
+    for name, desc in places.items():
+        if not CHAR_NAME.match(name):
+            errs.append(f"place name '{name}' must be UPPER_SNAKE_CASE")
+        if not isinstance(desc, str) or not desc.strip():
+            errs.append(f"place '{name}' needs a visual description")
+        if name in chars:
+            errs.append(f"'{name}' is both a character and a place - rename one")
 
     if not story["scenes"]:
         errs.append("'scenes' is empty")
+    if story.get("playlist") and not playlist_of(channel, story["playlist"]):
+        errs.append(f"playlist '{story['playlist']}' isn't in the channel's playlists "
+                    f"({', '.join(p['id'] for p in channel.get('playlists') or []) or 'none'})")
     ids, quotes = set(), 0
     allowed_tr = [t.upper() for t in channel.get("quote_translations", [])]
     for n, s in enumerate(story["scenes"], 1):
@@ -129,18 +314,41 @@ def validate_story(story, source_text=None):
             if not isinstance(s.get(k), str) or not s[k].strip():
                 errs.append(f"{where}: '{k}' is missing or empty")
         if not isinstance(s.get("refs", []), list):
-            errs.append(f"{where}: 'refs' must be a list")
+            errs.append(f"{where}: 'refs' must be a list (source references, e.g. \"Genesis 37:3\")")
+        if not (isinstance(s.get("image_refs", []), list) and all(isinstance(r, str) for r in s.get("image_refs", []))):
+            errs.append(f"{where}: 'image_refs' must be a list of image paths")
+        if "segments" in s:
+            errs += segment_problems(s, where)
+        if "beat" in s and not isinstance(s["beat"], int):
+            errs.append(f"{where}: 'beat' must be an integer (the beat number in beats.json)")
+        if "era" in s and not (isinstance(s["era"], str) and s["era"].strip()):
+            errs.append(f"{where}: 'era' must be a non-empty string")
         if "negative" in s and not isinstance(s["negative"], str):
             errs.append(f"{where}: 'negative' must be a string")
         if "seed" in s and not isinstance(s["seed"], int):
-            errs.append(f"{where}: 'seed' must be an integer")
+            errs.append(f"{where}: 'seed' must be an integer - leave it out for the default (1234 + id)")
+        if "takes" in s and not (isinstance(s["takes"], int) and 1 <= s["takes"] <= 6):
+            errs.append(f"{where}: 'takes' must be an integer 1-6")
         if isinstance(s.get("narration"), str) and PLACEHOLDER.search(s["narration"]):
             errs.append(f"{where}: narration contains a {{PLACEHOLDER}} - those are for image prompts only")
         for ph in PLACEHOLDER.findall(s.get("image_prompt") or ""):
-            if ph not in chars:
-                errs.append(f"{where}: image_prompt uses {{{ph}}} but no such character is defined")
+            if ph not in chars and ph not in places:
+                errs.append(f"{where}: image_prompt uses {{{ph}}} but no such character or place is defined")
 
         q = s.get("quote")
+        # Words in quotation marks are presented as the source's own words, so they must be a
+        # recorded (and therefore checked) quote - a paraphrase in quote marks misquotes the source.
+        qtext = _norm(q["text"]) if isinstance(q, dict) and isinstance(q.get("text"), str) else ""
+        # “double”, "straight" and ‘single’ quotes (’ alone is usually an apostrophe, so it only
+        # closes a quote that ‘ opened and that ends at punctuation or a space)
+        spans = re.findall(r"“([^”]+)”|\"([^\"]+)\"|‘(.+?)’(?=[\s.,;:!?)]|$)", s.get("narration") or "")
+        for span in spans:
+            span = (next(x for x in span if x),) * 2
+            said = _norm(span[0] or span[1])
+            if said and not (qtext and (said in qtext or qtext in said)):
+                errs.append(f"{where}: narration has words in quotation marks that aren't a recorded "
+                            f"quote (\"{(span[0] or span[1])[:60]}\") - quote the source exactly and "
+                            f"fill 'quote', or paraphrase WITHOUT quotation marks")
         if q is None:
             continue
         quotes += 1
@@ -158,6 +366,13 @@ def validate_story(story, source_text=None):
             errs.append(f"{where}: quoted text must be inside quotation marks in the narration")
         if source_text is not None and _norm(q["text"]) not in _norm(source_text):
             errs.append(f"{where}: quote is not word-for-word from the source passage: \"{q['text']}\"")
+    for k in ("series", "passage", "era", "research"):
+        if k in story and not (isinstance(story[k], str) and story[k].strip()):
+            errs.append(f"'{k}' must be a non-empty string")
+    su = story.get("sources_used", [])
+    if not (isinstance(su, list) and all(isinstance(x, dict) and isinstance(x.get("tier"), str)
+                                         and isinstance(x.get("cite"), str) and x["cite"].strip() for x in su)):
+        errs.append("'sources_used' must be a list of {\"tier\": ..., \"cite\": ...}")
     if "image_model" in story and story["image_model"] not in IMAGE_MODELS:
         errs.append(f"'image_model' must be one of {IMAGE_MODELS}")
     if channel.get("image_model", "sdxl") not in IMAGE_MODELS:
@@ -165,7 +380,8 @@ def validate_story(story, source_text=None):
     mo = story.get("motion")
     if mo is not None:
         known = {"parallax": bool, "strength": (int, float), "zoom": (int, float), "transition": str,
-                 "transition_s": (int, float), "fade_in": (int, float), "fade_out": (int, float)}
+                 "transition_s": (int, float), "fade_in": (int, float), "fade_out": (int, float),
+                 "effects": bool}
         if not isinstance(mo, dict):
             errs.append("'motion' must be an object")
         else:
@@ -177,6 +393,8 @@ def validate_story(story, source_text=None):
     for sc in story["scenes"]:
         if isinstance(sc, dict) and sc.get("move") not in (None, "zoom_in", "zoom_out", "pan_left", "pan_right"):
             errs.append(f"scene {sc.get('id')}: 'move' must be zoom_in, zoom_out, pan_left or pan_right")
+        if isinstance(sc, dict) and "effects" in sc:
+            errs += effect_problems(sc)
     m = story.get("music")
     if m is not None:
         if not isinstance(m, dict):
@@ -206,6 +424,25 @@ MODEL_RULES = {
     "flux2-klein": {"max_chars": 2, "char_max_tokens": 40, "clip_window": False, "negatives": False},
 }
 CHAR_MAX_TOKENS = MODEL_RULES["sdxl"]["char_max_tokens"]
+# Shots image models often get wrong, and how to write them (sent with every draft). Shots like
+# these are flagged "difficult" and rendered DIFFICULT_TAKES times so a human can pick (pick.py).
+HARD_SHOTS = [
+    "People INSIDE something (fire, water, smoke, a pit, a cave, a furnace): describe the inside and "
+    "fill the frame with it (\"flames on every side, rising around their legs and bodies\"). Never "
+    "use a place whose description is the OUTSIDE of that thing - the model will draw the outside "
+    "with the people standing in front of it. Give the inside its own places entry if it recurs.",
+    "More than two people where the number matters: say the exact number and tell them apart by a "
+    "named colour each. Leave out extras (guards, servants) unless the moment needs them; if kept, "
+    "make them look nothing like the named people (armour, spears) and put them at the frame's edge.",
+    "Something seen THROUGH an opening (a door, a window, a furnace mouth): the model often puts the "
+    "subject outside the opening instead. Prefer a shot from inside.",
+    "Hands doing something precise, or people touching (binding, embracing, holding a small object). "
+    "A character whose description holds a prop (a staff, a crook) AND gestures in the shot often gets a "
+    "third hand: say which hand does what (\"right arm stretched out, left hand gripping the crook\").",
+    "Light sources and objects in old settings: name the period item exactly (\"a small clay oil lamp in "
+    "a wall niche\", \"a burning torch\"). A bare \"lamp\" or \"light\" can come out as a modern bulb.",
+]
+DIFFICULT_TAKES = 3
 FLUX_MAX_WORDS = 300         # FLUX.2 reads 512 tokens; keep well inside it
 NOT_DRAWABLE = ("thinking", "thinks", "remembers", "remembering", "realizes", "realising", "realizing",
                 "decides", "plans", "planning", "intends", "hopes", "wonders", "feels", "imagines",
@@ -222,9 +459,79 @@ def full_negative(scene, story, channel):
     return f"{neg}, {scene['negative']}" if scene.get("negative") else neg
 
 
+def effect_problems(scene):
+    """Schema of a scene's "effects": [{"type", "target", "strength"?}]."""
+    where, fx = f"scene {scene.get('id')}", scene.get("effects")
+    if not isinstance(fx, list):
+        return [f"{where}: 'effects' must be a list"]
+    errs = []
+    if len(fx) > MAX_EFFECTS + 1:
+        errs.append(f"{where}: at most {MAX_EFFECTS + 1} effects")
+    for e in fx:
+        if not isinstance(e, dict) or e.get("type") not in EFFECTS:
+            errs.append(f"{where}: each effect needs a 'type' from {', '.join(EFFECTS)}")
+        elif not (isinstance(e.get("target"), str) and e["target"].strip() and len(e["target"].split()) <= 5):
+            errs.append(f"{where}: effect '{e['type']}' needs a 'target' - a short noun phrase (\"campfire\")")
+        elif set(e) - {"type", "target", "strength"}:
+            errs.append(f"{where}: effect has unknown key(s) {sorted(set(e) - {'type', 'target', 'strength'})}")
+        elif "strength" in e and not (isinstance(e["strength"], (int, float)) and not isinstance(e["strength"], bool)
+                                      and 0 <= e["strength"] <= 3):
+            errs.append(f"{where}: effect 'strength' must be a number 0-3 (1 = default)")
+    return errs
+
+
+def _stem(word):
+    word = word.lower()
+    for suf in ("es", "s"):
+        if len(word) > 4 and word.endswith(suf):
+            return word[:-len(suf)]
+    return word
+
+
+def effect_target_problems(story):
+    """An effect's target must be something the prompt actually draws: the segmenter looks for it
+    by name, so a target the picture doesn't have animates whatever looks closest."""
+    errs = []
+    for s in story.get("scenes", []):
+        prompt = filled_prompt(s, story).lower()
+        for e in s.get("effects") or []:
+            words = [_stem(w) for w in re.findall(r"[a-zA-Z]+", str(e.get("target", ""))) if len(w) > 2]
+            if words and not any(w in prompt for w in words):
+                errs.append(f"scene {s.get('id')}: effect target \"{e['target']}\" isn't in the image prompt - "
+                            f"use the shot's own word for a thing it shows, or drop the effect")
+    return errs
+
+
 def image_model(story, channel):
     """The image model for a story: story override, else the channel profile, else sdxl."""
     return story.get("image_model") or channel.get("image_model", "sdxl")
+
+
+def _spoken(name):
+    return name.replace("_", " ").title()
+
+
+def name_key(word, names):
+    """The placeholder name that a plain-word name ("David", "Goliath") refers to."""
+    return next((n for n in names if _spoken(n) == word or _spoken(n.split("_")[0]) == word), word.upper())
+
+
+def bare_names(prompt, characters, places=()):
+    """Character/place names written as ordinary words ("David", "Palace Hall") outside their {NAME}
+    placeholders. Characters also match on their first word ("Goliath" for GOLIATH_FALLEN,
+    "Reuben" for REUBEN_OLD) unless it is an ordinary word ("NEW_KING" is not "New")."""
+    text = PLACEHOLDER.sub(" ", prompt)
+    words = {_spoken(n) for n in (*characters, *places)}
+    words |= {_spoken(n.split("_")[0]) for n in characters
+              if "_" in n and n.split("_")[0] not in GENERIC_WORDS and len(n.split("_")[0]) > 2}
+    return sorted(w for w in words if re.search(rf"\b{re.escape(w)}\b", text))
+
+
+# First words of multi-word character names that are ordinary words, not names
+GENERIC_WORDS = {"THE", "OLD", "YOUNG", "NEW", "LITTLE", "GREAT", "HIGH", "TWO", "THREE", "FOUR", "FIVE",
+                 "KING", "QUEEN", "PRINCE", "PRINCESS", "BABY", "BOY", "GIRL", "MAN", "WOMAN", "CHILD",
+                 "DARK", "PALE", "TALL", "SMALL", "BIG", "ROYAL", "HOLY", "EVIL", "FIRST", "SECOND", "LAST",
+                 "HEBREW", "EGYPTIAN", "PHARAOH", "PHARAOHS", "ROYAL"}
 
 
 def image_problems(story, channel, new_characters=None):
@@ -235,7 +542,7 @@ def image_problems(story, channel, new_characters=None):
     model = image_model(story, channel)
     rules = MODEL_RULES.get(model, MODEL_RULES["sdxl"])
     errs = []
-    chars = story.get("characters", {})
+    chars = char_texts(story)
     for name in (chars if new_characters is None else new_characters):
         if name in chars and ct.count(chars[name]) > rules["char_max_tokens"]:
             errs.append(f"character {name}: description is {ct.count(chars[name])} CLIP tokens, max "
@@ -243,7 +550,21 @@ def image_problems(story, channel, new_characters=None):
     for s in story.get("scenes", []):
         where = f"scene {s.get('id')}"
         prompt = s.get("image_prompt") or ""
-        used = PLACEHOLDER.findall(prompt)
+        used = [u for u in PLACEHOLDER.findall(prompt) if u in chars]   # places don't count
+        bare = [n for n in {**chars, **story.get("places", {})} if re.search(rf"(?<![{{\w]){re.escape(n)}(?![}}\w])", prompt)]
+        if bare:
+            errs.append(f"{where}: image prompt names {', '.join(bare)} without braces - write "
+                        f"{{{bare[0]}}} so its description is filled in")
+        written = bare_names(prompt, chars, story.get("places", {}))
+        if written:
+            errs.append(f"{where}: name {', '.join(repr(w) for w in written)} written as a plain word - use "
+                        f"{{{name_key(written[0], {**chars, **story.get('places', {})})}}} or a generic description")
+        twice = sorted({u for u in used if used.count(u) > 1})
+        if twice:
+            errs.append(f"{where}: {', '.join('{' + u + '}' for u in twice)} appears more than once in the image "
+                        f"prompt, so the description is pasted in twice - write each placeholder once, then "
+                        f"'he'/'she'/'the man'")
+        used = list(dict.fromkeys(used))
         if len(used) > rules["max_chars"]:
             errs.append(f"{where}: image shows {len(used)} named characters ({', '.join(used)}) - {model} "
                         f"blends faces past {rules['max_chars']}; describe the others generically")
@@ -264,7 +585,69 @@ def image_problems(story, channel, new_characters=None):
         nn = ct.count(full_negative(s, story, channel))
         if nn > ct.MAX_TOKENS:
             errs.append(f"{where}: negative prompt is {nn} CLIP tokens, limit {ct.MAX_TOKENS} - shorten 'avoid'")
-    return errs
+    return errs + effect_target_problems(story)
+
+
+# ---------- Character reference images (FLUX.2 klein) ----------
+REFS_DIR = os.path.join(HERE, "refs")
+REF_MODELS = ("flux2-klein",)      # models that take reference images
+
+
+# Suffixes that change a body state or clothing, not the person: those variants share the base
+# portrait. Anything else (MOSES_BABY, PHARAOH_DAUGHTER, JACOB_OLD) is its own person/age.
+SAME_PERSON_SUFFIXES = {"FALLEN", "DEAD", "ASLEEP", "SLEEPING", "BOUND", "CHAINED", "STRIPPED", "LYING",
+                        "KNEELING", "PRAYING", "WOUNDED", "WET", "RAGGED", "ARMOURED", "ARMORED", "ROBED",
+                        "CROWNED", "DISGUISED", "BARE", "BAREFOOT", "HOODED", "VEILED", "SEATED"}
+
+
+def ref_base(name, names):
+    """The character whose portrait a variant uses: GOLIATH_FALLEN -> GOLIATH, JOSEPH_STRIPPED -> JOSEPH.
+    Only for body-state/clothing suffixes; PHARAOH_DAUGHTER or MOSES_BABY keep their own portrait."""
+    parts = name.split("_")
+    for k in range(len(parts) - 1, 0, -1):
+        base = "_".join(parts[:k])
+        if base in names and all(p in SAME_PERSON_SUFFIXES for p in parts[k:]):
+            return base
+    return name
+
+
+def ref_path(channel_name, name):
+    return os.path.join(REFS_DIR, channel_name, f"{name}.png")
+
+
+def ref_info(channel_name, name):
+    """The record saved with an approved portrait ({"description", "seed"}), or None."""
+    p = ref_path(channel_name, name)[:-4] + ".json"
+    return json.load(open(p)) if os.path.exists(p) and os.path.exists(ref_path(channel_name, name)) else None
+
+
+def uses_references(story, channel):
+    return bool(story_setting(story, channel, "references", False)) and image_model(story, channel) in REF_MODELS
+
+
+def scene_refs(story, channel, scene):
+    """Portrait names for the characters seen in a scene, in prompt order (max what the model draws)."""
+    chars = story.get("characters", {})
+    out = []
+    for ph in PLACEHOLDER.findall(scene.get("image_prompt", "")):
+        if ph in chars:
+            base = ref_base(ph, chars)
+            if base not in out and ref_info(channel["name"], base):
+                out.append(base)
+    return out[:MODEL_RULES.get(image_model(story, channel), {}).get("max_chars", 2)]
+
+
+def ref_problems(story, channel):
+    """Characters without an approved portrait, or whose description changed since it was made."""
+    chars = story.get("characters", {})
+    missing, stale = [], []
+    for name in sorted({ref_base(n, chars) for n in chars}):
+        info = ref_info(channel["name"], name)
+        if not info:
+            missing.append(name)
+        elif info.get("description") != char_desc(chars[name]):
+            stale.append(name)
+    return missing, stale
 
 
 # ---------- Stories ----------
@@ -302,6 +685,23 @@ def load_story(story_dir):
 def filled_prompt(scene, story):
     """The scene part of the prompt exactly as generate.py builds it (placeholders replaced)."""
     text = scene.get("image_prompt", "")
-    for name, desc in story.get("characters", {}).items():
+    for name, desc in {**char_texts(story), **story.get("places", {})}.items():
         text = text.replace("{" + name + "}", desc)
     return text
+
+
+def scenes_to_render(story):
+    """[] = all current; None = render everything; else the scene ids that are missing or stale."""
+    d = os.path.join(IMAGES_DIR, story["story"])
+    rec = os.path.join(d, "story.json")
+    if not os.path.exists(rec):
+        return None
+    rendered = {s["id"]: s for s in json.load(open(rec))["scenes"]}
+    rstory = json.load(open(rec))
+    todo = []
+    for s in story["scenes"]:
+        old = rendered.get(s["id"])
+        if not os.path.exists(os.path.join(d, f"scene_{s['id']:02d}.png")) or not old \
+                or filled_prompt(old, rstory) != filled_prompt(s, story) or old.get("seed") != s.get("seed"):
+            todo.append(s["id"])
+    return None if len(todo) == len(story["scenes"]) else todo

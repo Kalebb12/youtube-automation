@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#drafting-script-py">Drafting (script.py)</a></li><li><a href="#images-run-kaggle-py-kaggle">Images (run_kaggle.py / Kaggle)</a></li><li><a href="#laptop-voice-py-assemble-py">Laptop (voice.py / assemble.py)</a></li></ul></nav>
@@ -35,10 +34,31 @@
 <p><strong><code>Gemini API error: 404 ... no longer available</code></strong>
 The default model was retired. <code>python script.py --list-models</code>, then <code>--model &lt;name&gt;</code> or
 <code>GEMINI_MODEL=&lt;name&gt;</code> in <code>.env</code>. (2.5-flash was retired for new users in Nov 2026; the default
-is now <code>gemini-3.8-flash</code>.)</p>
+is now <code>gemini-3.5-flash</code> - 3.8-flash was overloaded for days in Dec 2026.)</p>
 <p><strong><code>Gemini busy (503) - retrying...</code> then <code>Gemini is overloaded</code></strong>
-The free tier is often saturated. <code>script.py</code> retries for ~2 minutes. Try another <code>--model</code>,
-try later, or use <code>--provider claude</code>.</p>
+The free tier is often saturated. <code>script.py</code> retries for ~2 minutes. The story engine and
+<code>ideas.py</code> then move on by themselves to Agnes, then Groq (unless you picked <code>--provider</code>); otherwise try
+another <code>--model</code>, try later, or use <code>--provider agnes</code> or <code>--provider groq</code> (free) or
+<code>--provider claude</code>.</p>
+<p><strong><code>Agnes busy (429)</code> / <code>Agnes API error 402</code></strong>
+429: free Agnes keys have a per-minute request limit; <code>script.py</code> retries for ~2 minutes. 402: that model
+wants payment (e.g. <code>agnes-3.0-pro</code>) - use the default <code>agnes-3.0-flash</code> or another provider.</p>
+<p><strong><code>Groq busy (429)</code> / <code>Groq per-minute token limit - waiting 60s...</code></strong>
+Groq's free tier allows about 8,000 tokens a minute, and one draft with the default <code>gpt-oss-120b</code> uses
+nearly all of it (about 3,000 of prompt plus about 4,000 of the model's own reasoning). So every retry and the
+picture check wait about a minute: a Groq draft takes several minutes. That's normal. If it still fails,
+wait a few minutes or pick another model (<code>python script.py --provider groq --list-models</code>, then <code>--model</code>).</p>
+<p><strong><code>name 'David' written as a plain word</code></strong>
+The draft named a character in an image prompt without the <code>{DAVID}</code> placeholder, so the image model
+wouldn't know who that is. It's retried automatically. Groq does this often; if all three tries fail, use
+Gemini or Claude, or fix the prompt by hand.</p>
+<p><strong><code>character X: start with exact age and sex</code></strong>
+A new character's description must begin with an exact age (&quot;a man about fifty&quot;, &quot;a sixteen-year-old
+boy&quot;). Vague ages (&quot;a youth&quot;) get drawn at any age, and a boy can come out bearded.</p>
+<p><strong><code>PICTURE DOESN'T MATCH THE STORY - scene N: ...</code></strong>
+The picture check (critic pass) found a shot that contradicts its narration: roles reversed, someone
+standing who has fallen, and so on. It's retried. If doubts remain after the last try, the draft is saved and
+the doubts are listed at the end: fix those shots before approving. <code>--no-critic</code> skips the check.</p>
 <p><strong><code>Claude: no valid credentials</code></strong>
 Run <code>ant auth login</code>, or put <code>ANTHROPIC_API_KEY=...</code> in <code>.env</code>. OAuth logins expire; log in again.</p>
 <p><strong><code>attempt 1: N problem(s): ...</code> then success</strong>
@@ -79,6 +99,13 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong>FLUX.2 klein is slow</strong> - the T4 has no native bf16, so it's emulated; 4 steps keep it bearable.
 <strong><code>WARNING scene_XX.png is black</code></strong> - numeric overflow; tell Claude, the dtype may need changing.</p>
 <p><strong>Black images</strong> - fp16 VAE overflow; the pipeline uses <code>madebyollin/sdxl-vae-fp16-fix</code> for this.</p>
+<p><strong><code>CUDA out of memory ... Tried to allocate 5.22 GiB</code></strong> (with character references) - the T4 has no bf16
+memory-efficient attention, so the whole attention matrix was built at once. <code>generate.py</code> now slices it
+(log line <code>Attention: sliced</code>); if you still see this, the job ran an old <code>generate.py</code>.</p>
+<p><strong><code>NOTE ...: no portrait for X</code></strong> - references are on but that character has no approved portrait;
+it renders from text alone. <code>python refs.py make &lt;story&gt;</code>, then <code>pick</code>.</p>
+<p><strong>A character looks wrong in every scene after turning references on</strong> - the portrait is wrong (e.g. a
+beard). Fix the description (exact age first), <code>python refs.py make &lt;story&gt; --redo NAME</code>, pick again.</p>
 <h2 id="laptop-voice-py-assemble-py">Laptop (<code>voice.py</code> / <code>assemble.py</code>)<a class="anchor" href="#laptop-voice-py-assemble-py" aria-label="Link to this section">#</a></h2>
 <p><strong><code>kaggle: No such file or directory</code></strong> - run with the venv active, or call <code>.venv/bin/python</code>;
 <code>run_kaggle.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>
@@ -86,6 +113,24 @@ long and the end (the channel style) was dropped. <code>script.py</code> prevent
 <p><strong><code>NOTE: image prompts for scenes [...] changed since the images were made</code></strong> - re-render with
 <code>run_kaggle.py</code> if you want the images to match.</p>
 <p><strong><code>WARNING: Ns over target</code></strong> - the narration is longer than the channel's target; trim it.</p>
+<p><strong><code>Pronunciation - these came back sounding different</code></strong> - listen to those scenes. If a word is wrong,
+add it to the profile's <code>pronounce</code> map (IPA in slashes is the reliable fix: <code>&quot;Abimelech&quot;: &quot;/əbˈɪməlɛk/&quot;</code>)
+and run <code>voice.py</code> again. If it sounds right, ignore it (the recogniser can mishear unusual words too).</p>
+<p><strong><code>Names nobody has checked yet</code></strong> (<code>voice.py</code> exits 2, <code>make_episode.py</code> stops at narration) - the
+narration has a name that is in neither an English word list nor a <code>pronounce</code> map, so the voice would guess (it said
+&quot;Abimelech&quot; as &quot;AB-eye-mel-etch&quot;). Each is printed with espeak's guess in IPA, ready to paste. Add every one to the channel's
+<code>pronounce</code>: the correct IPA, or the name itself if the guess is right. <code>--names-ok</code> skips the gate for one run.
+Stories drafted by <code>script.py</code> already carry respellings for their names, so this mostly hits hand-written or older stories.</p>
+<p><strong>The finished Short is over 180 s</strong> (<code>assemble.py</code> prints the length) - YouTube only treats videos up to
+3 minutes as Shorts. A 398-word draft at the bible voice speed (0.95) plus crossfades came out at 190 s
+(hidden_asahel, Dec 2026). Cut a scene of drama or tradition (edit <code>narration</code> and <code>segments</code> together),
+or set <code>&quot;speed&quot;: 1.0</code> in the story, then run <code>voice.py</code> and <code>assemble.py</code> again. Aim for about 360 words.</p>
+<p><strong><code>captions: 4/6 scenes timed from the words</code></strong> - some scenes have no word timings (the narration
+changed after <code>voice.py</code> ran, or it ran with <code>--no-check</code>). Run <code>python voice.py &lt;story&gt;</code>, then assemble.</p>
+<p><strong><code>open() got an unexpected keyword argument 'metadata_errors'</code></strong> - a faster-whisper / PyAV version
+mismatch. <code>voice.py</code> avoids it by decoding audio with ffmpeg; if you see it elsewhere, that's the cause.</p>
+<p><strong><code>Kaggle cancelled the job ... Trying again in 30 min</code></strong> (<code>make_episode.py</code>) - normal on busy days;
+it retries on its own. Ctrl+C is safe: rerun later and it picks up where it is.</p>
 <p><strong><code>(no music: add tracks to music/&lt;channel&gt;/ ...)</code></strong> - the pool is empty; the video is narration
 only. <code>python music.py list</code> shows what's found where.</p>
 <p><strong><code>Music track not found</code></strong> - a story's <code>track</code> names a file that isn't in <code>music/&lt;channel&gt;/</code>,

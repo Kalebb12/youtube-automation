@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html" aria-current="page">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       
@@ -38,8 +37,8 @@
 </code></pre>
 <p>Each stage is its own script that reads and writes files, so any stage can be re-run alone.</p>
 <h2 id="design-decisions">Design decisions<a class="anchor" href="#design-decisions" aria-label="Link to this section">#</a></h2>
-<p><strong>Free by default.</strong> Images run on Kaggle's free GPU (~30 h/week), voice and video on the laptop
-CPU, drafts on Gemini's free tier. Claude is an opt-in paid alternative for drafting.</p>
+<p><strong>Free by default.</strong> Images come from the Agnes API (free for this account) or Kaggle's free GPU
+(~30 h/week), voice and video on the laptop CPU, drafts on Gemini's free tier. Claude is an opt-in paid alternative for drafting.</p>
 <p><strong>Channels are data, not code.</strong> Everything niche-specific lives in <code>channels/&lt;name&gt;.json</code>.
 <code>generate.py</code> gets each story's look from its channel; <code>voice.py</code> its voice; <code>script.py</code> its
 narrator and rules.</p>
@@ -94,6 +93,10 @@ never need the GPU. The stages warn when image prompts changed after rendering.<
 <td>stage 0: draft with Gemini/Claude, validate, retry</td>
 </tr>
 <tr>
+<td><code>library.py</code></td>
+<td>the source library: public-domain texts + your fact cards, full-text search, exact citations (used by <code>script.py research</code>)</td>
+</tr>
+<tr>
 <td><code>run_kaggle.py</code></td>
 <td>stage 1 controller: stage approved stories, upload, run, download</td>
 </tr>
@@ -119,7 +122,7 @@ never need the GPU. The stages warn when image prompts changed after rendering.<
 </tr>
 <tr>
 <td><code>motion.py</code></td>
-<td>depth parallax + camera moves, frames piped to ffmpeg</td>
+<td>depth parallax + camera moves + scene effects (CLIPSeg masks), frames piped to ffmpeg</td>
 </tr>
 <tr>
 <td><code>music.py</code></td>

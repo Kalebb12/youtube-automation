@@ -24,10 +24,9 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#settings">Settings</a></li><li><a href="#why-not-ai-video-wan-2-2">Why not AI video (Wan 2.2)?</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#settings">Settings</a></li><li><a href="#effects">Effects: fire, trees, water, sky</a></li><li><a href="#ai-video-clips-tried-dropped">AI video clips (tried, dropped)</a></li><li><a href="#wan-modal">Wan2.2 14B clips on Modal (experimental)</a></li></ul></nav>
       <article>
 <h1 id="motion-camera-moves-parallax-crossfades">Motion: camera moves, parallax, crossfades<a class="anchor" href="#motion-camera-moves-parallax-crossfades" aria-label="Link to this section">#</a></h1>
 <p>Every scene is a still image, but none of them sits still. <code>assemble.py</code> (using <code>motion.py</code>) turns
@@ -44,6 +43,8 @@ that cycle so no two neighbours match. Moves start and stop gently (smoothstep).
 <li><strong>Crossfades</strong> between scenes instead of hard cuts. Narration timing is unchanged: the next image
 starts fading in exactly at the scene boundary.</li>
 <li><strong>Fade in / fade out</strong> of the whole video.</li>
+<li><strong>Effects</strong> inside the picture: fire flickers, palms sway, banners ripple, clouds drift.
+Only the named thing moves; people never do. See <a href="#effects">Effects</a>.</li>
 </ul>
 <p>Speed: about 12 s of CPU per 5 s of video, so ~2-3 minutes for a Short (first run adds ~5 s per
 image for depth, plus the one-time model download).</p>
@@ -93,6 +94,11 @@ image for depth, plus the one-time model download).</p>
 <td><code>1.2</code></td>
 <td>Fade to black at the end (s).</td>
 </tr>
+<tr>
+<td><code>effects</code></td>
+<td><code>true</code></td>
+<td>Scene effects on. <code>false</code> = ignore every scene's <code>effects</code>.</td>
+</tr>
 </tbody>
 </table></div>
 <p>Horror uses stronger parallax (<code>1.3</code>), <code>fadeblack</code> transitions and slower fades.</p>
@@ -105,13 +111,74 @@ image for depth, plus the one-time model download).</p>
 <p>One-off from the command line:</p>
 <pre><code class="language-bash">python assemble.py fiery_furnace --strength 1.4 --transition dissolve --transition-s 1.0
 python assemble.py fiery_furnace --flat            # no parallax
+python assemble.py fiery_furnace --no-effects      # no scene effects
 </code></pre>
-<h2 id="why-not-ai-video-wan-2-2">Why not AI video (Wan 2.2)?<a class="anchor" href="#why-not-ai-video-wan-2-2" aria-label="Link to this section">#</a></h2>
-<p>We checked: Wan2.2's only model in reach (TI2V-5B) needs ~24 GB of GPU memory even with offloading,
-against the free Kaggle T4's 16 GB, and takes ~9 minutes per 5-second clip on an RTX 4090 - very
-roughly an hour or more per clip on a T4, i.e. most of a week's free GPU quota per video. The 14B
-image-to-video model is 126 GB. Depth parallax gives most of the &quot;moving shot&quot; feel for free.
-It remains a possible experiment for the hook scene only.</p>
+<h2 id="effects">Effects: fire, trees, water, sky<a class="anchor" href="#effects" aria-label="Link to this section">#</a></h2>
+<p>When the drafter writes a scene's picture, it also lists up to two things in that picture that would
+move in real life. It knows the fire is there because it wrote the prompt that put it there:</p>
+<pre><code class="language-json">{&quot;id&quot;: 12, &quot;image_prompt&quot;: &quot;... a small campfire ... palm trees ...&quot;,
+ &quot;effects&quot;: [{&quot;type&quot;: &quot;fire&quot;, &quot;target&quot;: &quot;campfire&quot;},
+             {&quot;type&quot;: &quot;sway&quot;, &quot;target&quot;: &quot;palm trees&quot;, &quot;strength&quot;: 0.7}]}
+</code></pre>
+<p>At assembly, a text segmentation model (<strong>CLIPSeg</strong>, Apache 2.0, ~140 MB ONNX, CPU, downloaded once into
+<code>models/</code>) finds the target by name and makes a soft mask, cached in <code>images/&lt;story&gt;/masks/</code>.
+Only the masked area moves, with a small, slow, procedural motion, on top of the camera move and parallax. Outside the mask the picture is exactly what it would be without effects, so the surroundings never wobble.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Type</th><th>For</th><th>Motion</th></tr></thead>
+<tbody>
+<tr><td><code>sway</code></td><td>trees, palms, grass, crops, reeds</td><td>side-to-side, rooted: the top moves, the base stays</td></tr>
+<tr><td><code>wave</code></td><td>banners, flags, sails, tent flaps, curtains (not worn clothing)</td><td>a ripple travelling across the cloth</td></tr>
+<tr><td><code>water</code></td><td>rivers, sea, pools, well water</td><td>ripples and a shimmer of light</td></tr>
+<tr><td><code>fire</code></td><td>flames, torches, lamps, campfires, furnaces</td><td>irregular flicker and heat haze</td></tr>
+<tr><td><code>smoke</code></td><td>smoke, mist, dust, incense</td><td>a slow drifting haze</td></tr>
+<tr><td><code>drift</code></td><td>clouds</td><td>a slow sideways drift</td></tr>
+<tr><td><code>glow</code></td><td>sunbeams, glowing lamps, bright windows</td><td>a slow pulse of light</td></tr>
+</tbody></table></div>
+<ul>
+<li><code>strength</code> (optional, 0-3, default 1) scales one effect. Edit the list by hand like any other scene field.</li>
+<li><strong>Checked before rendering:</strong> each target must be a word the image prompt uses (the drafter retries
+otherwise). A target the segmenter can't find in the finished picture is skipped with a note, rather than
+animating the wrong thing.</li>
+<li><strong>Good targets</strong> are scenery: sky, clouds, trees, grass, water, fire. Clothing on a person isn't found
+reliably and would warp the body, so the drafter never targets people.</li>
+<li>Cost: about 1-3 s per image for the mask, and rendering is ~50% slower on scenes that have effects.</li>
+</ul>
+<p>Check what will move, and preview one scene without assembling the whole video:</p>
+<pre><code class="language-bash">python motion.py masks joseph_part3            # red overlay per effect -> images/joseph_part3/masks/check_*.jpg
+python motion.py preview joseph_part3 12       # -> images/joseph_part3/preview_12.mp4 (6 s)
+</code></pre>
+<p>Stories drafted before effects existed have none; add <code>&quot;effects&quot;</code> to a scene by hand to try it.</p>
+<h2 id="ai-video-clips-tried-dropped">AI video clips (tried, dropped)<a class="anchor" href="#ai-video-clips-tried-dropped" aria-label="Link to this section">#</a></h2>
+<p>In November 2026 we built and ran real AI video for every scene: <strong>Wan2.2 TI2V-5B</strong> (Apache 2.0,
+image-to-video) on Kaggle, a 3.3-second clip per image with the camera move on top. It worked - style kept,
+faces stable, no black frames - but it wasn't worth it:</p>
+<ul>
+<li><strong>Cost:</strong> 10 minutes of GPU per clip even on T4 x2 (two at once): six clips took 33.5 minutes, so about
+45 minutes of the ~30 h weekly quota per Short instead of ~10.</li>
+<li><strong>Result:</strong> the motion a 5B model makes on a free T4 is subtle (dust, cloth, a small gesture), and 3.3 s
+has to stretch over 9-11 s scenes by playing forward and back. Next to depth parallax it added little.</li>
+<li><strong>Memory:</strong> it used 13.9 of the T4's 15 GB, so longer or sharper clips weren't possible.</li>
+</ul>
+<p>The whole feature (<code>run_kaggle.py --animate</code>, <code>kaggle_video/animate.py</code>, the two Wan cache notebooks,
+clip playback in <code>assemble.py</code>) is kept in git history at commit <code>c69ce33</code>. To bring it back:
+<code>git checkout c69ce33 -- run_kaggle.py assemble.py motion.py common.py kaggle_cache kaggle_video</code> (then re-add
+the drafting changes made since). The Kaggle caches <code>wan22-5b-cache</code> and <code>wan22-5b-text-cache</code> may still exist
+on your account.</p>
+<h2 id="wan-modal">Wan2.2 14B clips on Modal (experimental)<a class="anchor" href="#wan-modal" aria-label="Link to this section">#</a></h2>
+<p><code>modal_wan.py</code> tries the bigger model on a rented GPU: <strong>Wan2.2 I2V A14B</strong> (Apache 2.0) with the
+lightx2v 4-step LoRAs (Apache 2.0) on a Modal H100 (an A100 80 GB if no H100 is free). Modal bills per second, and its
+Starter plan includes $30 of compute a month. A card has to be on file, so anything past the $30 is charged.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>Command</th></tr></thead>
+<tbody>
+<tr><td>Once: install and log in</td><td><code>pip install modal</code>, then <code>modal setup</code> (opens the browser)</td></tr>
+<tr><td>Once: model to a Modal Volume</td><td><code>python modal_wan.py --setup</code> (CPU only: downloads the fp32 model, saves it as bf16, about 69 GB)</td></tr>
+<tr><td>Clips</td><td><code>python modal_wan.py elijah_carmel --only 22</code> (<code>--frames 81 --steps 4 --seed 1234 --force</code>)</td></tr>
+</tbody></table></div>
+<p>Clips are written to <code>images/&lt;story&gt;/clips/scene_XX.mp4</code>: 81 frames (5 s at 16 fps), 480x832 for shorts
+or 832x480 for long videos. Clips that already exist are skipped unless you pass <code>--force</code>. Each scene's motion
+prompt comes from <code>images/&lt;story&gt;/clip_prompts.json</code> (<code>{"22": "fire falls ..."}</code>, plus an optional
+<code>"_style"</code> line added to every prompt), or from its narration. <code>assemble.py</code> doesn't read clips yet.</p>
 
       </article>
     </main>

@@ -24,10 +24,9 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#image-models">Image models</a></li><li><a href="#backends">Backends (Agnes, Kaggle fallback)</a></li><li><a href="#consistency">Keeping people and places consistent</a></li><li><a href="#how-a-shot-is-drafted">How a shot is drafted</a></li><li><a href="#checks-before-the-gpu">Checks (before the GPU)</a></li><li><a href="#hard-shots">Hard shots and takes</a></li><li><a href="#character-portraits">Character portraits (references)</a></li><li><a href="#fixing-an-image">Fixing an image</a></li></ul></nav>
       <article>
 <h1 id="images">Images<a class="anchor" href="#images" aria-label="Link to this section">#</a></h1>
 <p>Images are most of what a viewer sees, so the pipeline puts as much design into them as into the
@@ -81,14 +80,70 @@ prompt, and per-model rules are checked before anything reaches the GPU.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Each model is cached once on Kaggle by its own CPU-only notebook:</p>
+<p>The image models above are the Kaggle fallback; Agnes uses its own <code>agnes-image-2.5-flash</code>. Each model is
+cached once on Kaggle by its own CPU-only notebook:</p>
 <pre><code class="language-bash">python run_kaggle.py --setup-model flux2-klein    # or: sdxl, or no name = every model the channels use
 </code></pre>
 <p><code>run_kaggle.py</code> only attaches the caches the approved stories need, and refuses to start if one
 is missing. One Kaggle job can render stories from channels on different models: <code>generate.py</code>
 groups them and loads each model once.</p>
+<h2 id="backends">Backends (Agnes, Kaggle fallback)<a class="anchor" href="#backends" aria-label="Link to this section">#</a></h2>
+<p>Where the images are made: <code>--backend</code> on <code>run_kaggle.py</code>, <code>make_episode.py</code>,
+<code>takes.py</code> and <code>refs.py make</code>. <strong>Agnes is the renderer while its API is free.</strong> If it
+becomes paid, put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code>: Kaggle's free GPU is the (weaker) substitute.
+Everything after (narration, video) is the same either way. <code>--download</code> and <code>--setup-model</code> are Kaggle only.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th></th><th><code>kaggle</code></th><th><code>agnes</code> (default)</th></tr>
+</thead>
+<tbody>
+<tr><td>Where</td><td>Kaggle's free T4 GPU, the channel's <code>image_model</code></td><td>Agnes image API, <code>agnes-image-2.5-flash</code></td></tr>
+<tr><td>Cost</td><td>free (~30 GPU h/week)</td><td>free</td></tr>
+<tr><td>Setup</td><td><code>~/.kaggle/kaggle.json</code> + model cache</td><td><code>AGNES_API_KEY=...</code> in <code>.env</code></td></tr>
+<tr><td>Seeds</td><td>same seed + prompt = same image</td><td>not supported: a re-render gives a new picture</td></tr>
+<tr><td>Character portraits</td><td>FLUX.2 klein reference images</td><td>sent as reference images too (same <code>"references": true</code>)</td></tr>
+<tr><td>Size</td><td>768&times;1344 (Short)</td><td>736&times;1312 at the <code>1K</code> tier (<code>AGNES_SIZE=2K</code> for more)</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-bash">python run_kaggle.py david_goliath                  # Agnes: missing or out-of-date scenes only
+python run_kaggle.py david_goliath --only 3,5       # re-render scenes 3 and 5
+python make_episode.py david_goliath                # images -> voice -> video
+python run_kaggle.py david_goliath --backend kaggle # on the Kaggle GPU instead
+</code></pre>
+<p>Agnes writes the same files as Kaggle: <code>images/&lt;story&gt;/scene_XX.png</code>, takes in
+<code>takes/</code> for <code>pick.py</code>, <code>story.json</code>, and an entry per scene in
+<code>images/manifest.json</code> (prompt, refs, model, backend, seconds). Busy (429) or server (5xx) errors are
+retried with a growing wait. If a scene fails 3 times, the run stops with a message telling you to try again later or
+render that scene on Kaggle (<code>--backend kaggle --only &lt;id&gt;</code>). It never switches by itself. Scenes
+finished before the failure are kept and skipped next time.</p>
+<h2 id="consistency">Keeping people and places consistent<a class="anchor" href="#consistency" aria-label="Link to this section">#</a></h2>
+<p>Every image is drawn from its own prompt alone - the model never sees the other scenes. The only thing
+that makes the king in scene 3 look like the king in scene 1 is that both prompts contain the same
+description. So:</p>
+<ul>
+<li><strong><code>characters</code></strong>: every recurring person, used as <code>{NAME}</code>. Descriptions are exact, not vague:
+&quot;about 50, long curled jet-black beard, deep purple robe&quot;, not &quot;middle-aged, long beard, regal robes&quot; -
+vague words get redrawn differently every time. A description <strong>starts with exact age and sex</strong> (&quot;a
+sixteen-year-old boy, beardless, smooth young face&quot;, not &quot;a shepherd youth&quot;): with a vague age, David came out
+bearded in one scene. Descriptions are appearance only, never a pose.</li>
+<li><strong>Body states get their own entry.</strong> Anyone lying down, fallen, dead, asleep, bound or carried in a scene
+gets a second entry that starts with that state (<code>GOLIATH_FALLEN</code>: &quot;a giant warrior lying flat on his
+face, ...&quot;). Otherwise the description of an armed warrior wins and he is drawn standing.</li>
+<li><strong><code>places</code></strong>: every location seen in more than one scene, used as <code>{PLACE}</code> in the same way
+(e.g. <code>{FURNACE}</code>: &quot;a huge domed furnace of dark red brick ... one wide arched mouth&quot;). Without it, one
+furnace becomes three different furnaces. Places don't count towards the per-image character limit.</li>
+<li>A listed character who is visible anywhere in the shot - even in the background - must be their
+placeholder. &quot;The king listening from his throne&quot; gets a brand-new king.</li>
+<li>Groups: one entry is fine (<code>THREE_HEBREWS</code>), but its description starts with the count and gives each
+member a different colour; shots where the number matters say it again (&quot;four men walking side by side&quot;).
+The model doesn't count reliably otherwise.</li>
+<li>A name written without braces (<code>NEBUCHADNEZZAR</code>) or as a plain word (&quot;David&quot;, &quot;Goliath&quot;) is an error:
+the image model doesn't know who that is, and the description would never be filled in.</li>
+</ul>
+<p>With <code>--continue-from</code>, recurring places keep the previous episode's description, like characters.
+Faces still vary slightly between images; character reference images (roadmap) are the full fix.</p>
 <h2 id="how-a-shot-is-drafted">How a shot is drafted<a class="anchor" href="#how-a-shot-is-drafted" aria-label="Link to this section">#</a></h2>
-<p>For each scene the drafting model (Gemini or Claude) fills a <code>shot</code>:</p>
+<p>For each scene the drafting model (Gemini, Groq or Claude) fills a <code>shot</code>:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -98,8 +153,12 @@ groups them and loads each model once.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>pose</code></td>
+<td>The main subject's body position in 2-6 words (&quot;kneeling at the water&quot;, &quot;lying flat face-down&quot;). It goes <strong>first</strong> in the prompt, so it wins over the character description.</td>
+</tr>
+<tr>
 <td><code>subject</code></td>
-<td><code>{NAME}</code> placeholder(s) - never the description itself. Minor figures: short generic text.</td>
+<td><code>{NAME}</code> placeholder(s) - never the description itself, never a name as a plain word. Minor figures: short generic text.</td>
 </tr>
 <tr>
 <td><code>action</code></td>
@@ -107,7 +166,7 @@ groups them and loads each model once.</p>
 </tr>
 <tr>
 <td><code>setting</code></td>
-<td>The place plus one or two concrete details.</td>
+<td>The <code>{PLACE}</code> placeholder if the place recurs, plus one or two concrete details.</td>
 </tr>
 <tr>
 <td><code>camera</code></td>
@@ -119,7 +178,7 @@ groups them and loads each model once.</p>
 </tr>
 <tr>
 <td>composition</td>
-<td>Written into the fields above: named characters in the foreground, sharp and large; crowds and guards in the background, smaller, soft-focus, in plain muted clothing that can't be mistaken for a named character - and only as many as the moment needs. FLUX also gets &quot;plain surfaces, no writing&quot; (it has no negative prompt to say &quot;no text&quot;).</td>
+<td>Written into the fields above: named characters in the foreground, sharp and large; crowds and guards in the background, smaller, soft-focus, in plain muted clothing that can't be mistaken for a named character - and only as many as the moment needs. FLUX also gets &quot;plain surfaces, no writing&quot; (it has no negative prompt to say &quot;no text&quot;). <strong>Distance and size</strong> are shown with the camera, not words like &quot;far below&quot;: where the camera is and how much of the frame each figure fills. <strong>Who does what to whom</strong> must match the narration exactly.</td>
 </tr>
 <tr>
 <td><code>avoid</code></td>
@@ -127,7 +186,7 @@ groups them and loads each model once.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The code composes <code>image_prompt</code> in priority order - who, doing what, where, framing, light - as
+<p>The code composes <code>image_prompt</code> in priority order - pose, who, doing what, where, framing, light - as
 comma phrases for SDXL and sentences for FLUX. The channel <code>style</code> is appended at render time.</p>
 <p>The channel's <code>image_guidance</code> (e.g. Bible: period-accurate clothing, no halos, violence implied)
 is sent with every draft.</p>
@@ -136,6 +195,7 @@ is sent with every draft.</p>
 problem), warnings in <code>run_kaggle.py</code>:</p>
 <ul>
 <li>too many named characters in one image for the model;</li>
+<li>a character or place name written without <code>{braces}</code>;</li>
 <li>words a camera can't see (&quot;thinking&quot;, &quot;remembers&quot;, &quot;plans&quot;, ...);</li>
 <li>consecutive scenes with the same camera;</li>
 <li>character descriptions too long (SDXL: 20 CLIP tokens; FLUX: 40);</li>
@@ -143,14 +203,75 @@ problem), warnings in <code>run_kaggle.py</code>:</p>
 byte-pair encoding SDXL uses) and negative prompt over 75;</li>
 <li><strong>FLUX only:</strong> prompt + style over 300 words.</li>
 </ul>
+<p>In <code>script.py</code> only, also: a new character's description must start with an exact age.</p>
+<p><strong>Picture check (critic pass).</strong> Once a draft passes the checks above, <code>script.py</code> sends it back to the
+same model with a second job: read each scene's prompt as the image model will (descriptions filled in) next to its
+narration and the source, and list only real contradictions - roles reversed, a body state wrong for the moment
+(standing when he has fallen), a look that contradicts the character, something impossible in the story. The draft
+is retried with that list. If doubts remain after the last try, the draft is still saved and the doubts are printed
+for you to check. Tested on David and Goliath: it caught a reversed armour handover and a standing &quot;fallen&quot; Goliath,
+and found nothing wrong in the corrected draft. It costs one extra call per attempt (free on Gemini and Groq);
+<code>--no-critic</code> skips it.</p>
 <p>Why the SDXL budget matters: before these checks, 4 of Joseph Part 2's 6 prompts overflowed, and
 what SDXL dropped was the channel style - so those images didn't look like the channel.</p>
+<h2 id="hard-shots">Hard shots and takes<a class="anchor" href="#hard-shots" aria-label="Link to this section">#</a></h2>
+<p>Some shots go wrong often. Each draft gets these rules (<code>HARD_SHOTS</code> in <code>common.py</code>):</p>
+<ul>
+<li><strong>People inside something</strong> (fire, water, a pit, a furnace): describe the inside and fill the frame with it.
+A place described from outside (&quot;a domed furnace in a courtyard&quot;) makes the model draw the outside with the people
+standing in front of it. That is what went wrong in the fiery furnace's first FLUX render: <code>{FURNACE}</code> was the outside,
+so <code>FURNACE_INSIDE</code> was added.</li>
+<li><strong>More than two people where the number matters</strong>: give the exact number and a colour per person. Leave out
+extras, or make them clearly different. &quot;Two soldiers in brown tunics&quot; turned into an extra prisoner.</li>
+<li><strong>Seen through an opening</strong> (a door, a furnace mouth): prefer a shot from inside.</li>
+<li><strong>Precise hands or touching.</strong></li>
+</ul>
+<p>The drafting model marks such shots <code>difficult</code>, and the scene gets <code>&quot;takes&quot;: 3</code>: it is rendered three
+times with seeds <code>seed</code>, <code>seed+1000</code> and <code>seed+2000</code>. Take 1 becomes <code>scene_XX.png</code>, and all takes are saved in
+<code>images/&lt;story&gt;/takes/scene_XX_s&lt;seed&gt;.png</code>. Look at them and pick one:</p>
+<pre><code class="language-bash">python pick.py fiery_furnace            # list takes
+python pick.py fiery_furnace 5 2239     # use seed 2239 for scene 5 (recorded in scenes/, so re-renders keep it)
+python assemble.py fiery_furnace
+</code></pre>
+<p>To redo only some scenes, optionally with takes, without re-rendering the whole story:</p>
+<pre><code class="language-bash">python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
+</code></pre>
+<p>Each FLUX.2 klein image takes ~1.5 min of GPU on a T4, so 2 scenes × 3 takes is ~9 min plus ~2 min to load the model.
+The other scenes' images are kept as they are.</p>
+<h2 id="character-portraits">Character portraits (references)<a class="anchor" href="#character-portraits" aria-label="Link to this section">#</a></h2>
+<p>Text descriptions keep characters <em>similar</em>; faces and clothes still drift between scenes and episodes.
+Each character can have one approved <strong>portrait</strong>, passed to the model as a reference image in every
+scene they appear in (Agnes gets it with the request; on Kaggle it needs FLUX.2 klein). Tested on David and Goliath (2026-11-28): David became the same
+boy in all three of his scenes, and Saul and Goliath matched their portraits.</p>
+<pre><code class="language-bash">python refs.py list david_goliath          # each character: ok / MISSING / STALE
+python refs.py make david_goliath          # 3 portrait takes per missing character (Agnes, 3:4, ~13 s each)
+python refs.py pick david_goliath DAVID 17563    # approve one -> refs/bible/DAVID.png
+</code></pre>
+<p>Then set <code>&quot;references&quot;: true</code> on the story (or the channel profile) and render as usual
+(<code>run_kaggle.py</code>, <code>takes.py</code> or <code>make_episode.py</code>).</p>
+<ul>
+<li><strong>Portraits are reused.</strong> They live in <code>refs/&lt;channel&gt;/&lt;NAME&gt;.png</code> and are committed, so Part 7 of a
+series uses the same Moses as Part 1. Each has a <code>.json</code> with the description it was made from; if you
+change the description later, <code>refs.py list</code> shows it as STALE and <code>make --redo NAME</code> remakes it.</li>
+<li><strong>Variants share a portrait</strong> when only the body state or clothes change (<code>GOLIATH_FALLEN</code>,
+<code>JOSEPH_STRIPPED</code> use <code>GOLIATH</code>/<code>JOSEPH</code>). Different ages or people (<code>MOSES_BABY</code>,
+<code>PHARAOH_DAUGHTER</code>) get their own.</li>
+<li><strong>The portrait wins on looks</strong>, so check its face closely. With a vague age (&quot;a shepherd youth&quot;) all
+three David portraits came out bearded; starting the description with &quot;a sixteen-year-old boy, beardless&quot;
+fixed it. Portraits render at 896x1152 so the face is large.</li>
+<li><strong>Cost:</strong> about 2-2.5 min per scene image instead of ~1.5 (each portrait adds tokens). Portraits are
+resized to about 512x768 before use to keep this down.</li>
+<li><strong>Not used:</strong> on SDXL (no reference images), for characters without an approved portrait (a note is
+printed), and for places.</li>
+</ul>
+<p><strong>Fine-tuning?</strong> Training a character LoRA on Kaggle would be the next step only if portraits stop being
+enough - most likely for someone who ages across a series. So far they are enough, at no training cost.</p>
 <h2 id="fixing-an-image">Fixing an image<a class="anchor" href="#fixing-an-image" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Re-roll: add <code>&quot;seed&quot;: 555</code> (any number) to the scene.</li>
+<li>Re-roll: <code>python takes.py &lt;story&gt; --scenes 5</code> - three pictures on one contact sheet, choose by number. (By hand: <code>python run_kaggle.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>.) Or set <code>&quot;seed&quot;: 555</code> on the scene.</li>
 <li>Adjust the scene's <code>image_prompt</code> directly; keep <code>{NAME}</code> placeholders.</li>
-<li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first).</li>
-<li>Then <code>python run_kaggle.py &lt;story&gt;</code>; <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
+<li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first). A place changes between scenes: add it to <code>places</code>.</li>
+<li>Then <code>python run_kaggle.py &lt;story&gt;</code> (or <code>--scenes</code> for just the changed ones); <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
 </ul>
 
       </article>
