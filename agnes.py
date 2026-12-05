@@ -176,6 +176,9 @@ def record(sid, story, rendered_now, entries):
     if os.path.exists(rec):
         old = {s["id"]: s for s in json.load(open(rec))["scenes"]}
         new["scenes"] = [s if s["id"] in rendered_now else old.get(s["id"], s) for s in new["scenes"]]
+    for s in new["scenes"]:     # the prompt each image was drawn from, characters filled in (scenes_to_render)
+        if s["id"] in rendered_now:
+            s["rendered_prompt"] = filled_prompt(s, story)
     json.dump(new, open(rec, "w"), indent=2, ensure_ascii=False)
     mpath = os.path.join(IMAGES_DIR, "manifest.json")
     manifest = json.load(open(mpath)) if os.path.exists(mpath) else {}

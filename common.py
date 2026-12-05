@@ -702,6 +702,7 @@ def scenes_to_render(story):
     for s in story["scenes"]:
         old = rendered.get(s["id"])
         if not os.path.exists(os.path.join(d, f"scene_{s['id']:02d}.png")) or not old \
-                or filled_prompt(old, rstory) != filled_prompt(s, story) or old.get("seed") != s.get("seed"):
+                or old.get("rendered_prompt", filled_prompt(old, rstory)) != filled_prompt(s, story) \
+                or old.get("seed") != s.get("seed"):
             todo.append(s["id"])
     return None if len(todo) == len(story["scenes"]) else todo
