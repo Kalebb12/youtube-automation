@@ -43,7 +43,8 @@ def _byte_encoder():
 
 
 @functools.lru_cache(maxsize=20000)
-def _bpe(token):
+def _pieces(token):
+    """CLIP BPE pieces of one pre-tokenized word (already byte-encoded)."""
     ranks = _bpe_ranks()
     word = tuple(token[:-1]) + (token[-1] + "</w>",)
     while len(word) > 1:
@@ -61,14 +62,28 @@ def _bpe(token):
                 new.append(word[i])
                 i += 1
         word = tuple(new)
-    return len(word)
+    return word
+
+
+def _bpe(token):
+    return len(_pieces(token))
+
+
+def _words(text):
+    text = " ".join(html.unescape(html.unescape(text)).split()).lower()
+    enc = _byte_encoder()
+    return ["".join(enc[b] for b in t.encode("utf-8")) for t in PAT.findall(text)]
+
+
+def ids(text, vocab):
+    """CLIP token ids of `text` with start/end tokens, given a CLIP vocab {piece: id}."""
+    return [vocab["<|startoftext|>"]] + [vocab[p] for w in _words(text) for p in _pieces(w)] + \
+           [vocab["<|endoftext|>"]]
 
 
 def count(text):
     """Number of CLIP tokens in `text` (without the start/end tokens)."""
-    text = " ".join(html.unescape(html.unescape(text)).split()).lower()
-    enc = _byte_encoder()
-    return sum(_bpe("".join(enc[b] for b in t.encode("utf-8"))) for t in PAT.findall(text))
+    return sum(_bpe(w) for w in _words(text))
 
 
 def overflow(text):

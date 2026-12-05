@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-time-setup">One-time setup</a></li><li><a href="#0-draft-a-story-script-py">0. Draft a story — script.py</a></li><li><a href="#1-images-run-kaggle-py">1. Images — run_kaggle.py</a></li><li><a href="#2-narration-voice-py-3-video-assemble-py">2. Narration — voice.py  ·  3. Video — assemble.py</a></li><li><a href="#story-file">Story file</a></li><li><a href="#new-channel-niche">New channel / niche</a></li></ul></nav>
@@ -47,6 +46,12 @@ python takes.py &lt;story&gt;                                                   
 <a href="how-it-works.html">how it works</a></p>
 <h2 id="one-time-setup">One-time setup<a class="anchor" href="#one-time-setup" aria-label="Link to this section">#</a></h2>
 <ol>
+<li><strong>After cloning:</strong> <code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate</code>, then
+<code>cp .env.example .env</code> (fill in the keys you use) and <code>cp channels/example.json channels/&lt;your-channel&gt;.json</code>
+(edit its name to match the file, then narrator, style, voice and angle - see <a href="channels.html">channels</a>). Build the
+source library once with <code>python library.py build</code>. Channel profiles (except the example), <code>scenes/</code>,
+<code>stories/</code>, <code>ideas/</code>, <code>examples/</code>, <code>refs/</code> and <code>library/notes/</code> are gitignored:
+your content stays on your machine.</li>
 <li><strong>Images (Agnes):</strong> create an API key at agnes-ai.com and put <code>AGNES_API_KEY=...</code> in <code>.env</code>.
 That's all the image setup needed while Agnes is free.</li>
 <li>Install everything: <code>pip install -r requirements.txt</code> (and <code>sudo apt install ffmpeg</code> if you don't have it)</li>

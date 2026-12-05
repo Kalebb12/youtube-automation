@@ -29,3 +29,16 @@ refs/*/takes/
 library/raw/
 library/library.db
 library/library.db.tmp
+
+# Personal channel content - kept on your machine, never published.
+# A new clone starts from channels/example.json (copy it to channels/<your-channel>.json) and .env.example.
+channels/*.json
+!channels/example.json
+scenes/
+stories/
+ideas/
+examples/
+refs/
+library/notes/*
+!library/notes/README.md
+CLAUDE.md

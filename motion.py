@@ -6,10 +6,17 @@ Runs ON YOUR LAPTOP (CPU). Turns a still image into a slow, moving shot for asse
     background, so the still reads as a real camera move;
   - an eased camera move per scene (zoom in / zoom out / pan left / pan right), never the
     same move twice in a row;
+  - ambient effects (a scene's "effects", written by the drafter with the image prompt): the target
+    ("campfire", "palm trees", "sky") is found in the picture by text segmentation (CLIPSeg, Apache 2.0,
+    ONNX on CPU) and only that region moves - fire flickers, trees sway, banners ripple, water shimmers,
+    clouds drift, smoke drifts, light pulses. Small, slow, procedural; never on people;
   - frames are written straight into ffmpeg (no temp images).
 
-Depth maps are cached next to the images (images/<story>/depth/scene_XX.npy).
-The depth model (~100 MB) downloads once into models/.
+Depth maps and effect masks are cached next to the images (images/<story>/depth/, masks/).
+The depth model (~100 MB) and the segmenter (~140 MB) download once into models/.
+
+    python motion.py masks <story> [--scenes 3 5]   # overlays of each effect's mask -> images/<story>/masks/
+    python motion.py preview <story> <scene>        # one scene's moving clip -> images/<story>/preview_XX.mp4
 
 Settings (channel profile "motion" < story "motion"; a scene may set "move"):
     parallax      true/false  depth parallax on (false = flat Ken Burns)
@@ -19,15 +26,21 @@ Settings (channel profile "motion" < story "motion"; a scene may set "move"):
     transition_s  crossfade length in seconds
     fade_in       fade from black at the start (s)
     fade_out      fade to black at the end (s)
+    effects       true/false  scene effects on
 """
-import os, subprocess, sys, urllib.request
+import json, os, re, subprocess, sys, urllib.request
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEPTH_MODEL = os.path.join(HERE, "models", "depth_anything_v2_small.onnx")
 DEPTH_URL = "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx"
+SEG_MODEL = os.path.join(HERE, "models", "clipseg_rd64_quantized.onnx")
+SEG_VOCAB = os.path.join(HERE, "models", "clipseg_vocab.json")
+SEG_URL = "https://huggingface.co/Xenova/clipseg-rd64-refined/resolve/main/"   # ONNX of CIDAS/clipseg-rd64-refined
+SEG_SIZE = 352
+SEG_FOUND = 0.3        # peak probability below this = target not in the picture (effect skipped)
 DEFAULTS = {"parallax": True, "strength": 1.0, "zoom": 0.08, "transition": "fade",
-            "transition_s": 0.7, "fade_in": 0.6, "fade_out": 1.2}
+            "transition_s": 0.7, "fade_in": 0.6, "fade_out": 1.2, "effects": True}
 KEYS = tuple(DEFAULTS)
 MOVES = ("zoom_in", "pan_right", "zoom_out", "pan_left")      # default cycle
 MARGIN = 0.14          # extra canvas around the frame so moves/parallax never show an edge
@@ -90,13 +103,168 @@ def depth_map(img_path, cache_path):
     return d
 
 
+# ---------- Effect masks (text segmentation) ----------
+def _fetch(url, path, what):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    print(f"Downloading {what} (one time)...", flush=True)
+    urllib.request.urlretrieve(url, path + ".part")
+    os.replace(path + ".part", path)
+
+
+_seg = None
+def _seg_session():
+    global _seg
+    if _seg is None:
+        if not os.path.exists(SEG_MODEL):
+            _fetch(SEG_URL + "onnx/model_quantized.onnx", SEG_MODEL, "segmentation model, ~140 MB")
+        if not os.path.exists(SEG_VOCAB):
+            _fetch(SEG_URL + "vocab.json", SEG_VOCAB, "segmentation vocab, ~1 MB")
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3              # a one-target batch triggers a harmless shape warning
+        _seg = (ort.InferenceSession(SEG_MODEL, opts, providers=["CPUExecutionProvider"]),
+                json.load(open(SEG_VOCAB, encoding="utf-8")))
+    return _seg
+
+
+def _slug(text):
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:40]
+
+
+def seg_probs(img_path, targets, cache_dir, scene_id):
+    """{target: 352x352 probability map} for each text target. Cached per image + target."""
+    import cv2, clip_tokens
+    stamp = f"{os.path.getsize(img_path)}-{int(os.path.getmtime(img_path))}"
+    out, todo = {}, []
+    for t in targets:
+        path = os.path.join(cache_dir, f"scene_{scene_id:02d}__{_slug(t)}.npy")
+        if os.path.exists(path) and os.path.exists(path + ".key") and open(path + ".key").read() == stamp:
+            out[t] = np.load(path)
+        else:
+            todo.append((t, path))
+    if todo:
+        sess, vocab = _seg_session()
+        img = cv2.cvtColor(cv2.imread(img_path), cv2.COLOR_BGR2RGB)
+        x = cv2.resize(img, (SEG_SIZE, SEG_SIZE), interpolation=cv2.INTER_CUBIC).astype(np.float32) / 255.0
+        x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
+        x = x.transpose(2, 0, 1)[None]
+        toks = [clip_tokens.ids(t, vocab)[:77] for t, _ in todo]
+        n = max(map(len, toks))
+        ids = np.array([t + [vocab["<|endoftext|>"]] * (n - len(t)) for t in toks], np.int64)
+        mask = np.array([[1] * len(t) + [0] * (n - len(t)) for t in toks], np.int64)
+        logits = sess.run(None, {"input_ids": ids, "pixel_values": np.repeat(x, len(todo), 0),
+                                 "attention_mask": mask})[0].reshape(len(todo), SEG_SIZE, SEG_SIZE)
+        os.makedirs(cache_dir, exist_ok=True)
+        for (t, path), lg in zip(todo, logits):
+            p = (1 / (1 + np.exp(-lg))).astype(np.float32)
+            np.save(path, p)
+            open(path + ".key", "w").write(stamp)
+            out[t] = p
+    return out
+
+
+def effect_masks(img_path, effects, cache_dir, scene_id):
+    """[(type, mask, strength)] with soft masks in [0, 1] at the image's size. Targets the segmenter
+    can't find are skipped with a note (better no effect than one on the wrong thing)."""
+    import cv2
+    effects = [e for e in effects or [] if e.get("type") in EFFECT_FNS and float(e.get("strength", 1)) > 0]
+    if not effects:
+        return []
+    probs = seg_probs(img_path, list(dict.fromkeys(e["target"] for e in effects)), cache_dir, scene_id)
+    h, w = cv2.imread(img_path).shape[:2]
+    out = []
+    for e in effects:
+        p = probs[e["target"]]
+        peak = float(p.max())
+        if peak < SEG_FOUND:
+            print(f"    scene {scene_id:02d}: effect {e['type']} skipped - \"{e['target']}\" not found "
+                  f"in the picture (peak {peak:.2f})", flush=True)
+            continue
+        # relative to the peak, so small things (a lamp flame) still get a full-strength core
+        m = np.clip((p - 0.5 * peak) / (0.35 * peak), 0, 1)        # only where the segmenter is sure
+        m = cv2.resize(m, (w, h), interpolation=cv2.INTER_LINEAR)
+        m = cv2.GaussianBlur(m, (0, 0), sigmaX=max(w, h) / 600)    # a narrow soft edge: no seams, little spill
+        if e["type"] == "sway":
+            m = m * _rooted(m)
+        out.append((e["type"], m.astype(np.float32), float(e.get("strength", 1.0))))
+    return out
+
+
+def _rooted(m):
+    """0 at the bottom of the mask in each column rising to 1 at its top, so plants bend from the
+    root instead of sliding (a little motion stays low down: grass tips)."""
+    import cv2
+    below = np.cumsum(m[::-1], axis=0)[::-1]                  # mask at and below each row
+    r = below / np.maximum(below[:1], 1e-3)                   # / column total: 1 at the top, 0 at the bottom
+    r = cv2.GaussianBlur(r.astype(np.float32), (0, 0), sigmaX=m.shape[1] / 60)
+    return 0.2 + 0.8 * np.clip(r * 1.15, 0, 1)
+
+
+# ---------- Effects (procedural, per frame) ----------
+# Each takes (m, X, Y, t, u, k): m = mask sampled at the frame's pixels (low res), X/Y = those pixels'
+# positions in the source image (so patterns stay on the object while the camera moves), t = seconds,
+# u = one pixel of motion at strength 1 (frame width / 1000), k = strength. Returns (dx, dy, gain):
+# a displacement in source pixels and a brightness multiplier (None = unchanged).
+TAU = 2 * np.pi
+
+
+def _sway(m, X, Y, t, u, k):
+    ph = X / (90 * u)
+    dx = 3.5 * u * k * m * (np.sin(TAU * 0.28 * t + ph) + 0.35 * np.sin(TAU * 0.61 * t + 1.7 * ph + Y / (60 * u)))
+    return dx, None, None
+
+
+def _wave(m, X, Y, t, u, k):
+    ph = X / (40 * u) + Y / (70 * u)
+    dx = 1.8 * u * k * m * np.sin(TAU * 0.8 * t - ph)
+    dy = 2.8 * u * k * m * np.sin(TAU * 0.8 * t - 1.3 * ph + 0.6)
+    return dx, dy, None
+
+
+def _water(m, X, Y, t, u, k):
+    dx = 1.3 * u * k * m * np.sin(Y / (6 * u) - TAU * 0.5 * t + np.sin(X / (50 * u)))
+    gain = 1 + 0.04 * k * m * np.sin(X / (25 * u) + Y / (8 * u) - TAU * 0.7 * t)
+    return dx, None, gain
+
+
+def _fire(m, X, Y, t, u, k):
+    # heat shimmer scrolling upward + an irregular flicker of brightness
+    dx = 1.2 * u * k * m * np.sin(Y / (9 * u) + TAU * 2.1 * t + np.sin(X / (20 * u)))
+    dy = 1.5 * u * k * m * np.sin(Y / (14 * u) + TAU * 1.4 * t)
+    fl = 0.5 * np.sin(TAU * 1.7 * t) + 0.3 * np.sin(TAU * 3.3 * t + 1) + 0.2 * np.sin(TAU * 5.9 * t + 2)
+    local = 0.5 + 0.5 * np.sin(X / (30 * u) - TAU * 1.1 * t)
+    gain = 1 + 0.09 * k * m * (0.6 * fl + 0.4 * local)
+    return dx, dy, gain
+
+
+def _smoke(m, X, Y, t, u, k):
+    dx = 4.5 * u * k * m * np.sin(Y / (120 * u) + TAU * 0.12 * t)
+    dy = 3 * u * k * m * np.sin(X / (110 * u) + TAU * 0.09 * t + 1.3)
+    return dx, dy, None
+
+
+def _drift(m, X, Y, t, u, k):
+    # steady sideways drift, centred on the clip's middle; slight internal billow
+    dx = m * (-2 * u * k * t + 1.5 * u * k * np.sin(Y / (60 * u) + TAU * 0.07 * t))
+    return dx, None, None
+
+
+def _glow(m, X, Y, t, u, k):
+    return None, None, 1 + 0.07 * k * m * (0.5 + 0.5 * np.sin(TAU * t / 3.5 - np.pi / 2))
+
+
+EFFECT_FNS = {"sway": _sway, "wave": _wave, "water": _water, "fire": _fire, "smoke": _smoke,
+              "drift": _drift, "glow": _glow}
+
+
 # ---------- Rendering ----------
 def _ease(t):
     return t * t * (3 - 2 * t)          # smoothstep: starts and ends gently
 
 
-def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings):
-    """Write a silent clip of `seconds` with an eased camera move + depth parallax."""
+def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, effects=()):
+    """Write a silent clip of `seconds` with an eased camera move + depth parallax, plus any
+    `effects` from effect_masks() moving inside their masks."""
     import cv2
     src = cv2.imread(img_path)
     # cover the output frame plus a margin, keeping aspect
@@ -109,6 +277,10 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings):
     else:
         dep = cv2.resize(depth, (bw, bh), interpolation=cv2.INTER_LINEAR)
     dep = dep - float(dep.mean())                   # centred: background moves one way, foreground the other
+    fx = [(EFFECT_FNS[t], cv2.resize(m, (bw, bh), interpolation=cv2.INTER_LINEAR), k)
+          for t, m, k in effects] if settings.get("effects", True) else []
+    LO = 4                                          # effect fields are smooth: compute at 1/4 size
+    unit = w / 1000                                 # base px ~ output px (zoom stays near 1)
 
     zoom = float(settings["zoom"])
     par = PARALLAX * float(settings["strength"]) * w
@@ -141,10 +313,98 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings):
             shift = par * drift
             mx = mx - d * shift
             my = my - d * shift * 0.25 * (1 if move.startswith("zoom") else 0)
+            gain, inside = None, None
+            if fx:
+                inside = np.zeros((h, w), np.float32)      # where any target is, in this frame
+                for _, msk, _ in fx:
+                    np.maximum(inside, cv2.remap(msk, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT),
+                               out=inside)
+                plain = cv2.remap(base, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+                lx, ly = mx[::LO, ::LO], my[::LO, ::LO]
+                ddx, ddy, gain = np.zeros_like(lx), np.zeros_like(lx), None
+                tt = f / fps - seconds / 2
+                for fn, msk, k in fx:
+                    m = cv2.remap(msk, lx, ly, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+                    a, b, g = fn(m, lx, ly, tt, unit, k)
+                    if a is not None:
+                        ddx += a
+                    if b is not None:
+                        ddy += b
+                    if g is not None:
+                        gain = g if gain is None else gain * g
+                mx = mx + cv2.resize(ddx, (w, h), interpolation=cv2.INTER_LINEAR)
+                my = my + cv2.resize(ddy, (w, h), interpolation=cv2.INTER_LINEAR)
             frame = cv2.remap(base, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            if gain is not None:
+                g = cv2.resize(gain.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+                frame = np.clip(frame * g[..., None], 0, 255)
+            if inside is not None:
+                # outside the targets the picture is exactly the plain frame: nothing around them moves
+                a = inside[..., None]
+                frame = (frame * a + plain * (1 - a)).astype(np.uint8)
             proc.stdin.write(frame.tobytes())
         proc.stdin.close()
     except BrokenPipeError:
         pass
     if proc.wait() != 0:
         sys.exit(f"ffmpeg failed while writing {out_path}")
+
+
+# ---------- CLI: check masks / preview one scene ----------
+def _story_and_settings(sid):
+    from common import IMAGES_DIR, load_channel
+    story = json.load(open(os.path.join(HERE, "scenes", f"{sid}.json")))
+    channel = load_channel(story["channel"])
+    return story, channel, os.path.join(IMAGES_DIR, sid), resolve(story, channel)
+
+
+def main(argv=None):
+    import argparse, cv2
+    ap = argparse.ArgumentParser(description="Effect masks and single-scene previews.")
+    ap.add_argument("cmd", choices=("masks", "preview"))
+    ap.add_argument("story")
+    ap.add_argument("scene", nargs="?", type=int, help="preview: the scene id")
+    ap.add_argument("--scenes", nargs="*", type=int, help="masks: only these scene ids")
+    ap.add_argument("--seconds", type=float, default=6.0, help="preview length")
+    a = ap.parse_args(argv)
+    story, channel, d, mov = _story_and_settings(a.story)
+    mdir = os.path.join(d, "masks")
+    if a.cmd == "masks":
+        n = 0
+        for s in story["scenes"]:
+            if (a.scenes and s["id"] not in a.scenes) or not s.get("effects"):
+                continue
+            img = os.path.join(d, f"scene_{s['id']:02d}.png")
+            if not os.path.exists(img):
+                print(f"  scene {s['id']:02d}: no image yet")
+                continue
+            base = cv2.imread(img)
+            for t, m, _ in effect_masks(img, s["effects"], mdir, s["id"]):
+                ov = base.astype(np.float32)
+                ov[..., 2] = np.clip(ov[..., 2] + m * 170, 0, 255)
+                ov[..., :2] *= (1 - 0.35 * m)[..., None]
+                out = os.path.join(mdir, f"check_{s['id']:02d}_{t}.jpg")
+                cv2.imwrite(out, ov.astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 85])
+                print(f"  scene {s['id']:02d}: {t:<6} {s['effects'][[e['type'] for e in s['effects']].index(t)]['target']!r}"
+                      f"  covers {100 * (m > 0.5).mean():4.1f}%  -> {os.path.relpath(out, HERE)}")
+                n += 1
+        print(f"{n} mask(s). Red = what moves. Wrong area? Change the target word, or drop the effect.")
+        return
+    if a.scene is None:
+        sys.exit("preview needs a scene id")
+    s = next((x for x in story["scenes"] if x["id"] == a.scene), None)
+    if not s:
+        sys.exit(f"no scene {a.scene} in {a.story}")
+    from assemble import SIZES
+    from common import story_setting
+    w, h = SIZES[story_setting(story, channel, "format", "short")]
+    img = os.path.join(d, f"scene_{s['id']:02d}.png")
+    depth = depth_map(img, os.path.join(d, "depth", f"scene_{s['id']:02d}.npy")) if mov["parallax"] else None
+    fx = effect_masks(img, s.get("effects"), mdir, s["id"]) if mov["effects"] else []
+    out = os.path.join(d, f"preview_{s['id']:02d}.mp4")
+    render_clip(img, depth, out, w, h, a.seconds, 30, move_for(s, s["id"] - 1), mov, fx)
+    print(f"Wrote {os.path.relpath(out, HERE)}  ({', '.join(t for t, _, _ in fx) or 'no effects'})")
+
+
+if __name__ == "__main__":
+    main()

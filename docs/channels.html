@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#creating-a-channel">Creating a channel</a></li><li><a href="#field-reference">Field reference</a></li><li><a href="#writing-good-story-rules">Writing good story_rules</a></li><li><a href="#writing-a-good-style">Writing a good style</a></li><li><a href="#per-story-overrides">Per-story overrides</a></li><li><a href="#story-engine-and-style-bible">Story engine and style bible</a></li></ul></nav>
@@ -82,6 +81,24 @@ video, treat <code>style</code> and <code>negative</code> as frozen.</li>
 <td>Content rules the draft must follow: faithfulness, rating, how to open, how to end. Sent to the model as-is.</td>
 </tr>
 <tr>
+<td><code>ending</code></td>
+<td><code>{"rules": [...], "cta": "Subscribe for more Bible stories."}</code></td>
+<td>How the last scene closes, for both drafters. <code>rules</code> (sent to the model): after the story, one or two
+sentences to the viewer - a line that <strong>loops</strong> back to the first line (replays count as watch time), a
+<strong>question with an opinion in it</strong> (never yes/no), or a one-line <strong>motivation</strong> drawn from the story.
+<code>cta</code> is never written by the model: the code appends it word for word as the very last words (engine stories:
+as an <code>outro</code> segment). The engine retries a draft whose last scene has no <code>outro</code> words before it.
+Leave the block out for no ending rules and no call to action.</td>
+</tr>
+<tr>
+<td><code>playlists</code></td>
+<td><code>[{&quot;id&quot;: &quot;myths&quot;, &quot;title&quot;: &quot;Myths You Were Taught&quot;, &quot;desc&quot;, &quot;angle_types&quot;: [&quot;myth_bust&quot;], &quot;cta&quot;}]</code></td>
+<td>Series viewers watch one after another (bible: <code>myths</code> &quot;Myths You Were Taught&quot;, <code>dark</code> &quot;Dark Stories
+of the Bible&quot;). A story's <code>playlist</code> field names one; every story of a type in <code>angle_types</code> joins it by
+itself. The drafter is told the series, and the playlist's <code>cta</code> replaces <code>ending.cta</code> as the closing line.
+<code>ideas.py</code> files each idea under one; <code>playlists.py</code> lists them. Upload (not built yet) will read them.</td>
+</tr>
+<tr>
 <td><code>max_quotes</code></td>
 <td><code>1</code></td>
 <td>How many direct quotes a story may contain. <code>0</code> = never quote. Enforced by the validator.</td>
@@ -113,9 +130,10 @@ video, treat <code>style</code> and <code>negative</code> as frozen.</li>
 </tr>
 <tr>
 <td><code>angle</code></td>
-<td><code>{&quot;promise&quot;, &quot;story_types&quot;: [{type, desc, examples, avoid?, rules?, formats?}], &quot;avoid&quot;}</code></td>
-<td>What kind of stories the channel tells (bible: hidden_story, world_behind, real_question, tradition,
-perspective_flip). Used by <code>ideas.py</code> and the story engine. A type may add its own <code>avoid</code> (ideas.py
+<td><code>{&quot;promise&quot;, &quot;favour&quot;, &quot;story_types&quot;: [{type, desc, examples, avoid?, rules?, formats?}], &quot;avoid&quot;}</code></td>
+<td>What kind of stories the channel tells (bible: hidden_story, myth_bust, world_behind, real_question, tradition,
+perspective_flip). <code>favour</code> lists the types <code>ideas.py</code> gives about two thirds of its ideas to (bible:
+hidden_story, myth_bust). Used by <code>ideas.py</code> and the story engine. A type may add its own <code>avoid</code> (ideas.py
 won't suggest those), <code>rules</code> (added to every engine prompt for that type) and <code>formats</code>
 (<code>{short|long: {structure, sections, min_turns}}</code> replacing the format's structure for that type - bible's
 real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answer -&gt; payoff). See
@@ -174,7 +192,7 @@ real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answ
 <tr>
 <td><code>pronounce</code></td>
 <td><code>{&quot;Abimelech&quot;: &quot;/əbˈɪməlɛk/&quot;, &quot;Shechem&quot;: &quot;Shechem&quot;}</code></td>
-<td>How names are said, for the voice only (captions keep the real spelling). A value is IPA in slashes (exact; spliced in as phonemes), a respelling, or the name itself (&quot;checked, the default is right&quot;). Every name in a narration must be here or in an English dictionary, or <code>voice.py</code> stops and lists it with espeak's guess. A story's own <code>pronounce</code> adds to the channel's.</td>
+<td>How names are said, for the voice only (captions keep the real spelling). A value is IPA in slashes (exact; spliced in as phonemes), a respelling, or the name itself (&quot;checked, the default is right&quot;). Every name in a narration must be here or in an English dictionary, or <code>voice.py</code> stops and lists it with espeak's guess. A story's own <code>pronounce</code> adds to the channel's; the drafters fill it with lower-case respellings (<code>&quot;poo-rah&quot;</code>) for the story's unusual names.</td>
 </tr>
 <tr>
 <td><code>captions</code></td>
@@ -194,7 +212,7 @@ real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answ
 motives, names, numbers or doctrine.&quot;</li>
 <li>Give the hook rule explicitly (&quot;Open with a hook drawn from the story itself, not a question to
 the viewer&quot;).</li>
-<li>Give the ending rule (&quot;No sermon or moral at the end; a cliffhanger is fine for multi-part stories&quot;).</li>
+<li>Give the ending rule (&quot;No sermon or doctrine at the end; a cliffhanger is fine for multi-part stories&quot;); the closing words to the viewer and the subscribe line go in <code>ending</code>.</li>
 <li>State the rating and the hard lines (PG-13, no real crimes, no copyrighted characters).</li>
 </ul>
 <h2 id="writing-a-good-style">Writing a good <code>style</code><a class="anchor" href="#writing-a-good-style" aria-label="Link to this section">#</a></h2>

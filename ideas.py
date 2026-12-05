@@ -8,18 +8,21 @@ real questions people ask, labelled traditions, unexpected viewpoints - from the
     python ideas.py --channel bible --provider claude
     python script.py init ehud/part1 --channel bible --idea 3   # start an episode from row 3
 
-ideas/<channel>.md is a table: # | title | angle type | hook line | why people won't know it | sources to check.
+The angle types in the profile's angle.favour (bible: hidden_story, myth_bust) get about two thirds of the ideas.
+Each idea is offered to the profile's playlists (bible: myths, dark); a type a playlist owns always goes in it.
+
+ideas/<channel>.md is a table: # | title | angle type | hook line | why people won't know it | sources to check | playlist.
 The first "source to check" is the passage the episode would fetch. Ideas that repeat a story already in
 stories/ or scenes/ (or a row already in the table) are dropped: same or very similar title, or an
 overlapping passage. Every idea is a lead, not a fact - the research file is where it gets checked.
 """
 import argparse, difflib, json, os, re, sys
-from common import SCENES_DIR, load_channel
+from common import SCENES_DIR, load_channel, playlist_for_type, playlist_of
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IDEAS_DIR = os.path.join(HERE, "ideas")
 STORIES_DIR = os.path.join(HERE, "stories")
-COLUMNS = ["#", "title", "angle type", "hook line", "why people won't know it", "sources to check"]
+COLUMNS = ["#", "title", "angle type", "hook line", "why people won't know it", "sources to check", "playlist"]
 ROUNDS = 3                     # ask again (with the new exclusions) if duplicates were dropped
 SIMILAR = 0.78                 # title similarity that counts as the same story
 
@@ -33,18 +36,20 @@ def _cell(text):
 
 
 def load_ideas(channel_name):
-    """Rows of ideas/<channel>.md as dicts (keys: num, title, angle_type, hook, why, sources, passage)."""
+    """Rows of ideas/<channel>.md as dicts (keys: num, title, angle_type, hook, why, sources, passage, playlist).
+    Older tables without the playlist column still load (playlist "")."""
     p = ideas_path(channel_name)
     rows = []
     if not os.path.exists(p):
         return rows
     for line in open(p, encoding="utf-8"):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != len(COLUMNS) or not cells[0].isdigit():
+        if len(cells) not in (len(COLUMNS) - 1, len(COLUMNS)) or not cells[0].isdigit():
             continue
         srcs = [x.strip() for x in cells[5].split(" · ") if x.strip()]
         rows.append({"num": int(cells[0]), "title": cells[1], "angle_type": cells[2], "hook": cells[3],
-                     "why": cells[4], "sources": srcs, "passage": srcs[0] if srcs else ""})
+                     "why": cells[4], "sources": srcs, "passage": srcs[0] if srcs else "",
+                     "playlist": cells[6] if len(cells) > 6 and cells[6] not in ("-", "none") else ""})
     return rows
 
 
@@ -58,7 +63,8 @@ def write_ideas(channel, rows):
            "| " + " | ".join(COLUMNS) + " |", "|" + "|".join("---" for _ in COLUMNS) + "|"]
     for r in rows:
         out.append("| " + " | ".join([str(r["num"]), _cell(r["title"]), _cell(r["angle_type"]), _cell(r["hook"]),
-                                      _cell(r["why"]), " · ".join(_cell(s) for s in r["sources"])]) + " |")
+                                      _cell(r["why"]), " · ".join(_cell(s) for s in r["sources"]),
+                                      _cell(r.get("playlist") or "-")]) + " |")
     open(ideas_path(channel["name"]), "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 
@@ -136,33 +142,49 @@ def duplicate_of(idea, titles, passages):
 
 
 # ---------- The LLM ----------
-def schema(types):
-    return {"type": "object", "properties": {"ideas": {"type": "array", "items": {"type": "object", "properties": {
+def schema(types, playlists=()):
+    props = {
         "title": {"type": "string", "description": "working title, 2-8 words"},
         "angle_type": {"type": "string", "enum": types},
         "hook": {"type": "string", "description": "the first spoken line of the video: the crisis or the question"},
         "why_unknown": {"type": "string", "description": "why most people won't know this"},
         "sources": {"type": "array", "items": {"type": "string"},
                     "description": "first: the Bible passage, e.g. 'Judges 3:12-30'; then outside sources to check "
-                                   "(exact: 'Josephus, Antiquities 5.4', 'Book of Jasher 9')"}},
-        "required": ["title", "angle_type", "hook", "why_unknown", "sources"]}}}, "required": ["ideas"]}
+                                   "(exact: 'Josephus, Antiquities 5.4', 'Book of Jasher 9')"}}
+    required = ["title", "angle_type", "hook", "why_unknown", "sources"]
+    if playlists:
+        props["playlist"] = {"type": "string", "enum": list(playlists) + ["none"],
+                             "description": "the playlist this idea belongs in, or none"}
+        required.append("playlist")
+    return {"type": "object", "properties": {"ideas": {"type": "array", "items": {
+        "type": "object", "properties": props, "required": required}}}, "required": ["ideas"]}
 
 
 def prompt(channel, n, only_type):
-    a = channel.get("angle") or sys.exit(f"channel '{channel['name']}' has no \"angle\" block - see channels/bible.json")
+    a = channel.get("angle") or sys.exit(f"channel '{channel['name']}' has no \"angle\" block - see channels/example.json")
     types = [t for t in a["story_types"] if not only_type or t["type"] == only_type]
     if not types:
         sys.exit(f"--type must be one of {', '.join(t['type'] for t in a['story_types'])}")
     tlist = "\n".join(f"- {t['type']}: {t['desc']} (like: {', '.join(t.get('examples', []))})"
                       + (f"; never: {'; '.join(t['avoid'])}" if t.get("avoid") else "") for t in types)
     n_rule = channel.get("narrator", {})
+    names = [t["type"] for t in types]
+    fav = [t for t in a.get("favour", []) if t in names]
+    spread = (f"Give {n} story ideas, about two thirds of them {' or '.join(fav)} (the channel's strongest types), "
+              f"the rest spread across the other types:" if fav and len(fav) < len(names) else
+              f"Give {n} story ideas, spread across these angle types:")
+    pls = channel.get("playlists") or []
+    pl_rule = ("\nPLAYLISTS (series viewers binge, one after another) - put each idea in the one it fits, or none:\n"
+               + "\n".join(f"- {p['id']}: \"{p['title']}\" - {p.get('desc', '')}"
+                           + (f" (every {', '.join(p['angle_types'])} idea goes here)" if p.get("angle_types") else "")
+                           for p in pls) + "\n") if pls else ""
     return f"""You find story ideas for the faceless YouTube channel "{channel['display_name']}".
 Channel promise: {a['promise']}
 Narrator: {n_rule.get('persona', '')}.
 
-Give {n} story ideas, spread across these angle types:
+{spread}
 {tlist}
-
+{pl_rule}
 Every idea must be real: a story, verse, custom or tradition that actually exists in the sources you name - no
 invented facts, no fake hidden codes. The examples above show the KIND of idea; don't just repeat them.
 NEVER: {'; '.join(a.get('avoid', []))}.
@@ -171,14 +193,14 @@ For each: title, angle_type, hook (the first spoken line - drop the viewer into 
 never a reference or "Did you know"), why_unknown (one line), sources (first the exact Bible passage the
 episode is built on, as 'Book chapter:verse-verse' - a question that spans books lists its passages in one
 source separated by ';', main one first, e.g. 'Genesis 14:17-20; Psalm 110:4; Hebrews 7:1-3'; then the outside sources a researcher should check, exactly
-named). Return JSON."""
+named){", playlist" if pls else ""}. Return JSON."""
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--channel", required=True)
     ap.add_argument("--n", type=int, default=20, help="how many new ideas (default 20)")
-    ap.add_argument("--type", help="only this angle type (e.g. hidden_story, real_question)")
+    ap.add_argument("--type", help="only this angle type (e.g. hidden_story, myth_bust, real_question)")
     ap.add_argument("--provider", help="gemini (default, falls back to groq) | groq | claude | agnes")
     ap.add_argument("--model")
     a = ap.parse_args()
@@ -189,6 +211,7 @@ def main():
     channel = load_channel(a.channel)
     system = prompt(channel, a.n, a.type)
     types = [t["type"] for t in channel["angle"]["story_types"] if not a.type or t["type"] == a.type]
+    playlists = [p["id"] for p in channel.get("playlists") or []]
     titles, passages = existing(channel["name"])
     rows = load_ideas(channel["name"])
     llm = LLM(a.provider, a.model)
@@ -201,12 +224,15 @@ def main():
                 + "\n".join(f"- {t}" for t in titles) + "\n" if titles else "")
         user += f"\nGive {want} new ideas."
         print(f"Asking {llm} for {want} idea(s)" + (f" (round {rnd})" if rnd > 1 else "") + "...", flush=True)
-        raw = llm(system.replace(f"Give {a.n} story ideas", f"Give {want} story ideas"), user, schema(types))
+        raw = llm(system.replace(f"Give {a.n} story ideas", f"Give {want} story ideas"), user, schema(types, playlists))
         for idea in raw.get("ideas") or []:
             if not all(str(idea.get(k, "")).strip() for k in ("title", "hook")) or not idea.get("sources"):
                 continue
             if idea.get("angle_type") not in types:
                 continue
+            bound = playlist_for_type(channel, idea["angle_type"])
+            idea["playlist"] = bound["id"] if bound else (
+                idea.get("playlist") if playlist_of(channel, idea.get("playlist")) else "")
             why = duplicate_of(idea, titles, passages)
             if why:
                 dropped.append(f"{idea['title']} ({why})")
@@ -219,13 +245,15 @@ def main():
     start = max((r["num"] for r in rows), default=0)
     for i, idea in enumerate(got, 1):
         rows.append({"num": start + i, "title": idea["title"], "angle_type": idea["angle_type"],
-                     "hook": idea["hook"], "why": idea["why_unknown"], "sources": idea["sources"]})
+                     "hook": idea["hook"], "why": idea["why_unknown"], "sources": idea["sources"],
+                     "playlist": idea["playlist"]})
     if got:
         write_ideas(channel, rows)
     print(f"\n{len(got)} new idea(s) -> {os.path.relpath(ideas_path(channel['name']), HERE)} "
           f"({len(rows)} in the table)")
     for idea, n in zip(got, range(start + 1, start + len(got) + 1)):
-        print(f"  {n:3}. [{idea['angle_type']}] {idea['title']} - {idea['sources'][0]}")
+        print(f"  {n:3}. [{idea['angle_type']}] {idea['title']} - {idea['sources'][0]}"
+              + (f"  (playlist: {idea['playlist']})" if idea["playlist"] else ""))
     if dropped:
         print(f"\nDropped {len(dropped)} duplicate(s): " + "; ".join(dropped))
     if got:

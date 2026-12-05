@@ -1,6 +1,6 @@
 {
-  "name": "bible",
-  "display_name": "Bible Stories",
+  "name": "example",
+  "display_name": "Example Scripture Stories",
   "language": "en",
   "narrator": {
     "persona": "a warm, unhurried storyteller sharing a Bible story with a curious listener",
@@ -12,8 +12,23 @@
     "You may add sensory scene-setting only if it cannot be mistaken for a fact the passage doesn't state.",
     "Open with a hook drawn from the story itself, not a question to the viewer.",
     "Quote at most one key verse, word for word from the provided translation, inside quotation marks, and record it in the scene's quote field.",
-    "No application, sermon or moral at the end; end on the story (a cliffhanger is fine for multi-part stories).",
+    "No sermon, preaching or doctrine at the end: end on the story (a cliffhanger is fine for multi-part stories), then close as the ENDING rules say.",
     "Neutral and respectful toward all faiths; no denominational claims."
+  ],
+  "ending": {
+    "rules": [
+      "After the story ends, the last scene speaks to the viewer in one or two short sentences: a question with an opinion in it (never yes/no), or a last line that connects back to the first."
+    ],
+    "cta": "Subscribe for more."
+  },
+  "playlists": [
+    {
+      "id": "series",
+      "title": "Example Series",
+      "desc": "stories that belong together, watched one after another",
+      "angle_types": [],
+      "cta": "Subscribe for more stories like this."
+    }
   ],
   "max_quotes": 1,
   "quote_translations": [
@@ -23,7 +38,7 @@
   ],
   "passage_translation": "kjv",
   "image_model": "flux2-klein",
-  "style": "high-detail 2D animated feature film concept art, stylised but anatomically proportioned characters, natural eye size, defined faces with clear cheekbones and expressive brows, rich painterly shading with soft cel-shaded gradients, detailed fabric folds and coarse wool weave texture, embroidered hems, warm rim light and volumetric dusk light, cinematic composition, crisp clean linework, characters rendered with the same detail as the background",
+  "style": "painterly digital illustration, soft natural light, cinematic composition, clean shapes, rich colour",
   "negative": "text, watermark, logo, signature, photorealistic, 3d render, modern clothing, modern buildings, blurry, low quality, detailed faces, extra fingers, extra limbs, deformed hands, cluttered background",
   "image_guidance": [
     "Period-accurate ancient Near East only: robes, tunics, head cloths, sandals, tents, stone, clay, flocks; nothing modern.",
@@ -45,43 +60,7 @@
     "Chedorlaomer": "/kˌɛdəlˈeɪəʊmə/",
     "Ginzberg": "/ɡˈɪnzbɜːɡ/",
     "Jasher": "/dʒˈeɪʃə/",
-    "Shem": "Shem",
-    "Abednego": "/əbˈɛdnɪɡəʊ/",
-    "Abimelech": "/əbˈɪməlɛk/",
-    "Bethel": "Bethel",
-    "Gaal": "/ɡˈeɪəl/",
-    "Gath": "Gath",
-    "Gerizim": "/ɡˈɛɹɪzɪm/",
-    "Gershom": "/ɡˈɜːʃəm/",
-    "Hebron": "/hˈiːbɹən/",
-    "Horeb": "Horeb",
-    "Imlah": "/ˈɪmlə/",
-    "Jethro": "Jethro",
-    "Joab": "Joab",
-    "Jochebed": "/dʒˈɒkəbɛd/",
-    "Jotham": "/dʒˈəʊθəm/",
-    "Levite": "Levite",
-    "Meshach": "/mˈiːʃak/",
-    "Micaiah": "/maɪkˈeɪə/",
-    "Midian": "Midian",
-    "Ophrah": "Ophrah",
-    "Pithom": "/pˈaɪθɒm/",
-    "Puah": "Puah",
-    "Raamses": "/ɹeɪˈamsiːz/",
-    "Ramoth": "/ɹˈeɪmɒθ/",
-    "Reuel": "Reuel",
-    "Samaria": "Samaria",
-    "Shadrach": "/ʃˈadɹak/",
-    "Shechem": "Shechem",
-    "Shiphrah": "Shiphrah",
-    "Thebez": "/θˈiːbɛz/",
-    "Zebul": "/zˈiːbəl/",
-    "Zipporah": "/zɪpˈɔːɹə/",
-    "Ish": "/ˈɪʃ/",
-    "Gibeon": "/ɡˈɪbiən/",
-    "Abishai": "/əbˈɪʃaɪ/",
-    "Asahel": "/ˈæsəhɛl/",
-    "Zeruiah": "/zˌɛɹuːˈaɪə/"
+    "Shem": "Shem"
   },
   "format": "short",
   "motion": {
@@ -103,38 +82,21 @@
     "duck": true
   },
   "angle": {
-    "promise": "The parts of the Bible you were never told.",
+    "promise": "Bible stories told clearly, from the text.",
     "story_types": [
       {
         "type": "hidden_story",
         "desc": "real Bible stories most people never heard",
         "examples": [
           "Ehud and King Eglon",
-          "Jael and Sisera",
-          "the witch of Endor",
-          "Elisha's bones",
-          "Uzzah and the ark",
-          "Gehazi's greed"
-        ]
-      },
-      {
-        "type": "world_behind",
-        "desc": "what life was really like around a famous story",
-        "examples": [
-          "Egypt when Joseph arrived",
-          "how crucifixion worked",
-          "what Sodom was like"
+          "Elisha's bones"
         ]
       },
       {
         "type": "real_question",
-        "desc": "a question people actually search, about facts in the story - who, where, what happened, what was it like - answered from the text, honestly when the Bible doesn't say",
+        "desc": "a question people ask about the facts of a story, answered from the text",
         "examples": [
-          "Who was Cain's wife?",
-          "Who were the Nephilim?",
-          "What happened to the 12 apostles?",
-          "Who was Melchizedek?",
-          "Where was the Garden of Eden?"
+          "Who was Melchizedek?"
         ],
         "avoid": [
           "questions about what is a sin or what a believer should do",
@@ -142,69 +104,10 @@
           "which church, denomination or interpretation is right",
           "end-times dates and predictions",
           "questions whose only answer is a doctrine rather than something the text or ancient writers report"
-        ],
-        "rules": [
-          "Ask the question out loud in the first line, in the words a viewer would type into a search bar.",
-          "Say what most people assume, then what the text actually says - that gap is the turn.",
-          "Ancient answers (Josephus, Jasher, Enoch, the rabbis, church fathers) are guesses: name who gave each one out loud, and never present one as the Bible's answer.",
-          "End on the best answer the evidence supports, or say plainly that the Bible doesn't say - never invent certainty. The last line echoes the question.",
-          "Facts, not verdicts: no doctrine, no denominational view, no advice for the viewer's life.",
-          "Beat jobs by section: question = hook; assumption = stakes; text = turn (the gap between the assumption and the text); guesses = one 'reveal' beat per ancient writer; answer = reveal; payoff = payoff. No beat longer than 30 seconds, so a reveal lands at least every 30-40 s."
-        ],
-        "formats": {
-          "short": {
-            "structure": [
-              "the question -> what most people assume -> what the text actually says (the turn) -> what ancient writers guessed, each named aloud -> the best answer, or an honest 'the Bible doesn't say' -> payoff that echoes the question"
-            ],
-            "sections": [
-              "question",
-              "assumption",
-              "text",
-              "guesses",
-              "answer",
-              "payoff"
-            ]
-          },
-          "long": {
-            "structure": [
-              "cold open (the question) -> title moment -> what most people assume -> what the text actually says, clue by clue (at least 2 turns) -> what ancient writers guessed, each named aloud -> the best answer, or an honest 'the Bible doesn't say' -> tease"
-            ],
-            "sections": [
-              "question",
-              "title",
-              "assumption",
-              "text",
-              "guesses",
-              "answer",
-              "tease"
-            ],
-            "min_turns": {
-              "text": 2
-            }
-          }
-        }
-      },
-      {
-        "type": "tradition",
-        "desc": "what ancient writers said happened beyond the text, labelled",
-        "examples": [
-          "outside Noah's ark when the rain began (Jasher)",
-          "Abraham and the idols (Midrash)"
-        ]
-      },
-      {
-        "type": "perspective_flip",
-        "desc": "famous story from an unexpected viewpoint",
-        "examples": [
-          "Goliath's side",
-          "an Egyptian soldier at the Red Sea",
-          "Lot's daughters' world"
         ]
       }
     ],
     "avoid": [
-      "plain retelling of well-known stories with no new angle",
-      "fear-bait end-times content",
       "fake hidden codes",
       "doctrinal debates"
     ]
@@ -214,7 +117,7 @@
     "rules": [
       "Scripture is the spine: every event the passage gives happens in its order, with the right people, numbers and outcome. Nothing you add may contradict it or be mistaken for it.",
       "Build it as a story, not a reading: a hook in the first line, rising stakes, turns, and a payoff. Never read verse by verse.",
-      "Spoken storyteller voice: plain modern English, natural rhythm, sentences of varied length (mostly 8-20 words), present-tense energy. No sermon, no application, no moral at the end.",
+      "Spoken storyteller voice: plain modern English, natural rhythm, sentences of varied length (mostly 8-20 words), present-tense energy. No sermon or preaching; the story carries the meaning. The last scene closes as the ENDING rules say.",
       "Clarity first: someone who has never heard this story must follow it on one listen. Introduce every person the first time with who they are ('Jeroboam, the king of the northern tribes'), then keep the same name or role; never a 'he' or 'it' that could mean two people.",
       "Say why things happen: connect events with cause and effect (because, so, but, then) and signpost every jump in time or place ('That night...', 'Back on the road...').",
       "Explain in one plain phrase any place, custom, object or title the story turns on (why Bethel matters, what a man of God is) the first time it comes up.",
@@ -261,6 +164,9 @@
       },
       "drama": {
         "means": "the storyteller's colour: setting, senses, tension, pacing - never a new event, fact or line of dialogue"
+      },
+      "outro": {
+        "means": "the closing words to the viewer, only at the end of the last scene, after the story: a line that loops back to the opening, a question to the viewer, or a one-line motivation - never a new fact"
       }
     },
     "divine_names": [
@@ -456,7 +362,7 @@
     "min_avg_sentence_words": 8
   },
   "visual": {
-    "style_text": "high-detail 2D animated feature film concept art, stylised but anatomically proportioned characters, natural eye size, defined faces with clear cheekbones and expressive brows, rich painterly shading with soft cel-shaded gradients, detailed fabric folds and coarse wool weave texture, embroidered hems, warm rim light and volumetric dusk light, cinematic composition, crisp clean linework, characters rendered with the same detail as the background",
+    "style_text": "painterly digital illustration, soft natural light, cinematic composition, clean shapes, rich colour",
     "people_text": "olive- to brown-skinned Semitic, Egyptian and Nubian people as the setting calls for, dark hair and dark eyes, varied real faces and builds, weathered skin on working people",
     "forbidden_text": "plain undyed linen and wool, hand-made clay, wood, leather, bronze and stone objects, bare walls and surfaces with no writing or symbols, light only from the sun, moon, fire and clay oil lamps, everyone modestly dressed",
     "era_text": {

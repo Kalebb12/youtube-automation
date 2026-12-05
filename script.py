@@ -34,8 +34,9 @@ Refuses to overwrite an approved story unless you pass --force.
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import clip_tokens
-from common import (DIFFICULT_TAKES, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, char_texts, filled_prompt,
-                    image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story)
+from common import (add_cta, ending_rules, DIFFICULT_TAKES, EFFECTS, MAX_EFFECTS, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, char_texts, filled_prompt,
+                    image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story,
+                    PRONOUNCE_RULE, PRONOUNCE_SCHEMA, pronounce_problems, to_pronounce)
 
 load_dotenv()
 PROVIDERS = ("gemini", "groq", "claude", "agnes")
@@ -83,17 +84,23 @@ SCHEMA = {
                              "camera": {"type": "string", "enum": None},   # filled from CAMERAS
                              "lighting": {"type": "string"},
                              "avoid": {"type": "array", "items": {"type": "string"}},
-                             "difficult": {"type": "boolean"}},
+                             "difficult": {"type": "boolean"},
+                             "effects": {"type": "array", "items": {
+                                 "type": "object",
+                                 "properties": {"type": {"type": "string", "enum": list(EFFECTS)},
+                                                "target": {"type": "string"}},
+                                 "required": ["type", "target"]}}},
                          "required": ["pose", "subject", "action", "setting", "camera", "lighting",
-                                      "avoid", "difficult"]},
+                                      "avoid", "difficult", "effects"]},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "quote": {"type": "object",
                           "properties": {"text": {"type": "string"}, "ref": {"type": "string"},
                                          "translation": {"type": "string"}},
                           "required": ["text", "ref", "translation"]}},
             "required": ["narration", "shot", "refs"]}},
+        "pronounce": PRONOUNCE_SCHEMA,
     },
-    "required": ["title", "characters", "places", "scenes"],
+    "required": ["title", "characters", "places", "scenes", "pronounce"],
 }
 
 
@@ -228,6 +235,8 @@ def image_rules(channel, previous=None):
         char_costs = ("\n  Series characters already cost: " + ", ".join(
             f"{{{k}}}={clip_tokens.count(v)}" for k, v in char_texts(previous).items()) + " tokens.")
     hard_shots = "\n".join(f"- {h}" for h in HARD_SHOTS)
+    effect_types = "\n".join(f"      {k}: {v}" for k, v in EFFECTS.items())
+    max_fx = MAX_EFFECTS
     guidance = channel.get("image_guidance") or []
     image_guidance = ("CHANNEL IMAGE RULES:\n" + "\n".join(f"- {g}" for g in guidance)) if guidance else ""
     return f"""IMAGES - treat these as seriously as the narration: each scene is ONE still image made by
@@ -271,6 +280,12 @@ def image_rules(channel, previous=None):
   - avoid: {avoid_rule}
   - difficult: true if the shot is one of the HARD SHOTS below (it will be rendered several times
     so a human can pick the best); false otherwise.
+  - effects: 0-{max_fx} gentle ambient motions the video adds to this still, for things the shot itself
+    shows that would move in real life. type is one of:
+{effect_types}
+    target = the short plain noun the shot uses for that thing ("campfire", "palm trees", "sky"); it is
+    found in the picture by name, so it must be in the shot's words and big enough to see. Never a
+    person, face, hand or clothing someone wears. [] when nothing in the shot moves.
   - No art-style words (the channel appends its own style) and no text, letters or captions.
 - {budget_rule}{char_costs}
 HARD SHOTS - image models often get these wrong; write them this way and mark them difficult:
@@ -281,7 +296,7 @@ HARD SHOTS - image models often get these wrong; write them this way and mark th
 def build_prompt(channel, brief, source_label, source_text, n_scenes, word_budget, translation,
                  previous=None):
     n = channel["narrator"]
-    rules = "\n".join(f"- {r}" for r in channel["story_rules"])
+    rules = "\n".join(f"- {r}" for r in channel["story_rules"] + ending_rules(channel))
     max_q = int(channel.get("max_quotes", 0))
     if max_q and translation:
         quote_rule = (f"You may quote at most {max_q} short passage(s) word for word from the SOURCE "
@@ -309,6 +324,7 @@ FORMAT RULES:
   no stage directions, no "In this video". Spell out numbers.
 - refs: the source references (e.g. "Genesis 37:3") each scene draws on; [] when there is no source.
 - title: short, specific, curiosity-driven, no clickbait lies.
+- {PRONOUNCE_RULE}
 
 {image_rules(channel, previous)}"""
     user = f"BRIEF: {brief}\n"
@@ -625,9 +641,17 @@ def to_story(raw, story_id, channel, source, previous=None):
             scene["negative"] = ", ".join(avoid[:3])
         if (s.get("shot") or {}).get("difficult"):
             scene["takes"] = DIFFICULT_TAKES     # rendered several times; a human picks (pick.py)
+        fx = [{"type": e["type"], "target": " ".join(str(e["target"]).split())}
+              for e in (s.get("shot") or {}).get("effects") or []
+              if isinstance(e, dict) and e.get("type") in EFFECTS and str(e.get("target", "")).strip()]
+        if fx:
+            scene["effects"] = fx[:MAX_EFFECTS]  # motion.py animates these (target found by name)
         if s.get("quote"):
             scene["quote"] = s["quote"]
         story["scenes"].append(scene)
+    say = to_pronounce(raw.get("pronounce"), story, channel)
+    if say:
+        story["pronounce"] = say     # voice.py only; checked by ear in its listen-back
     return story
 
 
@@ -802,10 +826,12 @@ def main(argv=None):
         else:
             sid = args.id or slugify(raw.get("title", "")) or "story"
             story = to_story(raw, sid, channel, source, previous)
+            add_cta(story, channel)
             errs = validate_story(story, source_text=source_text if args.passage else None)
             new_chars = [k for k in story["characters"] if not previous or k not in previous["characters"]]
             errs += image_problems(story, channel, new_characters=new_chars)
             errs += age_problems(story, new_chars)
+            errs += pronounce_problems(story, channel)
             cams = [(sc.get("shot") or {}).get("camera") for sc in raw.get("scenes") or []]
             errs += [f"scenes {i} and {i + 1} both use '{c}' - vary the camera"
                      for i, (c, d) in enumerate(zip(cams, cams[1:]), 1) if c and c == d]

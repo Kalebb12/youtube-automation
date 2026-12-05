@@ -29,7 +29,9 @@ the same request goes down the free chain gemini -> agnes -> groq (those with a 
 import json, os, re, sys, time
 import script as v1
 import checks
-from common import (SCENES_DIR, char_desc, image_problems, load_channel, ref_base, ref_info,
+from common import (PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
+                    playlist_of, story_cta, image_problems, load_channel,
+                    pronounce_problems, ref_base, ref_info,
                     validate_story)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +52,7 @@ hook: {hook}
 channel: {channel}
 format: {format}
 previous: {previous}
+playlist: {playlist}
 
 ## What people think they know
 <!-- The version most viewers carry around (or "nothing - they've never heard of it"). The gap between this
@@ -224,7 +227,7 @@ class LLM:
 def engine_of(channel):
     eng = channel.get("engine")
     if not eng:
-        sys.exit(f"Channel '{channel['name']}' has no \"engine\" block (rules, tiers, formats) - see channels/bible.json")
+        sys.exit(f"Channel '{channel['name']}' has no \"engine\" block (rules, tiers, formats) - see channels/example.json")
     return eng
 
 
@@ -342,7 +345,7 @@ def beats_prompt(channel, fmt, spec, research):
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'])}
+{chr(10).join('- ' + r for r in eng['rules'] + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS (label each beat with every tier it draws on):
 {tiers_text(eng)}
@@ -527,8 +530,9 @@ def script_schema(eng, channel):
             "required": ["question", "opened_scene", "answered_scene"]}},
         "sources_used": {"type": "array", "items": {"type": "object", "properties": {
             "tier": {"type": "string", "enum": list(eng["tiers"])}, "cite": {"type": "string"}},
-            "required": ["tier", "cite"]}}},
-        "required": ["title", "era", "characters", "places", "scenes", "open_loops", "sources_used"]}
+            "required": ["tier", "cite"]}},
+        "pronounce": PRONOUNCE_SCHEMA},
+        "required": ["title", "era", "characters", "places", "scenes", "open_loops", "sources_used", "pronounce"]}
 
 
 def script_prompt(channel, fmt, spec, n_scenes, n_beats, previous, research):
@@ -555,7 +559,7 @@ narration from the BEAT SHEET as story.json scenes.
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'])}
+{chr(10).join('- ' + r for r in eng['rules'] + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS - every sentence belongs to exactly one, and is labelled with it:
 {tiers_text(eng)}
@@ -563,7 +567,7 @@ SOURCE TIERS - every sentence belongs to exactly one, and is labelled with it:
 QUOTES: {quote_rule}
 
 - {per_beat} Each scene's 'beat' = its beat's id.
-- Each scene: narration split into segments, each tagged with its tier (scripture/history/tradition/drama) and
+- Each scene: narration split into segments, each tagged with its tier ({'/'.join(eng['tiers'])}) and
   'ref' (scripture: the verse) or 'cite' (history/tradition: the exact source from the research notes). Read in
   order the segments ARE the narration. A tradition segment says its source out loud ("According to ...").
 - Word budget: {lo}-{hi} words in total. Read-aloud pace ~150 words/min - count them.
@@ -575,7 +579,9 @@ QUOTES: {quote_rule}
 - Fill open_loops with each question the script raises (from the beat sheet's loops) and the scene that answers
   it{"" if fmt == "short" else " (0 only for the one the tease leaves for the next episode)"}.
 - Make the last line land: the payoff echoes the hook{"" if fmt == "short" else ", and the tease makes the next episode unmissable"}.
+  The closing words to the viewer (the ENDING rules) go in the last scene, after the story, tier 'outro' if this channel has it.
 - sources_used: every cite you used, once, with its tier. refs: the verses each scene draws on; [] when none.
+- {PRONOUNCE_RULE}
 {era_rule}
 {v1.image_rules(channel, previous)}
 
@@ -620,6 +626,24 @@ def scene_beat_problems(story, n_beats, fmt):
         elif c > 3:
             errs.append(f"beat {k} has {c} scenes (max 3)")
     return errs
+
+
+def research_playlist(channel, research):
+    """The episode's playlist id: research.md's 'playlist:' line, else the playlist its angle type belongs to."""
+    pl = playlist_of(channel, research.get("playlist")) or playlist_for_type(channel, research.get("angle_type"))
+    return pl["id"] if pl else None
+
+
+def ending_problems(story, channel):
+    """The profile's ENDING rules need closing words to the viewer in the last scene, before the cta."""
+    end, tiers = channel.get("ending") or {}, engine_of(channel)["tiers"]
+    if not end.get("rules") or "outro" not in tiers or not story["scenes"]:
+        return []
+    cta = story_cta(channel, story.get("playlist"))
+    own = [g for g in story["scenes"][-1].get("segments") or [] if g.get("tier") == "outro" and g.get("text") != cta]
+    return [] if own else ["the last scene has no closing words to the viewer: end it with 'outro' segment(s) "
+                           "as the ENDING rules say (a loop back to the opening, a question with an opinion in "
+                           "it, or a one-line motivation)"]
 
 
 def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous, folder):
@@ -668,6 +692,9 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
     for k in ("angle_type", "hook"):
         if research.get(k):
             story[k] = research[k]
+    pl = playlist_of(channel, research_playlist(channel, research))
+    if pl:
+        story["playlist"] = pl["id"]
     # characters as {"desc", "refs"}: refs = the approved portrait (refs/<channel>/<NAME>.png) if there is one
     chars = {}
     for name, val in story["characters"].items():
@@ -752,10 +779,12 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
             errs = ["response was cut off (too long)" if "max_tokens" in str(raw["_raw"]) else "response was not valid JSON"]
         else:
             story = to_engine_story(raw, sid, series, channel, research, sources, fmt, previous, folder)
+            add_cta(story, channel, tier="outro" if "outro" in eng["tiers"] else "drama")
             errs = validate_story(story, source_text=sources["text"])
             new_chars = [k for k, v in story["characters"].items() if reg_chars.get(k) != char_desc(v)]
             errs += image_problems(story, channel, new_characters=new_chars)
             errs += v1.age_problems(story, new_chars)
+            errs += pronounce_problems(story, channel)
             errs += checks.run(story, channel, passage_text=sources["text"])
             cams = [(sc.get("shot") or {}).get("camera") for sc in raw.get("scenes") or []]
             errs += [f"scenes {i} and {i + 1} both use '{c}' - vary the camera"
@@ -763,6 +792,7 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
             if len(story["scenes"]) != n_scenes:
                 errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
             errs += scene_beat_problems(story, n_beats, fmt)
+            errs += ending_problems(story, channel)
             if not errs and not no_critic:
                 print("  checking the script against the passage and research...")
                 errs = [f"SOURCE PROBLEM - {c}" for c in source_critique(llm, story, channel, research, sources)]
@@ -1038,7 +1068,7 @@ def make_research(ep, llm, force=False):
 
 
 # ---------- CLI (via script.py) ----------
-def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=None, hook=None):
+def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=None, hook=None, playlist=None):
     series, name, sid, folder = ep_paths(ep)
     channel = load_channel(channel_name)
     engine_of(channel)
@@ -1049,6 +1079,7 @@ def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=
             sys.exit(f"No idea #{idea} in ideas/{channel['name']}.md (python ideas.py --channel {channel['name']})")
         passage, title = passage or row["passage"], title or row["title"]
         angle_type, hook = angle_type or row["angle_type"], hook or row["hook"]
+        playlist = playlist or row.get("playlist")
         print(f"Idea #{idea}: {row['title']} [{row['angle_type']}] - {row['passage']}\n  sources to check: "
               + "; ".join(row["sources"][1:] or ["-"]))
     if not passage:
@@ -1056,6 +1087,16 @@ def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=
     types = [t["type"] for t in channel.get("angle", {}).get("story_types", [])]
     if angle_type and types and angle_type not in types:
         sys.exit(f"--angle-type must be one of {', '.join(types)}")
+    lists = [p["id"] for p in channel.get("playlists") or []]
+    if playlist in ("none", "-", ""):
+        playlist = None
+    if playlist and playlist not in lists:
+        sys.exit(f"--playlist must be one of {', '.join(lists) or '(this channel has no playlists)'}")
+    bound = playlist_for_type(channel, angle_type)
+    if bound and not playlist:
+        playlist = bound["id"]
+    if playlist:
+        print(f"Playlist: {playlist_of(channel, playlist)['title']}")
     if fmt and fmt not in channel["engine"].get("formats", {}):
         sys.exit(f"--format must be one of {', '.join(channel['engine']['formats'])}")
     if previous:
@@ -1068,7 +1109,7 @@ def init(ep, channel_name, passage, title, fmt, previous, idea=None, angle_type=
         open(path, "w", encoding="utf-8").write(TEMPLATE.format(
             title=title or sid.replace("_", " ").title(), passage=passage, channel=channel["name"],
             format=fmt or channel.get("format", "short"), previous=previous or "none",
-            angle_type=angle_type or "", hook=hook or ""))
+            angle_type=angle_type or "", hook=hook or "", playlist=playlist or "none"))
         print(f"Wrote {os.path.relpath(path, HERE)} - fill it in")
     load_sources(folder, passage, channel.get("passage_translation", "kjv"))
     ex, _ = gold_examples(channel)
@@ -1088,7 +1129,9 @@ def main(argv):
     p.add_argument("--channel", required=True)
     p.add_argument("--passage", help='e.g. "Genesis 37:1-11" (taken from --idea if not given)')
     p.add_argument("--idea", type=int, metavar="N", help="start from row N of ideas/<channel>.md (title, angle, hook, passage)")
-    p.add_argument("--angle-type", help="hidden_story | world_behind | real_question | tradition | perspective_flip")
+    p.add_argument("--angle-type", help="one of the profile's angle.story_types, e.g. hidden_story, myth_bust, real_question")
+    p.add_argument("--playlist", help="one of the profile's playlists (ids, e.g. myths, dark); an angle type a playlist "
+                                      "owns (myth_bust -> myths) sets it by itself")
     p.add_argument("--hook", help="the chosen hook line")
     p.add_argument("--title")
     p.add_argument("--format", help="short or long (default: the channel's)")
@@ -1106,7 +1149,7 @@ def main(argv):
             p.add_argument("--no-critic", action="store_true", help="skip the source and picture checks by the LLM")
     a = ap.parse_args(argv)
     if a.cmd == "init":
-        return init(a.ep, a.channel, a.passage, a.title, a.format, a.continue_from, a.idea, a.angle_type, a.hook)
+        return init(a.ep, a.channel, a.passage, a.title, a.format, a.continue_from, a.idea, a.angle_type, a.hook, a.playlist)
     llm = LLM(a.provider, a.model)
     if a.cmd == "research":
         make_research(a.ep, llm, force=a.force)

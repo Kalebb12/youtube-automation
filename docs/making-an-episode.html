@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#story-engine">The story engine (research, beats, script)</a></li><li><a href="#1-draft-the-script">1. Draft the script</a></li><li><a href="#2-review-it-required">2. Review it (required)</a></li><li><a href="#3-render-the-images-kaggle-gpu">3. Render the images</a></li><li><a href="#4-narration">4. Narration</a></li><li><a href="#5-video">5. Video</a></li><li><a href="#6-watch-it-before-it-goes-anywhere">6. Watch it before it goes anywhere</a></li><li><a href="#fixing-things-later">Fixing things later</a></li><li><a href="#series-the-next-part">Series: the next part</a></li></ul></nav>
@@ -75,10 +74,25 @@
 verses. It may draw on more than the passage, but every sentence is labelled with where it comes from, and
 nothing may contradict scripture. The one-pass drafter in step 1 below still works as before.</p>
 <p><strong>Hidden angles.</strong> The channel's <code>angle</code> block (bible: &quot;The parts of the Bible you were never told.&quot;)
-steers what gets made: <code>hidden_story</code> (real stories most people never heard), <code>world_behind</code> (life around
+steers what gets made: <code>hidden_story</code> (real stories most people never heard), <code>myth_bust</code> (what most
+people were taught vs what the text actually says), <code>world_behind</code> (life around
 a famous story), <code>real_question</code> (questions people search), <code>tradition</code> (what ancient writers added,
 labelled) and <code>perspective_flip</code> (a famous story from an unexpected viewpoint) - never plain retellings,
-fear-bait end-times, fake hidden codes or doctrinal debates.</p>
+fear-bait end-times, fake hidden codes or doctrinal debates. <code>ideas.py</code> gives about two thirds of its ideas to the
+types in <code>angle.favour</code> (bible: hidden_story and myth_bust).</p>
+<p><strong>Myth videos</strong> (<code>myth_bust</code>: the apple, the three wise men, Jonah's &quot;whale&quot;) say the myth in the
+first line, then what the text actually says, with the verse. Where the popular version came from only if the research
+notes give it. Gentle, never smug, and never a doctrinal dispute dressed up as a myth. Their structure: <strong>the myth -&gt;
+why everyone believes it -&gt; what the text actually says (the turn) -&gt; what that changes about the story -&gt; payoff
+that echoes the myth</strong> (long: myth, title, belief, text with at least 2 turns, difference, tease).</p>
+<p><strong>Playlists</strong> (profile <code>playlists</code>; bible: <code>myths</code> &quot;Myths You Were Taught&quot;, <code>dark</code>
+&quot;Dark Stories of the Bible&quot;) are series that keep viewers watching the next one. <code>ideas.py</code> puts each idea in
+one (every myth_bust idea goes in <code>myths</code>), <code>init</code> copies it into research.md's <code>playlist:</code> line
+(or <code>--playlist dark</code>), and the script is told the series and ends on the playlist's own line (&quot;Subscribe for
+more dark stories of the Bible.&quot;).</p>
+<pre><code class="language-bash">python playlists.py                        # each playlist: its stories and the ideas queued for it
+python playlists.py add hidden_gideon_300 dark   # file an existing story (its ending stays as written)
+</code></pre>
 <p><strong>Question videos</strong> (<code>real_question</code>) answer what people search about the facts of a story - who,
 where, what happened, what was it like (Cain's wife, the Nephilim, Melchizedek) - never &quot;is it a sin to...&quot;, who goes
 to heaven, which church is right or end-times dates. They have their own structure: <strong>the question -&gt; what most
@@ -102,7 +116,7 @@ python prompting.py joseph_part1 --print   # style-bible prompts -&gt; images/jo
 </code></pre>
 <ol>
 <li><strong>Ideas</strong> (<code>ideas.py</code>, optional): the LLM proposes ideas from the angle block; <code>ideas/&lt;channel&gt;.md</code>
-is a table - # | title | angle type | hook line | why people won't know it | sources to check (the first is the passage).
+is a table - # | title | angle type | hook line | why people won't know it | sources to check (the first is the passage) | playlist.
 Ideas that repeat a story in <code>stories/</code> or <code>scenes/</code>, or a row already in the table (similar title or an
 overlapping passage), are dropped. Every idea is a lead, not a fact.</li>
 <li><strong>Research file</strong> (drafted by <code>research</code> from the <a href="#source-library">source library</a>, or
@@ -126,7 +140,9 @@ one for the next episode), verses inside the passage, history/tradition cited an
 <code>open_loops</code> listing each question and the scene that answers it. Characters and places from the channel's earlier
 stories are offered so recurring people keep their look. Each scene's narration is split into segments, each with a tier: <code>scripture</code> (with its verse),
 <code>history</code> or <code>tradition</code> (with its exact source, also listed in <code>sources_used</code>; tradition is attributed
-out loud) and <code>drama</code> (the storyteller's colour, never a new event, never words for God).
+out loud), <code>drama</code> (the storyteller's colour, never a new event, never words for God) and <code>outro</code>
+(the closing words to the viewer at the end of the last scene: a loop back to the opening, a question with an opinion in
+it, or a one-line motivation - the profile's <code>ending</code> rules - followed by its subscribe line, appended by the code).
 Then the same model checks the script against the passage and the research file, and each picture against its narration.</li>
 </ol>
 <h3 id="source-library">The source library</h3>
@@ -167,7 +183,7 @@ match - and anything learned from earlier episodes in <code>examples/bible/lesso
 <p><strong>Checks</strong> (<code>checks.py</code>; failures block approval and rendering): quoted words are in the cached passage word
 for word; tradition segments say where they come from; drama never puts words in God's mouth; image prompts never show
 God's or Jesus's face; no kid-style words or studio/style names; every <code>{NAME}</code> exists; the narration fits the
-format's word budget; scene 1 doesn't open with a chapter reference; every open loop is answered by a later scene; the
+format's word budget; scene 1 doesn't open with a chapter reference; <code>outro</code> segments only at the end of the last scene; every open loop is answered by a later scene; the
 narration isn't a chain of fragments (average sentence length at least <code>engine.min_avg_sentence_words</code>, 8).</p>
 <p><strong>Clarity</strong> (profile rules + the critic): a first-time listener must follow it on one listen - every person
 introduced by who they are, no &quot;he&quot; that could mean two people, the reason for each event, signposted jumps in time
@@ -285,6 +301,12 @@ spelling.</p>
 (<code>/usr/share/dict</code>) nor a <code>pronounce</code> map. If there are any it stops (exit 2) and prints each with the voice's
 guess, ready to paste into the profile: fix the IPA, or set the name to itself if the guess is right. Every name is checked
 once, then the whole channel reuses it. <code>--names-ok</code> skips the gate for one run.</p>
+<p><strong>Drafts come with respellings.</strong> Both drafters (<code>script.py --channel ...</code> and <code>script.py write</code>)
+must return a plain-English respelling for every name the voice doesn't know, written into the story's <code>pronounce</code>
+(<code>&quot;Phurah&quot;: &quot;poo-rah&quot;</code>, <code>&quot;Midianites&quot;: &quot;mid-ee-uh-nights&quot;</code>); a missing or malformed one is
+a retry error, so a fresh draft passes the name gate. Lower case on purpose: the voice spells capitals out letter by letter
+(&quot;POO-rah&quot; came out &quot;P. O. O. rah&quot;). Names already in the channel's map and ordinary dictionary words are left
+alone. The listen-back still checks them by ear - fix the odd one in the story's <code>pronounce</code>.</p>
 <p>After a fix, run <code>voice.py</code> again: changed scenes are re-spoken and re-checked. <code>--no-check</code> skips the
 listening pass (captions then fall back to estimated timing).</p>
 <h2 id="5-video">5. Video<a class="anchor" href="#5-video" aria-label="Link to this section">#</a></h2>

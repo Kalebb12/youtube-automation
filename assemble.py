@@ -16,6 +16,7 @@ Usage:
     python assemble.py joseph_part1 --track calm.mp3 --volume-db -16 --start 10
     python assemble.py --no-music
     python assemble.py --flat               # no depth parallax (plain Ken Burns)
+    python assemble.py --no-effects         # ignore scene effects (fire flicker, swaying trees, ...)
     python assemble.py --transition dissolve --transition-s 1.0
 """
 import argparse, glob, json, os, shutil, sys, textwrap
@@ -174,10 +175,13 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         if mov["parallax"]:
             depth = motion.depth_map(img, os.path.join(story_dir, "depth", f"scene_{s['id']:02d}.npy"))
         move = motion.move_for(s, i)
+        fx = motion.effect_masks(img, s.get("effects"), os.path.join(story_dir, "masks"), s["id"]) \
+            if mov["effects"] else []
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
-        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov)
+        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, fx)
         clips.append(clip)
-        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}", flush=True)
+        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(t for t, _, _ in fx)}" if fx else ""),
+              flush=True)
 
     # 2. narration on the same timeline (identical gaps), as one track
     voice = os.path.join(work, "voice.wav")
@@ -226,12 +230,13 @@ if __name__ == "__main__":
     ap.add_argument("--music", dest="track", help=argparse.SUPPRESS)   # old name for --track
     ap.add_argument("--no-music", action="store_true", help="no background music")
     ap.add_argument("--flat", action="store_true", help="no depth parallax (plain Ken Burns)")
+    ap.add_argument("--no-effects", action="store_true", help="ignore scene effects (fire, sway, ...)")
     ap.add_argument("--strength", type=float, help="parallax strength (1.0 default)")
     ap.add_argument("--transition", help="crossfade style: fade, dissolve, fadeblack, smoothleft, circleopen, ...")
     ap.add_argument("--transition-s", type=float, help="crossfade length (s)")
     args = ap.parse_args()
 
-    mo = {"parallax": False if args.flat else None, "strength": args.strength,
+    mo = {"parallax": False if args.flat else None, "effects": False if args.no_effects else None, "strength": args.strength,
           "transition": args.transition, "transition_s": args.transition_s}
     for d in story_dirs(args.stories):
         assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo)

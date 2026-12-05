@@ -15,6 +15,7 @@ What is checked (every list and number comes from the channel profile's "engine"
   - image prompts never show God's or Jesus's face (a hidden-face phrase is required, face words banned);
   - no kid-style terms (narration, prompts), no studio or artist/style names (prompts, characters, places);
   - every {NAME} in a prompt exists in characters/places; era names exist in the profile's visual block;
+  - 'outro' segments (closing words to the viewer) only at the end of the last scene;
   - the narration fits the format's word budget, and scene 1 doesn't open with a chapter reference.
 The general schema (quotes recorded in 'quote', placeholders, ...) is common.validate_story().
 """
@@ -151,6 +152,16 @@ def run(story, channel, passage_text=None):
     for tier, cite in cites:
         if tier not in tiers:
             errs.append(f"sources_used: unknown tier '{tier}'")
+
+    # closing words to the viewer ('outro' tier) belong at the end of the last scene only
+    if "outro" in tiers:
+        for s in story["scenes"]:
+            segs = [g for g in s.get("segments") or [] if isinstance(g, dict)]
+            tags = [g.get("tier") for g in segs]
+            if "outro" in tags and s is not story["scenes"][-1]:
+                errs.append(f"scene {s.get('id')}: 'outro' (closing words to the viewer) only goes in the last scene")
+            elif "outro" in tags and any(t != "outro" for t in tags[tags.index("outro"):]):
+                errs.append(f"scene {s.get('id')}: 'outro' segments come after the story, at the very end")
 
     # 4. open loops: every question raised is answered by a later (or the same) scene
     fmt, budget = word_budget(story, channel)

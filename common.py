@@ -12,6 +12,17 @@ FORMATS = ("short", "long")
 CHAR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 STORY_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+# Ambient effects the video adds inside a scene (motion.py): type -> what it is for (fed to the drafter)
+EFFECTS = {
+    "sway": "trees, palms, grass, crops, reeds: a slow side-to-side sway",
+    "wave": "loose cloth not worn by anyone - banners, flags, sails, tent flaps, curtains: a ripple",
+    "water": "water surfaces - a river, sea, well water, a pool: ripples and a shimmer of light",
+    "fire": "fire - flames, a torch, a campfire, a lamp, an altar fire, a furnace: flicker and heat haze",
+    "smoke": "smoke, mist, dust clouds, incense: a slow drifting haze",
+    "drift": "clouds in the sky: a slow sideways drift",
+    "glow": "a light source or beam - sunbeams, a glowing lamp, a bright window: a slow pulse of light",
+}
+MAX_EFFECTS = 2
 
 
 def load_dotenv(path=os.path.join(HERE, ".env")):
@@ -74,6 +85,83 @@ def story_voice(story, channel):
     return v.get("engine", "kokoro"), vid, float(v.get("speed", 1.0)), lang
 
 
+# ---------- Names for the voice: which need a "pronounce" entry, and the drafters' respellings ----------
+DICT_FILES = ["/usr/share/dict/words", "/usr/share/dict/american-english", "/usr/share/dict/british-english"]
+_dict = None
+def english_words():
+    """Lower-cased dictionary words, or None when the system has no word list."""
+    global _dict
+    if _dict is None:
+        _dict = set()
+        for f in DICT_FILES:
+            if os.path.exists(f):
+                _dict |= {w.strip().lower() for w in open(f, encoding="utf-8", errors="ignore")}
+    return _dict or None
+
+
+def unchecked_names(story, pronounce):
+    """Capitalised words that aren't English dictionary words and aren't in "pronounce" yet:
+    espeak would only be guessing at them. {name: first scene id}."""
+    words = english_words()
+    if words is None:
+        return {}
+    known = {w.lower() for w in pronounce}
+    found = {}
+    for s in story["scenes"]:
+        for w in re.findall(r"[A-Z][A-Za-z]+(?:-[A-Z][A-Za-z]+)*", s.get("narration", "")):
+            lw = w.lower()
+            if lw in known or lw in words or any(lw.endswith(e) and lw[:-len(e)] in words for e in ("s", "es")):
+                continue
+            found.setdefault(w, s["id"])
+    return found
+
+
+# What the LLM drafters return for names (script.py and the story engine): plain-English respellings.
+# Lower case on purpose: Kokoro spells out capitals letter by letter ("POO-rah" -> "P. O. O. rah").
+PRONOUNCE_SCHEMA = {"type": "array", "description": "how the narrator says every unusual name in the narration",
+                    "items": {"type": "object", "properties": {
+                        "name": {"type": "string", "description": "the name exactly as written in the narration"},
+                        "say": {"type": "string", "description": "plain-English respelling: lower-case syllables "
+                                                                 "joined by hyphens, e.g. poo-rah"}},
+                        "required": ["name", "say"]}}
+PRONOUNCE_RULE = ("pronounce: for EVERY name in the narration that isn't an everyday English word (people, places, "
+                  "peoples, books and writers - e.g. Phurah, Harod, Midianites, Josephus), say how an English "
+                  "narrator should pronounce it as a plain-English respelling: lower-case syllables joined by "
+                  "hyphens, spelled the way an English reader would sound them out (Phurah -> poo-rah, Harod -> "
+                  "hay-rod, Joash -> joe-ash, Midianites -> mid-ee-uh-nights). Spell the SOUND, not the letters: an "
+                  "ending said like 'nights' is written -nights, never -ites (which is read 'its'). No capitals, "
+                  "no accents, no IPA. "
+                  "The narration itself keeps the normal spelling.")
+RESPELLING = re.compile(r"^[a-z]+(?:[-' ][a-z]+)*$")
+
+
+def to_pronounce(raw, story, channel):
+    """The drafter's [{name, say}] -> the story's {"Name": "respelling"}: only names the voice doesn't know
+    (not dictionary words, which espeak already says well, and never over the channel's own human-checked
+    entries)."""
+    unknown = {w.lower() for w in unchecked_names(story, channel.get("pronounce", {}))}
+    out = {}
+    for x in raw or []:
+        name, say = " ".join(str(x.get("name", "")).split()), " ".join(str(x.get("say", "")).split())
+        if name and say and name.lower() in unknown:
+            out[name] = say
+    return out
+
+
+def pronounce_problems(story, channel):
+    """Drafter errors: a name the voice would stop on (no respelling), or a respelling Kokoro can't read."""
+    errs = []
+    for name, say in (story.get("pronounce") or {}).items():
+        if not RESPELLING.match(say):
+            errs.append(f"pronounce \"{name}\": \"{say}\" isn't a plain respelling - lower-case English syllables "
+                        f"joined by hyphens only (e.g. \"poo-rah\"), no capitals, accents or IPA")
+    missing = unchecked_names(story, {**channel.get("pronounce", {}), **(story.get("pronounce") or {})})
+    if missing:
+        errs.append("pronounce: give a respelling for every unusual name - missing: "
+                    + ", ".join(f"{w} (scene {sid})" for w, sid in missing.items()))
+    return errs
+
+
 # ---------- Characters: "NAME": "description" (v1) or {"desc": "...", "refs": ["characters/x/front.png"]} ----------
 def char_desc(value):
     """A character's visual description, whichever form the story uses."""
@@ -89,6 +177,54 @@ def char_texts(story):
 def _norm(text):
     """Lower-case words only - for comparing quotes regardless of punctuation/spacing."""
     return " ".join(re.findall(r"[a-z0-9']+", text.lower().replace("’", "'")))
+
+
+def playlist_of(channel, pid):
+    """The profile's playlist entry with this id, or None (no id / unknown id)."""
+    return next((p for p in channel.get("playlists") or [] if p.get("id") == pid), None) if pid else None
+
+
+def playlist_for_type(channel, angle_type):
+    """The playlist an angle type always belongs to (a playlist's 'angle_types'), or None."""
+    return next((p for p in channel.get("playlists") or [] if angle_type in (p.get("angle_types") or [])), None)
+
+
+def story_cta(channel, playlist=None):
+    """The closing call to action: the playlist's own 'cta' if it has one, else the profile's ending.cta."""
+    pl = playlist_of(channel, playlist)
+    return ((pl or {}).get("cta") or (channel.get("ending") or {}).get("cta") or "").strip()
+
+
+def ending_rules(channel, playlist=None):
+    """The profile's 'ending' block as prompt lines: how the last scene closes. The call to action
+    (story_cta) is not written by the model; add_cta() appends it word for word."""
+    end = channel.get("ending") or {}
+    lines = [f"ENDING: {r}" for r in end.get("rules", [])]
+    pl = playlist_of(channel, playlist)
+    if pl:
+        lines.append(f"PLAYLIST: this episode is part of the series \"{pl['title']}\" ({pl.get('desc', '')}). "
+                     f"Tell it so it fits the series, and make the closing words leave the viewer wanting the next one.")
+    cta = story_cta(channel, playlist)
+    if cta:
+        lines.append(f"ENDING: Don't write a subscribe / follow line; \"{cta}\" is added after your last "
+                     f"line automatically, so your last line must lead into it naturally.")
+    return lines
+
+
+def add_cta(story, channel, tier=None):
+    """Append the call to action (story_cta: the story's playlist's, else the profile's) to the last scene's
+    narration (and, for engine stories, as a final segment of tier `tier`). Does nothing if there is none
+    or the story already ends with it."""
+    cta = story_cta(channel, story.get("playlist"))
+    if not cta or not story.get("scenes"):
+        return story
+    last = story["scenes"][-1]
+    if _norm(last.get("narration", "")).endswith(_norm(cta)):
+        return story
+    last["narration"] = (last.get("narration", "").rstrip() + " " + cta).strip()
+    if isinstance(last.get("segments"), list):
+        last["segments"].append({"text": cta, "tier": tier or "outro"})
+    return story
 
 
 def segment_problems(scene, where):
@@ -158,6 +294,9 @@ def validate_story(story, source_text=None):
 
     if not story["scenes"]:
         errs.append("'scenes' is empty")
+    if story.get("playlist") and not playlist_of(channel, story["playlist"]):
+        errs.append(f"playlist '{story['playlist']}' isn't in the channel's playlists "
+                    f"({', '.join(p['id'] for p in channel.get('playlists') or []) or 'none'})")
     ids, quotes = set(), 0
     allowed_tr = [t.upper() for t in channel.get("quote_translations", [])]
     for n, s in enumerate(story["scenes"], 1):
@@ -241,7 +380,8 @@ def validate_story(story, source_text=None):
     mo = story.get("motion")
     if mo is not None:
         known = {"parallax": bool, "strength": (int, float), "zoom": (int, float), "transition": str,
-                 "transition_s": (int, float), "fade_in": (int, float), "fade_out": (int, float)}
+                 "transition_s": (int, float), "fade_in": (int, float), "fade_out": (int, float),
+                 "effects": bool}
         if not isinstance(mo, dict):
             errs.append("'motion' must be an object")
         else:
@@ -253,6 +393,8 @@ def validate_story(story, source_text=None):
     for sc in story["scenes"]:
         if isinstance(sc, dict) and sc.get("move") not in (None, "zoom_in", "zoom_out", "pan_left", "pan_right"):
             errs.append(f"scene {sc.get('id')}: 'move' must be zoom_in, zoom_out, pan_left or pan_right")
+        if isinstance(sc, dict) and "effects" in sc:
+            errs += effect_problems(sc)
     m = story.get("music")
     if m is not None:
         if not isinstance(m, dict):
@@ -315,6 +457,49 @@ def full_prompt(scene, story, channel):
 def full_negative(scene, story, channel):
     neg = story.get("negative", channel["negative"])
     return f"{neg}, {scene['negative']}" if scene.get("negative") else neg
+
+
+def effect_problems(scene):
+    """Schema of a scene's "effects": [{"type", "target", "strength"?}]."""
+    where, fx = f"scene {scene.get('id')}", scene.get("effects")
+    if not isinstance(fx, list):
+        return [f"{where}: 'effects' must be a list"]
+    errs = []
+    if len(fx) > MAX_EFFECTS + 1:
+        errs.append(f"{where}: at most {MAX_EFFECTS + 1} effects")
+    for e in fx:
+        if not isinstance(e, dict) or e.get("type") not in EFFECTS:
+            errs.append(f"{where}: each effect needs a 'type' from {', '.join(EFFECTS)}")
+        elif not (isinstance(e.get("target"), str) and e["target"].strip() and len(e["target"].split()) <= 5):
+            errs.append(f"{where}: effect '{e['type']}' needs a 'target' - a short noun phrase (\"campfire\")")
+        elif set(e) - {"type", "target", "strength"}:
+            errs.append(f"{where}: effect has unknown key(s) {sorted(set(e) - {'type', 'target', 'strength'})}")
+        elif "strength" in e and not (isinstance(e["strength"], (int, float)) and not isinstance(e["strength"], bool)
+                                      and 0 <= e["strength"] <= 3):
+            errs.append(f"{where}: effect 'strength' must be a number 0-3 (1 = default)")
+    return errs
+
+
+def _stem(word):
+    word = word.lower()
+    for suf in ("es", "s"):
+        if len(word) > 4 and word.endswith(suf):
+            return word[:-len(suf)]
+    return word
+
+
+def effect_target_problems(story):
+    """An effect's target must be something the prompt actually draws: the segmenter looks for it
+    by name, so a target the picture doesn't have animates whatever looks closest."""
+    errs = []
+    for s in story.get("scenes", []):
+        prompt = filled_prompt(s, story).lower()
+        for e in s.get("effects") or []:
+            words = [_stem(w) for w in re.findall(r"[a-zA-Z]+", str(e.get("target", ""))) if len(w) > 2]
+            if words and not any(w in prompt for w in words):
+                errs.append(f"scene {s.get('id')}: effect target \"{e['target']}\" isn't in the image prompt - "
+                            f"use the shot's own word for a thing it shows, or drop the effect")
+    return errs
 
 
 def image_model(story, channel):
@@ -400,7 +585,7 @@ def image_problems(story, channel, new_characters=None):
         nn = ct.count(full_negative(s, story, channel))
         if nn > ct.MAX_TOKENS:
             errs.append(f"{where}: negative prompt is {nn} CLIP tokens, limit {ct.MAX_TOKENS} - shorten 'avoid'")
-    return errs
+    return errs + effect_target_problems(story)
 
 
 # ---------- Character reference images (FLUX.2 klein) ----------

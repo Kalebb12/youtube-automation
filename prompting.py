@@ -88,7 +88,7 @@ def build(story, channel):
     vis = channel.get("visual")
     if not vis:
         sys.exit(f"Channel '{channel['name']}' has no \"visual\" block (style_text, era_text, people_text, "
-                 f"forbidden_text, default_refs) - see channels/bible.json")
+                 f"forbidden_text, default_refs) - see channels/example.json")
     cap = int(vis.get("max_refs", 4))
     jobs, warn = [], []
     model = image_model(story, channel)

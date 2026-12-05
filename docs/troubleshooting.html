@@ -24,7 +24,6 @@
       <li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
       <li><a href="how-it-works.html">How it works</a></li>
       </ul>
-      <p class="side-note">Agent instructions: <code>CLAUDE.md</code></p>
     </nav>
     <main id="content">
       <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#drafting-script-py">Drafting (script.py)</a></li><li><a href="#images-run-kaggle-py-kaggle">Images (run_kaggle.py / Kaggle)</a></li><li><a href="#laptop-voice-py-assemble-py">Laptop (voice.py / assemble.py)</a></li></ul></nav>
@@ -120,7 +119,8 @@ and run <code>voice.py</code> again. If it sounds right, ignore it (the recognis
 <p><strong><code>Names nobody has checked yet</code></strong> (<code>voice.py</code> exits 2, <code>make_episode.py</code> stops at narration) - the
 narration has a name that is in neither an English word list nor a <code>pronounce</code> map, so the voice would guess (it said
 &quot;Abimelech&quot; as &quot;AB-eye-mel-etch&quot;). Each is printed with espeak's guess in IPA, ready to paste. Add every one to the channel's
-<code>pronounce</code>: the correct IPA, or the name itself if the guess is right. <code>--names-ok</code> skips the gate for one run.</p>
+<code>pronounce</code>: the correct IPA, or the name itself if the guess is right. <code>--names-ok</code> skips the gate for one run.
+Stories drafted by <code>script.py</code> already carry respellings for their names, so this mostly hits hand-written or older stories.</p>
 <p><strong>The finished Short is over 180 s</strong> (<code>assemble.py</code> prints the length) - YouTube only treats videos up to
 3 minutes as Shorts. A 398-word draft at the bible voice speed (0.95) plus crossfades came out at 190 s
 (hidden_asahel, Dec 2026). Cut a scene of drama or tradition (edit <code>narration</code> and <code>segments</code> together),

@@ -28,7 +28,7 @@ checks pronunciation: a word that comes back sounding different (compared by con
 so "Shiphrah" heard as "Shifra" is fine) is listed with a "pronounce" fix to try.
 """
 import argparse, difflib, hashlib, json, os, re, subprocess, sys, urllib.request
-from common import HERE, duration, load_story, story_dirs, story_voice
+from common import HERE, duration, english_words, load_story, story_dirs, story_voice, unchecked_names
 
 MODELS_DIR = os.path.join(HERE, "models")
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -96,35 +96,7 @@ def phonemes(text, pronounce, lang):
     return joined
 
 
-# ---------- Name gate: no unchecked name reaches the voice ----------
-DICT_FILES = ["/usr/share/dict/words", "/usr/share/dict/american-english", "/usr/share/dict/british-english"]
-_dict = None
-def english_words():
-    """Lower-cased dictionary words, or None when the system has no word list."""
-    global _dict
-    if _dict is None:
-        _dict = set()
-        for f in DICT_FILES:
-            if os.path.exists(f):
-                _dict |= {w.strip().lower() for w in open(f, encoding="utf-8", errors="ignore")}
-    return _dict or None
-
-
-def unchecked_names(story, pronounce):
-    """Capitalised words that aren't English dictionary words and aren't in "pronounce" yet:
-    espeak would only be guessing at them. {name: first scene id}."""
-    words = english_words()
-    if words is None:
-        return {}
-    known = {w.lower() for w in pronounce}
-    found = {}
-    for s in story["scenes"]:
-        for w in re.findall(r"[A-Z][A-Za-z]+(?:-[A-Z][A-Za-z]+)*", s["narration"]):
-            lw = w.lower()
-            if lw in known or lw in words or any(lw.endswith(e) and lw[:-len(e)] in words for e in ("s", "es")):
-                continue
-            found.setdefault(w, s["id"])
-    return found
+# ---------- Name gate: no unchecked name reaches the voice (common.unchecked_names) ----------
 
 
 def speak(text, voice, speed, lang, out_wav, pronounce=None):

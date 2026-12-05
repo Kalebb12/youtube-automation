@@ -8,3 +8,4 @@ faster-whisper      # voice.py: word timings for captions + pronunciation check 
 opencv-python-headless  # motion.py: depth parallax camera moves (with numpy, onnxruntime)
 google-genai>=1.0   # script.py --provider gemini (free tier), needs GEMINI_API_KEY
 anthropic>=2.0      # script.py --provider claude (paid), ANTHROPIC_API_KEY or `ant auth login`
+modal               # modal_wan.py (experimental): Wan2.2 clips on a Modal GPU, `modal setup` to log in
