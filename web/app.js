@@ -13,7 +13,7 @@ function h(tag, attrs, ...kids) {
     else if (k in el && k !== "list") el[k] = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
   return el;
 }
 async function api(path, opts = {}) {
@@ -28,11 +28,20 @@ function toast(msg, bad) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), bad ? 6000 : 2500);
 }
 const fail = e => toast(e.message || String(e), true);
-const mount = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+const mount = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false));
 const badge = st => h("span", { class: "badge " + st }, st);
 function lightbox(src) {
   const lb = h("div", { class: "lightbox", onclick: () => lb.remove() }, h("img", { src }));
   document.body.append(lb);
+}
+// Delete = move to .trash/ on the server (restorable by moving the files back).
+async function del(sid, what, extra, question) {
+  if (!confirm(question + "\n\nThe files go to the .trash/ folder for 7 days (move them back to restore), then they are erased.")) return false;
+  try {
+    const r = await api(`/api/story/${sid}/delete`, { method: "POST", body: { what, ...extra } });
+    toast(r.moved ? `Deleted - moved to ${r.trash}` : "Nothing to delete");
+    return true;
+  } catch (e) { fail(e); return false; }
 }
 function field(label, input) { return h("div", {}, h("label", {}, label), input); }
 const ago = t => { const s = Math.round(Date.now() / 1000 - t);
@@ -188,7 +197,10 @@ async function viewStories(view) {
         h("div", { class: "t" }, s.title || s.story),
         h("div", { class: "row small muted" }, badge(s.status || "?"), s.video && h("span", {}, "🎬 video"), s.engine && h("span", {}, "engine")),
         h("div", { class: "small muted" }, `${s.scenes} scenes · ${s.words} words · ${s.rendered}/${s.scenes} images`),
-        h("div", { class: "bar" }, h("i", { style: { width: `${s.scenes ? 100 * s.rendered / s.scenes : 0}%` } }))))));
+        h("div", { class: "bar" }, h("i", { style: { width: `${s.scenes ? 100 * s.rendered / s.scenes : 0}%` } }))),
+      h("button", { class: "small danger card-del", title: "Delete this story, its images, narration and video",
+        onclick: async e => { e.preventDefault(); e.stopPropagation();
+          if (await del(s.story, "story", {}, `Delete "${s.title || s.story}" with all its images, narration and video?`)) viewStories(view); } }, "Delete"))));
     if (!list.length) grid.append(h("p", { class: "muted" }, "No stories match."));
   };
   [ch, st, sort].forEach(e => (e.onchange = draw)); q.oninput = draw;
@@ -262,7 +274,18 @@ async function viewStory(view, sid) {
       onclick: guard(() => act("make_episode")) }, "▶ Make episode")),
     busy(h("button", { disabled: !approved, onclick: guard(() => act("render")) }, missingImgs ? `Render ${missingImgs} missing` : "Render stale")),
     busy(h("button", { onclick: guard(() => act("refs_make")) }, "Make portraits")),
-    story.scenes.some(s => s.segments) ? h("button", { onclick: guard(() => act("checks")) }, "Run checks") : null);
+    story.scenes.some(s => s.segments) ? h("button", { onclick: guard(() => act("checks")) }, "Run checks") : null,
+    h("details", { class: "del-menu" }, h("summary", { class: "btn danger" }, "Delete…"),
+      h("div", { class: "del-pop" },
+        h("button", { class: "small danger", disabled: !imgsDone && !Object.values(d.assets).some(a => a.takes.length),
+          onclick: async () => { if (await del(sid, "images", {}, `Delete ALL images of "${story.title}" (scene images, takes, depth maps)? Narration and the story stay.`)) viewStory(view, sid); } },
+          "All images & takes"),
+        h("button", { class: "small danger", disabled: !d.video,
+          onclick: async () => { if (await del(sid, "video", {}, `Delete the video of "${story.title}"?`)) viewStory(view, sid); } }, "Video"),
+        h("button", { class: "small danger", onclick: async () => {
+          const notes = d.engine_dir && confirm(`Also delete the engine notes in ${d.engine_dir} (research, beats, sources)?\n\nOK = delete them too, Cancel = keep them`);
+          if (await del(sid, "story", { engine_notes: !!notes }, `Delete the story "${story.title}" with all its images, narration and video?`)) {
+            dirty = false; location.hash = "#/"; } } }, "Whole story"))));
 
   const head = h("div", { class: "story-head" },
     h("div", { class: "info" },
@@ -275,7 +298,8 @@ async function viewStory(view, sid) {
         h("span", { style: { width: "220px" } }, playlist)),
       actions),
     d.video ? h("div", {}, h("video", { src: d.video, controls: true, preload: "metadata" }),
-      h("div", { class: "small" }, h("a", { href: d.video, download: `${sid}.mp4` }, "Download mp4"))) : null);
+      h("div", { class: "small row" }, h("a", { href: d.video, download: `${sid}.mp4` }, "Download mp4"),
+        h("button", { class: "small danger", onclick: async () => { if (await del(sid, "video", {}, "Delete this video?")) viewStory(view, sid); } }, "Delete video"))) : null);
 
   const probs = h("div", {},
     d.problems.length ? h("div", { class: "problems" }, h("b", {}, "Problems (must fix)"), h("ul", {}, d.problems.map(p => h("li", {}, p)))) : null,
@@ -299,11 +323,13 @@ async function viewStory(view, sid) {
       onclick: () => a.image && lightbox(a.image) }, a.image ? "" : "not rendered");
     const takes = a.takes.length ? h("div", {},
       h("div", { class: "small muted", style: { marginTop: "8px" } }, `${a.takes.length} takes - click to use`),
-      h("div", { class: "takes" }, a.takes.map(t => h("img", { src: t.url, class: s.seed === t.seed ? "chosen" : "",
+      h("div", { class: "takes" }, a.takes.map(t => h("span", { class: "take" }, h("img", { src: t.url, class: s.seed === t.seed ? "chosen" : "",
         title: `seed ${t.seed}${s.seed === t.seed ? " (chosen)" : ""} - click to use, right-click to enlarge`,
         oncontextmenu: e => { e.preventDefault(); lightbox(t.url); },
         onclick: guard(async () => { try { await api(`/api/story/${sid}/pick`, { method: "POST", body: { scene: s.id, seed: t.seed } });
-          toast(`Scene ${s.id}: take ${t.seed} chosen`); viewStory(view, sid); } catch (e) { fail(e); } }) })))) : null;
+          toast(`Scene ${s.id}: take ${t.seed} chosen`); viewStory(view, sid); } catch (e) { fail(e); } }) }),
+        h("button", { class: "x", title: "Delete this take", onclick: guard(async () => {
+          if (await del(sid, "take", { scene: s.id, seed: t.seed }, `Delete take ${t.seed} of scene ${s.id}?`)) viewStory(view, sid); }) }, "×"))))) : null;
     const narr = h("textarea", { class: "narr", value: s.narration, rows: 2, oninput: e => {
       s.narration = e.target.value; markDirty(card);
       if (s.segments) toast("This scene has segments - edit them in the raw JSON too (narration must equal them joined)", true);
@@ -314,7 +340,9 @@ async function viewStory(view, sid) {
       h("div", {}, img, takes,
         h("div", { class: "row", style: { marginTop: "8px", gap: "4px" } },
           busy(h("button", { class: "small", disabled: !approved, onclick: guard(() => act("render", { only: String(s.id) })) }, "Re-render")),
-          busy(h("button", { class: "small", disabled: !approved, onclick: guard(() => act("render", { only: String(s.id), takes: 3 })) }, "3 takes")))),
+          busy(h("button", { class: "small", disabled: !approved, onclick: guard(() => act("render", { only: String(s.id), takes: 3 })) }, "3 takes")),
+          a.image ? busy(h("button", { class: "small danger", title: "Delete this scene's image (takes stay)", onclick: guard(async () => {
+            if (await del(sid, "scene", { scene: s.id }, `Delete the image of scene ${s.id}? It renders again on the next run.`)) viewStory(view, sid); }) }, "Delete image")) : null)),
       h("div", {},
         h("div", { class: "spread" }, h("span", { class: "num" }, `SCENE ${s.id}`),
           h("span", { class: "meta" }, [`${words} words`, s.refs?.join(", "), s.takes && `takes ${s.takes}`,

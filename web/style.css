@@ -178,3 +178,20 @@ th { color: var(--muted); font-weight: 600; }
   .studio-row { grid-template-columns: 1fr; }
   .studio-row .row { justify-content: flex-start; }
 }
+
+/* delete buttons */
+button.danger, .btn.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+button.danger:hover:not(:disabled), .btn.danger:hover { background: var(--bad); color: #fff; }
+.card { position: relative; }
+.card-del { position: absolute; top: 6px; right: 6px; background: var(--panel); opacity: 0; transition: opacity .15s; }
+.card:hover .card-del, .card-del:focus { opacity: 1; }
+.del-menu { position: relative; display: inline-block; }
+.del-menu > summary { list-style: none; cursor: pointer; display: block; margin: 0; font-weight: normal; }
+.actions { align-items: flex-start; }
+.del-menu summary::-webkit-details-marker { display: none; }
+.del-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 170px; }
+.take { position: relative; display: inline-block; }
+.take .x { position: absolute; top: 2px; right: 2px; padding: 0 5px; line-height: 1.2; font-size: .8rem; border-radius: 50%;
+  background: var(--bad); border-color: var(--bad); color: #fff; opacity: 0; }
+.take:hover .x { opacity: 1; }

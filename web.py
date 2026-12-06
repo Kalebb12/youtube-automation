@@ -12,7 +12,7 @@ assemble.py, refs.py, pick.py, checks.py, ideas.py, playlists.py, library.py) as
 rules and gates still apply; their output streams to the Jobs page. Approving is a button a HUMAN clicks
 after reading the story; engine stories (with segments) are approved through `checks.py --approve`.
 """
-import argparse, glob, json, mimetypes, os, re, signal, subprocess, sys, threading, time
+import argparse, glob, json, mimetypes, os, re, shutil, signal, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -387,6 +387,7 @@ def story_detail(sid):
     return {"story": st, "mtime": os.path.getmtime(path), "assets": assets, "problems": problems,
             "warnings": warnings, "video": media_url(video) if os.path.exists(video) else None,
             "description": open(desc, encoding="utf-8").read() if os.path.exists(desc) else None,
+            "engine_dir": os.path.relpath(engine_dir(sid), HERE) if engine_dir(sid) else None,
             "jobs": [j.info()["id"] for j in JOBS.values() if j.story == sid and j.code is None]}
 
 
@@ -420,6 +421,110 @@ def chat_prompts():
         out.append({"name": name, "fix": os.path.exists(os.path.join(PROMPTS_DIR, f"{name}.fix.md")),
                     "saved": os.path.exists(os.path.join(SCENES_DIR, f"{name}.json"))})
     return out
+
+
+# ---------- deleting (to .trash/, so a wrong click can be undone by moving the files back) ----------
+TRASH_DIR = os.path.join(HERE, ".trash")
+TRASH_DAYS = 7
+
+
+def empty_old_trash():
+    """Erase trash folders older than TRASH_DAYS (by when they were deleted). Runs at start-up and hourly."""
+    cutoff = time.time() - TRASH_DAYS * 86400
+    for d in glob.glob(os.path.join(TRASH_DIR, "*")):
+        try:
+            if os.path.isdir(d) and os.path.getmtime(d) < cutoff:
+                shutil.rmtree(d)
+                print(f"[trash] erased {os.path.relpath(d, HERE)} (older than {TRASH_DAYS} days)")
+        except OSError as e:
+            print(f"[trash] could not erase {d}: {e}")
+    if os.path.isdir(TRASH_DIR) and not os.listdir(TRASH_DIR):
+        os.rmdir(TRASH_DIR)
+
+
+def trash_janitor():
+    while True:
+        empty_old_trash()
+        time.sleep(3600)
+STORIES_DIR = os.path.join(HERE, "stories")
+
+
+def story_busy(sid):
+    """True while a panel job or a terminal run is working on this story."""
+    if any(j.story == sid and j.code is None for j in JOBS.values()):
+        return True
+    return any(story_of(p["script"], p["args"]) == sid for p, _ in outside_processes())
+
+
+def engine_dir(sid):
+    """stories/<series>/<name>/ for an engine story (its id is series_name), or None."""
+    for d in glob.glob(os.path.join(STORIES_DIR, "*", "*")):
+        series, name = d.split(os.sep)[-2:]
+        if os.path.isdir(d) and f"{series}_{name}" == sid:
+            return d
+    return None
+
+
+def trash(sid, paths, manifest_scenes=None):
+    """Move `paths` (inside the project) to .trash/<time>_<sid>/, keeping their relative paths. With
+    manifest_scenes (a set of scene ids, or "all") the matching images/manifest.json entries go too.
+    Returns the trash folder (relative) and how many files/folders were moved."""
+    base = os.path.join(TRASH_DIR, time.strftime("%Y%m%d-%H%M%S") + f"_{sid}")
+    dest, n = base, 1
+    while os.path.exists(dest):            # a fresh folder per delete, so nothing ever collides
+        n += 1
+        dest = f"{base}_{n}"
+    moved = 0
+    for p in paths:
+        if not os.path.lexists(p):
+            continue
+        rel = os.path.relpath(p, HERE)
+        if rel.startswith(".."):
+            raise ValueError(f"refusing to delete outside the project: {p}")
+        os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
+        os.replace(p, os.path.join(dest, rel))
+        moved += 1
+    mpath = os.path.join(IMAGES_DIR, "manifest.json")
+    if manifest_scenes and os.path.exists(mpath):
+        manifest = json.load(open(mpath, encoding="utf-8"))
+        entries = manifest.get(sid) or []
+        gone = entries if manifest_scenes == "all" else [e for e in entries if e.get("id") in manifest_scenes]
+        if gone:
+            os.makedirs(dest, exist_ok=True)
+            write_json(os.path.join(dest, "manifest_entries.json"), {sid: gone})
+            kept = [e for e in entries if e not in gone]
+            if kept:
+                manifest[sid] = kept
+            else:
+                manifest.pop(sid, None)
+            write_json(mpath, manifest)
+    return os.path.relpath(dest, HERE), moved
+
+
+def delete_story_files(sid, p):
+    """What the Delete buttons remove. what = story | video | images | scene | take."""
+    what = p.get("what")
+    d = os.path.join(IMAGES_DIR, sid)
+    if what == "story":
+        paths = [os.path.join(SCENES_DIR, f"{sid}.json"), d] + glob.glob(os.path.join(PROMPTS_DIR, f"{sid}.*"))
+        if p.get("engine_notes") and engine_dir(sid):
+            paths.append(engine_dir(sid))
+        return trash(sid, paths, "all")
+    if what == "video":
+        return trash(sid, [os.path.join(d, f"{sid}.mp4"), os.path.join(d, f"{sid}.mp4.part"), os.path.join(d, ".work")])
+    if what == "images":
+        paths = glob.glob(os.path.join(d, "scene_*.png")) + [os.path.join(d, x) for x in ("takes", "depth", "masks")]
+        return trash(sid, paths, "all")
+    if what == "scene":
+        i = int(p["scene"])
+        paths = [os.path.join(d, f"scene_{i:02d}.png")]
+        for sub in ("depth", "masks"):      # made from the image, so they'd be wrong for a new one
+            paths += glob.glob(os.path.join(d, sub, f"scene_{i:02d}.*")) + glob.glob(os.path.join(d, sub, f"scene_{i:02d}__*"))
+        return trash(sid, paths, {i})
+    if what == "take":
+        i, seed = int(p["scene"]), int(p["seed"])
+        return trash(sid, [os.path.join(d, "takes", f"scene_{i:02d}_s{seed}.png")])
+    raise ValueError("what must be story, video, images, scene or take")
 
 
 def safe_media(rel):
@@ -458,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return origin is None or urlparse(origin).netloc == self.headers.get("Host")
 
-    def send_file(self, path):
+    def send_file(self, path, cache="max-age=86400"):
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         size = os.path.getsize(path)
         rng = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
@@ -476,7 +581,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "max-age=86400")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             self.wfile.write(data)
 
@@ -485,11 +590,11 @@ class Handler(BaseHTTPRequestHandler):
         path, q = unquote(u.path), parse_qs(u.query)
         try:
             if path in ("/", "/index.html"):
-                return self.send_file(os.path.join(WEB_DIR, "index.html"))
+                return self.send_file(os.path.join(WEB_DIR, "index.html"), "no-cache")
             if path.startswith("/web/"):
                 full = os.path.realpath(os.path.join(WEB_DIR, path[5:]))
                 if full.startswith(os.path.realpath(WEB_DIR) + os.sep) and os.path.isfile(full):
-                    return self.send_file(full)
+                    return self.send_file(full, "no-cache")
                 return self.err(404, "not found")
             if path.startswith("/media/"):
                 full = safe_media(path[7:])
@@ -569,6 +674,17 @@ class Handler(BaseHTTPRequestHandler):
                 import pick
                 pick.choose(m.group(1), int(p["scene"]), int(p["seed"]))
                 return self.send(200, {"ok": True})
+            m = re.match(r"^/api/story/([a-z0-9_-]+)/delete$", path)
+            if m:
+                sid = m.group(1)
+                if story_busy(sid):
+                    return self.err(409, "a job is running on this story - stop it first")
+                try:
+                    where, moved = delete_story_files(sid, p)
+                except (KeyError, ValueError) as e:
+                    return self.err(400, f"bad request: {e}")
+                print(f"[delete] {sid} {p.get('what')}: {moved} item(s) -> {where}")
+                return self.send(200, {"ok": True, "moved": moved, "trash": where})
             m = re.match(r"^/api/story/([a-z0-9_-]+)/status$", path)
             if m:
                 sid = m.group(1)
@@ -642,6 +758,7 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     args = ap.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    threading.Thread(target=trash_janitor, daemon=True).start()
     print(f"Pipeline control panel: http://127.0.0.1:{args.port}   (Ctrl+C to stop)")
     try:
         srv.serve_forever()

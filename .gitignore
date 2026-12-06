@@ -47,3 +47,6 @@ reports/
 
 # chat_draft.py prompts and jobs (hold channel content)
 prompts/
+
+# Deleted from the web panel (move files back to restore)
+.trash/
