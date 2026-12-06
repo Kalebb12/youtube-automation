@@ -29,7 +29,7 @@ the same request goes down the free chain gemini -> agnes -> groq (those with a 
 import json, os, re, sys, time
 import script as v1
 import checks
-from common import (PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
+from common import (NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
                     playlist_of, story_cta, image_problems, load_channel,
                     pronounce_problems, ref_base, ref_info,
                     validate_story)
@@ -276,7 +276,7 @@ def angle_text(channel, research):
 def tiers_text(eng):
     return "\n".join(f"- {name}: {t['means']}" + (" (needs 'ref': the verse)" if t.get("needs") == "ref" else
                                                   " (needs 'cite': its exact source)" if t.get("needs") == "cite" else "")
-                     + (" - always say where it comes from in the same segment" if t.get("attribution") else "")
+                     + (" - say where it comes from ONCE, briefly, the first time this source is used ('legend says', 'Jewish legend says', 'an old historian says', 'the historian Josephus says'); then tell the rest of it plainly, never naming it again and again; never book titles, chapters, translators or collectors aloud" if t.get("attribution") else "")
                      for name, t in eng["tiers"].items())
 
 
@@ -345,7 +345,7 @@ def beats_prompt(channel, fmt, spec, research):
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'] + ending_rules(channel, research_playlist(channel, research)))}
+{chr(10).join('- ' + r for r in eng['rules'] + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS (label each beat with every tier it draws on):
 {tiers_text(eng)}
@@ -363,7 +363,10 @@ and seconds (the beats add up to the format's length).
 {"Every loop opened must be closed by the payoff." if fmt == "short" else "Every loop must be closed by the end, except one the tease opens for the next episode."}
 Events from the passage stay in their real order; history and tradition only from the research file.
 
-Every beat must earn its place: if it doesn't create curiosity, tension or feeling, cut it. Return JSON.
+Every beat must earn its place: if it doesn't create curiosity, tension or feeling, cut it. Then check every turn,
+reveal and payoff: what must a first-time listener already know for it to land? Each such fact (the promise before
+it comes true, the wrong assumption before the twist, what the threat means) needs an EARLIER beat - add it, and
+cut a minor event instead if the length is tight. Return JSON.
 
 Chosen hook: {hook}"""
 
@@ -521,8 +524,13 @@ def script_schema(eng, channel):
             "segments": {"type": "array", "items": {"type": "object", "properties": {
                 "text": {"type": "string"}, "tier": {"type": "string", "enum": list(eng["tiers"])},
                 "ref": {"type": "string"}, "cite": {"type": "string"}}, "required": ["text", "tier"]}},
-            "shot": shot, "refs": {"type": "array", "items": {"type": "string"}}, "quote": quote},
-            "required": ["beat", "segments", "shot", "refs"]}},
+            "actions": {"type": "array", "items": {"type": "string"}, "description":
+                        "the physical actions this scene's line narrates, in order, each as who + verb + object "
+                        "('Herod seizes Peter'); [] for a line with none (a reaction, a place, a thought). "
+                        "More than one = split the line into more scenes. The shot's action draws actions[0]."},
+            "shot": shot, "refs": {"type": "array", "items": {"type": "string"}}, "quote": quote,
+            "emphasis": {"type": "string", "description": "optional: one word of this scene's narration, shown huge"}},
+            "required": ["beat", "segments", "actions", "shot", "refs"]}},
         "open_loops": {"type": "array", "items": {"type": "object", "properties": {
             "question": {"type": "string"},
             "opened_scene": {"type": "integer"},
@@ -531,8 +539,12 @@ def script_schema(eng, channel):
         "sources_used": {"type": "array", "items": {"type": "object", "properties": {
             "tier": {"type": "string", "enum": list(eng["tiers"])}, "cite": {"type": "string"}},
             "required": ["tier", "cite"]}},
-        "pronounce": PRONOUNCE_SCHEMA},
-        "required": ["title", "era", "characters", "places", "scenes", "open_loops", "sources_used", "pronounce"]}
+        "pronounce": PRONOUNCE_SCHEMA,
+        "title_card": {"type": "array", "items": {"type": "string"}, "description": "2 short on-screen lines: the cold open"},
+        "labels": {"type": "array", "items": {"type": "object", "properties": {
+            "name": {"type": "string"}, "label": {"type": "string"}}, "required": ["name", "label"]}}},
+        "required": ["title", "era", "characters", "places", "scenes", "open_loops", "sources_used", "pronounce",
+                     "title_card", "labels"]}
 
 
 def script_prompt(channel, fmt, spec, n_scenes, n_beats, previous, research):
@@ -549,7 +561,20 @@ def script_prompt(channel, fmt, spec, n_scenes, n_beats, previous, research):
     era_rule = ("ERA: pick the story's era (and a scene's 'era' only where the setting changes, e.g. a scene in "
                 "Egypt): " + "; ".join(f"{k} = {v.split(':')[0]}" for k, v in eras.items()) + "\n") if eras else ""
     per_beat = ("One scene per beat: exactly {n} scenes, scene k = beat k.".format(n=n_scenes) if n_scenes == n_beats else
-                f"One scene per beat, splitting a long beat into 2-3 scenes: exactly {n_scenes} scenes for {n_beats} beats.")
+                f"One scene per beat, splitting a long beat into 2-{spec.get('max_scenes_per_beat', 3)} scenes: exactly "
+                f"{n_scenes} scenes for {n_beats} beats.")
+    fast = spec["seconds_per_scene"] <= 4
+    line_rule = ("- FAST CUTS: a new picture every ~{s:g} seconds, so each scene is ONE spoken line of about {lo}-{hi} words: "
+                 "a short sentence, or one clause of a longer sentence (the sentence then runs on into the next scene). "
+                 "Each scene's picture shows exactly what its line says - the object, face or reaction named in it "
+                 "(\"a platter\" -> the platter; \"he swore\" -> a clenched fist). ONE ACTION, ONE PICTURE: every "
+                 "physical action in the narration gets its own scene and its own picture - \"He grabbed the spear, | "
+                 "and threw it.\" is two scenes: the grab, then the throw. List each scene's actions in 'actions' "
+                 "(at most ONE); the picture IS that action, caught mid-movement: the shot's pose/action draw exactly "
+                 "actions[0] (who does it, to whom, with what). A line with no action gets a reaction or detail shot. Mix tight close-ups of faces "
+                 "showing the emotion of the moment with a few wide establishing shots.\n").format(
+        s=spec["seconds_per_scene"], lo=max(4, int(spec["seconds_per_scene"] * 2.2)),
+        hi=int(spec["seconds_per_scene"] * 3.6)) if fast else ""
     hidden = ", ".join((eng.get("faceless") or {}).get("placeholders", [])) or "God, Jesus"
     return f"""You write narrated video scripts for the channel "{channel['display_name']}". This is PASS 2: write the
 narration from the BEAT SHEET as story.json scenes.
@@ -559,7 +584,7 @@ narration from the BEAT SHEET as story.json scenes.
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'] + ending_rules(channel, research_playlist(channel, research)))}
+{chr(10).join('- ' + r for r in eng['rules'] + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS - every sentence belongs to exactly one, and is labelled with it:
 {tiers_text(eng)}
@@ -567,6 +592,14 @@ SOURCE TIERS - every sentence belongs to exactly one, and is labelled with it:
 QUOTES: {quote_rule}
 
 - {per_beat} Each scene's 'beat' = its beat's id.
+{line_rule}- title_card: the cold open as 2 short lines for the screen (3-6 words each, no full stop), shown over the
+  first seconds: line 1 the shock, line 2 the twist (e.g. "Herod beheaded John the Baptist" / "Then Jesus wouldn't
+  say a word to him").
+- labels: an on-screen name tag for each main person (and a place worth naming) the first time they are seen -
+  name = the CHARACTER/LOCATION key, label = how a viewer knows them, 1-4 words ("Herod Antipas", "Herodias's
+  daughter", "Machaerus"). Never for {hidden}.
+- emphasis (per scene, optional): ONE word from that scene's narration shown huge behind the captions. Give it to
+  4-8 scenes - the lines that carry the story's weight ("afraid", "oath", "silence") - and leave it out everywhere else.
 - Each scene: narration split into segments, each tagged with its tier ({'/'.join(eng['tiers'])}) and
   'ref' (scripture: the verse) or 'cite' (history/tradition: the exact source from the research notes). Read in
   order the segments ARE the narration. A tradition segment says its source out loud ("According to ...").
@@ -609,7 +642,23 @@ def registry(channel, previous, sid):
     return chars, places
 
 
-def scene_beat_problems(story, n_beats, fmt):
+def overlay_problems(story):
+    """The on-screen extras (assemble.py overlays): short title lines, emphasis words from the narration."""
+    errs = []
+    for i, line in enumerate(story.get("title_card") or [], 1):
+        if len(line.split()) > 7:
+            errs.append(f"title_card line {i} has {len(line.split())} words - 3-6 words fit on screen")
+    if story.get("title_card") is not None and len(story["title_card"]) != 2:
+        errs.append("title_card must be exactly 2 lines")
+    for sc in story["scenes"]:
+        e = sc.get("emphasis")
+        if e and (len(e.split()) > 1 or e.lower().strip(".,!?") not in
+                  [w.lower().strip(".,!?;:\"“”’'") for w in sc["narration"].split()]):
+            errs.append(f"scene {sc['id']}: emphasis \"{e}\" must be ONE word from that scene's narration")
+    return errs
+
+
+def scene_beat_problems(story, n_beats, fmt, per_beat=3):
     errs, seen = [], []
     for sc in story["scenes"]:
         b = sc.get("beat")
@@ -623,8 +672,8 @@ def scene_beat_problems(story, n_beats, fmt):
         c = seen.count(k)
         if c == 0:
             errs.append(f"beat {k} has no scene")
-        elif c > 3:
-            errs.append(f"beat {k} has {c} scenes (max 3)")
+        elif c > per_beat:
+            errs.append(f"beat {k} has {c} scenes (max {per_beat})")
     return errs
 
 
@@ -679,6 +728,20 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
             scene["beat"] = sc["beat"]
         if sc.get("era") in eras and sc.get("era") != story.get("era"):
             scene["era"] = sc["era"]
+        emph = " ".join(str(sc.get("emphasis") or "").split())
+        if emph:
+            scene["emphasis"] = emph
+        acts = [" ".join(str(a).split()) for a in sc.get("actions") or [] if str(a).strip()]
+        if acts or "actions" in sc:
+            scene["actions"] = acts
+    card = [" ".join(str(x).split()).rstrip(".") for x in raw.get("title_card") or [] if str(x).strip()]
+    if card:
+        story["title_card"] = card[:2]
+    labels = {str(x.get("name", "")).strip().strip("{}"): " ".join(str(x.get("label", "")).split())
+              for x in raw.get("labels") or []}
+    labels = {k: v for k, v in labels.items() if v and (k in story["characters"] or k in (story.get("places") or {}))}
+    if labels:
+        story["labels"] = labels
     seen, used = set(), []
     for x in raw.get("sources_used") or []:
         key = (str(x.get("tier", "")).strip(), str(x.get("cite", "")).strip())
@@ -716,8 +779,10 @@ Report a segment ONLY for a real problem:
   be mistaken for something the passage says;
 - a history or tradition claim that isn't in the RESEARCH FILE, or a cite that doesn't match it;
 - anything the research file's myths / traps / "things NOT to say" list forbids;
+- {newcomer};
 {extra}
-NOT problems: vivid sensory description, pacing, tone, word choice, a moment told in your own words.
+NOT problems: vivid sensory description, pacing, tone, word choice, a moment told in your own words, a sentence
+that runs on from one scene into the next (fast cuts split sentences across scenes on purpose).
 Most good scripts have NO problems: return an empty list unless you are sure. For each, a one-sentence fix."""
 
 CRITIC_SCHEMA = {"type": "object", "properties": {"problems": {"type": "array", "items": {
@@ -729,7 +794,7 @@ CRITIC_SCHEMA = {"type": "object", "properties": {"problems": {"type": "array", 
 def source_critique(llm, story, channel, research, sources):
     eng = engine_of(channel)
     extra = "".join(f"- {r}\n" for r in eng.get("critic_rules", []))
-    system = SCRIPTURE_CRITIC.format(tiers=tiers_text(eng), extra=extra)
+    system = SCRIPTURE_CRITIC.format(tiers=tiers_text(eng), extra=extra, newcomer=NEWCOMER_CRITIC)
     body = "\n\n".join(f"SCENE {s['id']}:\n" + "\n".join(
         f"  [{g['tier']}{' ' + g.get('ref', '') if g.get('ref') else ''}{' cite: ' + g['cite'] if g.get('cite') else ''}] {g['text']}"
         for g in s["segments"]) for s in story["scenes"])
@@ -758,7 +823,7 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
     previous = load_previous(research.get("previous"), channel)
     seconds = sum(float(b.get("seconds") or 0) for b in beats)
     n_beats = len(beats)
-    n_scenes = min(3 * n_beats, max(n_beats, round(seconds / spec["seconds_per_scene"])))
+    n_scenes = min(spec.get("max_scenes_per_beat", 3) * n_beats, max(n_beats, round(seconds / spec["seconds_per_scene"])))
     system = script_prompt(channel, fmt, spec, n_scenes, n_beats, previous, research)
     beat_text = "\n".join(beat_line(i, b) for i, b in enumerate(beats, 1))
     user = context(research, sources, channel, previous) + f"\nBEAT SHEET (follow it in order):\n{beat_text}\n"
@@ -786,12 +851,11 @@ def write_script(ep, llm, force=False, no_critic=False, redo_beats=False):
             errs += v1.age_problems(story, new_chars)
             errs += pronounce_problems(story, channel)
             errs += checks.run(story, channel, passage_text=sources["text"])
-            cams = [(sc.get("shot") or {}).get("camera") for sc in raw.get("scenes") or []]
-            errs += [f"scenes {i} and {i + 1} both use '{c}' - vary the camera"
-                     for i, (c, d) in enumerate(zip(cams, cams[1:]), 1) if c and c == d]
+            errs += v1.camera_problems([sc.get("shot") or {} for sc in raw.get("scenes") or []])
             if len(story["scenes"]) != n_scenes:
                 errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
-            errs += scene_beat_problems(story, n_beats, fmt)
+            errs += scene_beat_problems(story, n_beats, fmt, spec.get("max_scenes_per_beat", 3))
+            errs += overlay_problems(story)
             errs += ending_problems(story, channel)
             if not errs and not no_critic:
                 print("  checking the script against the passage and research...")

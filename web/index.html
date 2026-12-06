@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Studio</title>
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">Pipeline <span>Studio</span></a>
+  <nav id="nav">
+    <a href="#/">Stories</a>
+    <a href="#/new">New story</a>
+    <a href="#/refs">Portraits</a>
+    <a href="#/ideas">Ideas</a>
+    <a href="#/library">Library</a>
+    <a href="#/channels">Channels</a>
+    <a href="#/jobs">Jobs <b id="jobcount"></b></a>
+  </nav>
+  <button id="theme" class="ghost" title="Light / dark">Theme</button>
+</header>
+<section id="activity" hidden></section>
+<main id="view"></main>
+<aside id="dock" hidden>
+  <div class="dock-head"><span id="dock-title"></span>
+    <span><button id="dock-stop" class="ghost small">Stop</button>
+    <button id="dock-close" class="ghost small">✕</button></span></div>
+  <div id="dock-progress"></div>
+  <pre id="dock-log"></pre>
+</aside>
+<div id="toast"></div>
+<script src="/web/app.js"></script>
+</body>
+</html>

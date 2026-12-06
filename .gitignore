@@ -42,3 +42,8 @@ refs/
 library/notes/*
 !library/notes/README.md
 CLAUDE.md
+research_notes/
+reports/
+
+# chat_draft.py prompts and jobs (hold channel content)
+prompts/

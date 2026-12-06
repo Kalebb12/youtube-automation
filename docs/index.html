@@ -87,6 +87,30 @@ add <code>LLM_PROVIDER=claude</code> to <code>.env</code> to make it the default
 </ul>
 </li>
 </ol>
+<h2 id="web-interface">Web interface — <code>web.py</code><a class="anchor" href="#web-interface" aria-label="Link to this section">#</a></h2>
+<pre><code class="language-bash">python web.py            # then open http://127.0.0.1:8765
+</code></pre>
+<p>One local page that manages everything the commands below do: <strong>Stories</strong> (filter, progress, thumbnails),
+each <strong>story</strong> (edit title, narration, image prompts, characters and raw JSON; pick takes by clicking them;
+re-render one scene or make 3 takes; voice, assemble, make episode; watch the mp4; approve), <strong>New story</strong>
+(copy-paste chat with <code>chat_draft.py</code>, an API draft with <code>script.py</code>, or the story engine steps),
+<strong>Portraits</strong> (make, approve, redo), <strong>Ideas</strong> (generate, start one with the engine),
+<strong>Library</strong> search, <strong>Channels</strong> (edit a profile) and <strong>Jobs</strong> (live output, stop).</p>
+<ul>
+<li>Every button runs the existing script as a background job, so the same checks and gates apply. Output streams
+into the panel at the bottom right and the Jobs page.</li>
+<li><strong>Progress:</strong> everything running shows as a bar under the header on every page - images saved,
+scenes narrated, clips made, then the final encode - with the time elapsed and, where there is a real count, the time
+left. Scripts started from a terminal in this folder show too (found by process; their progress is read from the
+files they write). A story's <strong>Narration &amp; video</strong> panel runs voice and assemble with their options
+and shows their progress; heavy buttons for a story are disabled while one of its jobs runs. <strong>Stop</strong>
+ends the job and its child processes (voice, assemble, ffmpeg); a stopped assemble leaves the old mp4 in place.</li>
+<li><strong>Approve</strong> is a button for a human who has read the story against the source. Engine stories
+(with <code>segments</code>) are approved through <code>checks.py --approve</code>. Saving cannot set
+<code>approved</code>; only that button can.</li>
+<li>Saving refuses if the file changed on disk since the page loaded (a job or another tab wrote it): reload and redo the edit.</li>
+<li>It listens on <code>127.0.0.1</code> only and has no login. Don't expose it to a network. Standard library only, ₦0.</li>
+</ul>
 <h2 id="0-draft-a-story-script-py">0. Draft a story — <code>script.py</code><a class="anchor" href="#0-draft-a-story-script-py" aria-label="Link to this section">#</a></h2>
 <pre><code>python script.py --channel bible  --passage &quot;Genesis 37:1-11&quot; --brief &quot;Joseph's dreams, part 1&quot;
 python script.py --channel horror --brief &quot;a lighthouse keeper hears knocking from below the floor&quot;

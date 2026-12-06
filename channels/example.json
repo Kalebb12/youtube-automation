@@ -44,9 +44,10 @@
     "Period-accurate ancient Near East only: robes, tunics, head cloths, sandals, tents, stone, clay, flocks; nothing modern.",
     "No halos, glowing auras, angels or depictions of God unless the passage describes a visible appearance.",
     "Modest clothing for everyone; violence implied, never shown (no blood, no wounds).",
-    "Show emotion through posture and silhouette: bowed head, turned back, raised arms, figures far apart or close together.",
     "Keep each recurring character visually identical across scenes: same robe colour, beard, headwear and props.",
-    "Hands hidden in sleeves or at rest where possible; favour medium and wide shots over close-ups."
+    "Tell the story with the pictures alone (sound off): every image is a moment of action or reaction between people - someone reaching, recoiling, kneeling, pointing, collapsing, grabbing - with faces showing the feeling through physical cues (eyes squeezed shut, jaw clenched, mouth open in a shout, tears). Nobody poses, nobody looks at the camera; they look at each other or at what the story is about.",
+    "Show the world's wear: prisoners grimy and unshaven with iron shackles on their wrists, workers dusty and sweating, the poor in patched and stained clothes, the sick pale and sweating. Only kings and priests at their height look clean - and the contrast tells the story.",
+    "Vary the camera like a film: wide to set a place, close-ups for faces at the turns, inserts of hands and objects (a chain, a cup, a crown), low angles for the powerful, high angles for the helpless, a tilted frame for shock."
   ],
   "voice": {
     "engine": "kokoro",
@@ -68,7 +69,7 @@
     "strength": 1.0,
     "zoom": 0.08,
     "transition": "fade",
-    "transition_s": 0.7,
+    "transition_s": 0.3,
     "fade_in": 0.6,
     "fade_out": 1.2
   },
@@ -117,13 +118,14 @@
     "rules": [
       "Scripture is the spine: every event the passage gives happens in its order, with the right people, numbers and outcome. Nothing you add may contradict it or be mistaken for it.",
       "Build it as a story, not a reading: a hook in the first line, rising stakes, turns, and a payoff. Never read verse by verse.",
+      "Cold open: the first two sentences give away the most shocking outcome or the story's two biggest moments, before anything is explained - like \"Herod beheaded John the Baptist over a birthday promise. Later, Herod finally met Jesus, and Jesus wouldn't say one word to him.\" - then rewind to where it started. For a myth or a question, the cold open is the myth or the question itself.",
       "Spoken storyteller voice: plain modern English, natural rhythm, sentences of varied length (mostly 8-20 words), present-tense energy. No sermon or preaching; the story carries the meaning. The last scene closes as the ENDING rules say.",
       "Clarity first: someone who has never heard this story must follow it on one listen. Introduce every person the first time with who they are ('Jeroboam, the king of the northern tribes'), then keep the same name or role; never a 'he' or 'it' that could mean two people.",
       "Say why things happen: connect events with cause and effect (because, so, but, then) and signpost every jump in time or place ('That night...', 'Back on the road...').",
       "Explain in one plain phrase any place, custom, object or title the story turns on (why Bethel matters, what a man of God is) the first time it comes up.",
       "Never trade understanding for speed: if the word budget is tight, leave out a minor event rather than compress every event into fragments.",
       "Words for God, Jesus or an angel come only from the passage itself, quoted or closely retold, in a scripture segment with its verse in 'ref'. Never invent what God says, thinks or feels.",
-      "Tradition (Jewish or Christian writings outside the Bible) is always attributed out loud in the same segment: 'According to the Book of Jasher...', 'Jewish tradition says...'. Use only what the research notes give, with its exact source in 'cite'.",
+      "Tradition (Jewish or Christian writings outside the Bible, Josephus included) is attributed out loud ONCE, briefly, the first time it is used: 'Jewish legend says...', 'An old historian says...', 'The historian Josephus says...'. Then tell the rest of it plainly - never repeat 'Josephus says' line after line. Never say book titles, chapter numbers, translators or collectors aloud ('collected by Louis Ginzberg in The Legends of the Jews'): the exact source goes in 'cite' only.",
       "History and culture come from the research notes only, said as background ('In Egypt at that time...'), with the source in 'cite'.",
       "Drama is the storyteller's colour: what the place looked, sounded and smelled like, the tension in a moment, pacing. It never adds an event, a name, a number, a motive or a line of dialogue the text doesn't give.",
       "Respect the research file's myths / doctrinal traps / 'Things NOT to say' list absolutely.",
@@ -159,7 +161,10 @@
           "ancient writers",
           "some say",
           "it is said",
-          "the story goes"
+          "the story goes",
+          "historian",
+          "history",
+          "old writers"
         ]
       },
       "drama": {
@@ -308,13 +313,13 @@
           300,
           400
         ],
-        "seconds_per_scene": 6,
+        "seconds_per_scene": 2.5,
         "turn_every_s": [
           20,
           40
         ],
         "structure": [
-          "hook -> stakes -> escalation -> turn -> payoff that echoes the hook"
+          "cold open (the shocking outcome, told first) -> rewind -> stakes -> escalation -> turn -> payoff whose last line mirrors the cold open"
         ],
         "sections": [
           "hook",
@@ -322,7 +327,8 @@
           "escalation",
           "turn",
           "payoff"
-        ]
+        ],
+        "max_scenes_per_beat": 10
       },
       "long": {
         "seconds": [
@@ -404,5 +410,29 @@
     "default_refs": [],
     "era_refs": {},
     "max_refs": 4
-  }
+  },
+  "references": true,
+  "captions": {
+    "words": 3,
+    "keywords": true,
+    "font": "URW Bookman",
+    "colors": {
+      "text": "#F5EBD3",
+      "accent": "#E8663A",
+      "outline": "#24120A",
+      "box": "#4A1712"
+    }
+  },
+  "pacing": {
+    "lead_in": 0.05,
+    "tail": 0.55
+  },
+  "overlays": {
+    "title_s": 3.2,
+    "name_tags": true,
+    "verse_tags": true,
+    "emphasis": true,
+    "logo": null
+  },
+  "grade": "memory"
 }

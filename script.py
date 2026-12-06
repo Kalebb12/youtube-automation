@@ -36,7 +36,7 @@ import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.req
 import clip_tokens
 from common import (add_cta, ending_rules, DIFFICULT_TAKES, EFFECTS, MAX_EFFECTS, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, char_texts, filled_prompt,
                     image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story,
-                    PRONOUNCE_RULE, PRONOUNCE_SCHEMA, pronounce_problems, to_pronounce)
+                    PRONOUNCE_RULE, PRONOUNCE_SCHEMA, pronounce_problems, to_pronounce, NEWCOMER_RULES)
 
 load_dotenv()
 PROVIDERS = ("gemini", "groq", "claude", "agnes")
@@ -80,8 +80,12 @@ SCHEMA = {
                              "pose": {"type": "string"},
                              "subject": {"type": "string"},
                              "action": {"type": "string"},
+                             "face": {"type": "string"},
+                             "gaze": {"type": "string"},
+                             "detail": {"type": "string"},
                              "setting": {"type": "string"},
                              "camera": {"type": "string", "enum": None},   # filled from CAMERAS
+                             "angle": {"type": "string", "enum": None},    # filled from ANGLES
                              "lighting": {"type": "string"},
                              "avoid": {"type": "array", "items": {"type": "string"}},
                              "difficult": {"type": "boolean"},
@@ -90,7 +94,8 @@ SCHEMA = {
                                  "properties": {"type": {"type": "string", "enum": list(EFFECTS)},
                                                 "target": {"type": "string"}},
                                  "required": ["type", "target"]}}},
-                         "required": ["pose", "subject", "action", "setting", "camera", "lighting",
+                         "required": ["pose", "subject", "action", "face", "gaze", "detail", "setting",
+                                      "camera", "angle", "lighting",
                                       "avoid", "difficult", "effects"]},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "quote": {"type": "object",
@@ -105,28 +110,53 @@ SCHEMA = {
 
 
 CAMERAS = ["extreme wide shot", "wide shot", "medium shot", "medium close-up", "close-up",
-           "extreme close-up", "low-angle shot", "high-angle shot", "top-down shot",
-           "over-the-shoulder shot", "silhouette shot"]
+           "extreme close-up", "insert shot"]          # shot SIZE
+ANGLES = ["eye level", "low angle looking up", "high angle looking down", "dutch angle (tilted frame)",
+          "over-the-shoulder", "profile (side view)", "three-quarter view from behind", "top-down",
+          "worm's-eye view", "silhouette against the light"]
 SCHEMA["properties"]["scenes"]["items"]["properties"]["shot"]["properties"]["camera"]["enum"] = CAMERAS
+SCHEMA["properties"]["scenes"]["items"]["properties"]["shot"]["properties"]["angle"]["enum"] = ANGLES
+
+
+def camera_problems(shots):
+    """Consecutive shots must change the shot size AND not repeat the same size+angle: a cut that changes
+    neither reads as a jump cut. shots: the drafted "shot" dicts in order."""
+    errs = []
+    for i, (a, b) in enumerate(zip(shots, shots[1:]), 1):
+        ca, cb = a.get("camera"), b.get("camera")
+        if ca and ca == cb:
+            errs.append(f"scenes {i} and {i + 1} are both a '{ca}' - change the shot size between cuts")
+        elif ca and (a.get("angle"), ca) == (b.get("angle"), cb):
+            errs.append(f"scenes {i} and {i + 1} use the same camera - change size and angle")
+    looking = [i for i, sh in enumerate(shots, 1) if re.search(r"\b(camera|viewer|lens)\b", str(sh.get("gaze", "")), re.I)]
+    if looking:
+        errs.append(f"scene(s) {', '.join(map(str, looking))}: gaze is at the camera - nobody looks at the viewer; "
+                    f"they look at a person or thing in (or just outside) the picture")
+    return errs
 
 
 def compose_prompt(shot, model="sdxl"):
-    """Build the image prompt in priority order: body position, who, doing what, where, framing, light.
-    The pose leads because a long character description ("a giant warrior in bronze armour...")
-    otherwise wins and the model draws its default (standing) whatever the action says.
-    SDXL gets comma-separated phrases; FLUX.2 (an LLM text encoder) gets sentences.
-    The channel style is appended later by generate.py."""
+    """Build the image prompt in priority order (models weigh what comes first): body position, who doing
+    what to whom, the face, where they look; then the story detail (dirt, chains, sweat), the camera (size +
+    angle), the place, the light. The pose leads because a long character description ("a giant warrior
+    in bronze armour...") otherwise wins and the model draws its default (standing, facing us).
+    SDXL gets comma-separated phrases; FLUX.2/Agnes get sentences. The channel style is appended later."""
     clean = lambda p: " ".join(str(p or "").split()).strip(" ,.")
     pose = clean(shot.get("pose"))
     who = f"{clean(shot.get('subject'))} {clean(shot.get('action'))}".strip()
     if pose:
         who = f"{pose}, {who}" if who else pose
+    face, gaze, detail = clean(shot.get("face")), clean(shot.get("gaze")), clean(shot.get("detail"))
+    angle = clean(shot.get("angle"))
+    cam = clean(shot.get("camera")) + (f", {angle}" if angle and angle != "eye level" else "")
     if model == "sdxl":
-        parts = [who, shot.get("setting"), shot.get("camera"), shot.get("lighting")]
+        parts = [who, face, shot.get("setting"), cam, shot.get("lighting")]
         return ", ".join(clean(p) for p in parts if clean(p))
-    first = ", ".join(p for p in (who, clean(shot.get("setting"))) if p)
-    second = ", ".join(p for p in (clean(shot.get("camera")), clean(shot.get("lighting"))) if p)
-    return ". ".join(p[:1].upper() + p[1:] for p in (first, second) if p)
+    first = ", ".join(p for p in (who, face) if p)
+    if gaze:
+        first += f", looking {gaze}" if not re.match(r"(looking|staring|glaring|gazing|eyes)\b", gaze) else f", {gaze}"
+    parts = [first, detail, cam, ", ".join(p for p in (clean(shot.get("setting")), clean(shot.get("lighting"))) if p)]
+    return ". ".join(p[:1].upper() + p[1:] for p in parts if p)
 
 
 NOUNS = (("woman", ("woman", "queen", "princess", "mother", "wife", "widow", "maid")),
@@ -260,20 +290,44 @@ def image_rules(channel, previous=None):
   ("all three men", "four men walking side by side").
 - shot (one per scene) - the picture of THIS scene's key moment (each image is drawn from its prompt
   alone - the model never sees the other scenes, so continuity only comes from placeholders):
-  - pose: the main subject's body position, 2-6 words ("kneeling at the water", "lying flat face-down").
-    It goes first in the prompt; it must match the narration's moment.
+  THE SILENT-FILM TEST: with the sound off, the pictures alone must tell the story. Each still is ONE
+  frozen moment of action or reaction - the instant of most tension - never a portrait, never people
+  standing and facing us. Someone is doing something to someone or something, and we can see it.
+  - pose: the main subject's body position, 2-6 words, caught mid-movement ("lunging forward",
+    "doubled over", "slumped against the wall", "lying flat face-down"). It goes first in the prompt;
+    it must match the narration's moment. "standing" alone is never a pose.
   - subject: {subject_rule} Only placeholders: never a description, never a name as a plain word
     ("David") anywhere in the shot.
-  - action: a concrete, visible pose or action ("kneeling at the rim of a dry well, reaching down").
-    Only what a camera can see: no thoughts, plans, feelings-as-words, sounds, or time passing.
+  - action: a concrete, visible action, with a verb in progress and its object ("kneeling at the rim of
+    a dry well, reaching down toward the boy", "slamming the cup onto the table"). Hands do something.
+    Only what a camera can see: no thoughts, plans, sounds, or time passing.
+  - face: the main subject's feeling shown as 2-3 PHYSICAL cues, never a bare emotion word: "eyes squeezed
+    shut, teeth bared, sweat on his brow" (pain), "brows raised, mouth open, leaning back" (shock), "jaw
+    clenched, eyes narrowed" (anger), "eyes wet, lips pressed together" (grief), "chin raised, half-smile,
+    eyelids lowered" (pride). If no face is visible (from behind, a hand close-up), say what the body shows.
+  - gaze: what the main subject is looking AT - a person or thing in the picture or just outside it
+    ("at the soldier's raised sword", "down at the empty chains", "up at the shouting crowd", "eyes
+    closed"). Never at the camera or the viewer.
+  - detail: the story told by things and wear, tied to a body part or object: dirt, sweat, torn or
+    stained clothes, iron chains on wrists, an overturned cup, a dropped spear. Prisoners, fighters,
+    labourers, the sick and the grieving are never clean and tidy (the channel rules may forbid blood). "" only if the moment truly has none.
   - setting: the {{PLACE}} placeholder if the place is listed, plus one or two concrete details.
-  - camera: vary it - never the same framing in two consecutive scenes. Scene 1 is the hook and the
-    thumbnail: make it the most striking image.
+  - camera: the shot SIZE. angle: where the camera is. Change the size at every cut (wide -> close-up ->
+    medium -> insert ...); a cut that changes neither size nor angle reads as a mistake. Use the grammar:
+    open a place wide, then cut in; close-ups and extreme close-ups for emotion and turns; an insert shot
+    (a hand, a chain, a cup, a crown) for the detail that matters; low angle for power, high angle for
+    weakness, dutch angle for shock and disorder, over-the-shoulder for two people facing off. A sudden
+    turn (a blow, a fall, a death) gets a SHARP CUT: a tight close-up or dutch angle right after a calm
+    wide shot. Scene 1 is the hook and the thumbnail: make it the most striking image.
+  - continuity: each image is drawn alone, so write screen direction into every shot that needs it
+    ("on the left of the frame, facing right") and keep it the same while two people face each other.
   - lighting: time of day and quality of light, matching the mood.
-  - composition (write it into subject/action/setting): named characters in the FOREGROUND, sharp and
-    large in the frame, clearly the focus. Any crowd, guards or onlookers stay in the BACKGROUND -
-    smaller, softly out of focus, in plain muted clothing unlike any named character's colours - and
-    only as many as the moment needs. Never let extras look like a named character.{surface_rule}
+  - composition (write it into subject/action/setting): named characters sharp and clearly the focus.
+    Extras who take part in the moment (the guards chained to a prisoner, the soldier holding the sword)
+    are in sharp focus with them; mere onlookers stay smaller in the background, in plain muted clothing
+    unlike any named character's colours, only as many as the moment needs. Use depth: something in the
+    foreground (bars, a shoulder, a torch) framing the subject. Never let extras look like a named
+    character.{surface_rule}
   - distance and size: show them with the camera, not words like "far below": where the camera is
     ("from high on the hillside") and how much of the frame each figure fills ("a tiny distant figure").
   - who does what to whom (giver, receiver) must match the narration and source exactly.
@@ -322,6 +376,7 @@ FORMAT RULES:
 - Scene 1 narration is the hook: its first sentence must grab attention immediately.
 - Narration is spoken storytelling, not a summary, not verse-by-verse paraphrase. No headings, no emojis,
   no stage directions, no "In this video". Spell out numbers.
+{chr(10).join('- ' + r for r in NEWCOMER_RULES)}
 - refs: the source references (e.g. "Genesis 37:3") each scene draws on; [] when there is no source.
 - title: short, specific, curiosity-driven, no clickbait lies.
 - {PRONOUNCE_RULE}
@@ -408,10 +463,24 @@ def call_claude(model, system, user, schema=None):
     if model in CLAUDE_FALLBACK_MODELS:
         # Server-side fallback: if a safety classifier declines, the API retries on a fallback model
         kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
-    try:
+    def send(kw):
         # Streamed: a large max_tokens needs it (no HTTP timeout); get_final_message() = the whole reply
-        with client.beta.messages.stream(**kwargs) as stream:
-            r = stream.get_final_message()
+        with client.beta.messages.stream(**kw) as stream:
+            return stream.get_final_message()
+
+    try:
+        try:
+            r = send(kwargs)
+        except anthropic.BadRequestError as e:
+            if "grammar is too large" not in str(e.message):
+                raise
+            # The story engine's script schema is too big for strict structured outputs: send the schema in the
+            # prompt instead; the reply is validated (and retried) like any other draft.
+            print("  Claude: schema too large for structured outputs - asking for JSON in the prompt instead")
+            sch = kwargs["output_config"].pop("format")["schema"]
+            kwargs["system"] = (system + "\n\nReply with ONE JSON object only (no prose, no code fences) that "
+                                "matches this JSON schema:\n" + json.dumps(sch))
+            r = send(kwargs)
     except anthropic.AuthenticationError:
         sys.exit("Claude: no valid credentials. Run `ant auth login`, or put ANTHROPIC_API_KEY=... in .env")
     except anthropic.PermissionDeniedError as e:
@@ -435,7 +504,11 @@ def call_claude(model, system, user, schema=None):
     try:
         return json.loads(text)
     except ValueError:
-        return {"_raw": text}
+        i, j = text.find("{"), text.rfind("}")      # prompt-only JSON may come wrapped in a code fence
+        try:
+            return json.loads(text[i:j + 1]) if 0 <= i < j else {"_raw": text}
+        except ValueError:
+            return {"_raw": text}
 
 
 def _groq_request(path, body=None):
@@ -646,8 +719,9 @@ def to_story(raw, story_id, channel, source, previous=None):
               if isinstance(e, dict) and e.get("type") in EFFECTS and str(e.get("target", "")).strip()]
         if fx:
             scene["effects"] = fx[:MAX_EFFECTS]  # motion.py animates these (target found by name)
-        if s.get("quote"):
-            scene["quote"] = s["quote"]
+        q = s.get("quote")
+        if q and not (isinstance(q, dict) and not any(str(v).strip() for v in q.values())):
+            scene["quote"] = q     # an all-empty {"text": "", ...} means "no quote" (chat models write those)
         story["scenes"].append(scene)
     say = to_pronounce(raw.get("pronounce"), story, channel)
     if say:
@@ -728,6 +802,29 @@ def critique(provider, model, story, source_text):
     ids = {s["id"] for s in story["scenes"]}
     return [f"scene {p.get('scene')}: {str(p.get('problem', '')).strip()} FIX: {str(p.get('fix', '')).strip()}"
             for p in raw.get("problems") or [] if p.get("scene") in ids and str(p.get("problem", "")).strip()]
+
+
+def draft_problems(story, raw, channel, previous, quote_source, n_scenes, word_budget):
+    """Every check a one-pass draft must pass (schema, images, ages, names, camera, length, scene count).
+    quote_source: the passage text quotes are checked against word for word (None = no passage)."""
+    errs = validate_story(story, source_text=quote_source)
+    new_chars = [k for k in story["characters"] if not previous or k not in previous["characters"]]
+    errs += image_problems(story, channel, new_characters=new_chars)
+    errs += age_problems(story, new_chars)
+    errs += pronounce_problems(story, channel)
+    errs += camera_problems([sc.get("shot") or {} for sc in raw.get("scenes") or []])
+    target = int(channel.get("target_duration_s", 55))
+    words = sum(len(s["narration"].split()) for s in story["scenes"])
+    if words > word_budget * 1.15:
+        per = max(8, word_budget // max(1, len(story["scenes"])))
+        errs.append(f"narration is {words} words; it must be at most {word_budget} words "
+                    f"to fit {target} seconds - shorten it: about {per} words per scene, longest "
+                    f"now: " + ", ".join(f"scene {s['id']} {n}" for n, s in sorted(
+                        ((len(s["narration"].split()), s) for s in story["scenes"]),
+                        key=lambda x: -x[0])[:4]))
+    if len(story["scenes"]) != n_scenes:
+        errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
+    return errs
 
 
 def slugify(text):
@@ -827,24 +924,8 @@ def main(argv=None):
             sid = args.id or slugify(raw.get("title", "")) or "story"
             story = to_story(raw, sid, channel, source, previous)
             add_cta(story, channel)
-            errs = validate_story(story, source_text=source_text if args.passage else None)
-            new_chars = [k for k in story["characters"] if not previous or k not in previous["characters"]]
-            errs += image_problems(story, channel, new_characters=new_chars)
-            errs += age_problems(story, new_chars)
-            errs += pronounce_problems(story, channel)
-            cams = [(sc.get("shot") or {}).get("camera") for sc in raw.get("scenes") or []]
-            errs += [f"scenes {i} and {i + 1} both use '{c}' - vary the camera"
-                     for i, (c, d) in enumerate(zip(cams, cams[1:]), 1) if c and c == d]
-            words = sum(len(s["narration"].split()) for s in story["scenes"])
-            if words > word_budget * 1.15:
-                per = max(8, word_budget // max(1, len(story["scenes"])))
-                errs.append(f"narration is {words} words; it must be at most {word_budget} words "
-                            f"to fit {target} seconds - shorten it: about {per} words per scene, longest "
-                            f"now: " + ", ".join(f"scene {s['id']} {n}" for n, s in sorted(
-                                ((len(s["narration"].split()), s) for s in story["scenes"]),
-                                key=lambda x: -x[0])[:4]))
-            if len(story["scenes"]) != n_scenes:
-                errs.append(f"expected {n_scenes} scenes, got {len(story['scenes'])}")
+            errs = draft_problems(story, raw, channel, previous, source_text if args.passage else None,
+                                  n_scenes, word_budget)
         critic_only = False
         if not errs and not args.no_critic:
             print("  checking each picture against its narration...")
