@@ -28,7 +28,7 @@ Settings, each level overriding the one before:
     duck       true = music dips automatically while the narrator speaks
 """
 import argparse, glob, hashlib, json, os, sys
-from common import (HERE, SCENES_DIR, SCENE_LEAD_IN, SCENE_TAIL, duration,
+from common import (HERE, SCENES_DIR, SCENE_LEAD_IN, SCENE_TAIL, duration, scene_pads,
                     load_channel, load_story, run, story_dirs)
 
 MUSIC_DIR = os.path.join(HERE, "music")
@@ -36,7 +36,7 @@ AUDIO_EXT = (".mp3", ".wav", ".m4a", ".ogg", ".flac")
 DEFAULTS = {"track": None, "mood": None, "pick": "rotate", "volume_db": -20.0, "start": 0.0,
             "fade_in": 1.5, "fade_out": 2.5, "duck": True}
 KEYS = tuple(DEFAULTS)
-VOICE_LUFS = -16          # final mix loudness (YouTube-friendly)
+VOICE_LUFS = -14          # final mix loudness (YouTube normalises to -14 LUFS)
 
 
 # ---------- Settings ----------
@@ -115,17 +115,19 @@ def mix_args(settings, track, total, voice_label, music_index):
     return inputs, chain
 
 
-def narration_track(story_dir, story, out_wav):
-    """All scene narrations with the same gaps the video uses -> one wav. Returns its length."""
+def narration_track(story_dir, story, out_wav, pads=(SCENE_LEAD_IN, SCENE_TAIL)):
+    """All scene narrations with the same gaps the video uses (pads = common.scene_pads) -> one wav.
+    Returns its length."""
+    lead, tail = pads
     args, parts, total = ["ffmpeg", "-y"], [], 0.0
     for i, s in enumerate(story["scenes"]):
         wav = os.path.join(story_dir, "audio", f"scene_{s['id']:02d}.wav")
         if not os.path.exists(wav):
             sys.exit(f"Missing narration {wav} - run python voice.py {os.path.basename(story_dir)} first")
-        length = SCENE_LEAD_IN + duration(wav) + SCENE_TAIL
+        length = lead + duration(wav) + tail
         total += length
         args += ["-i", wav]
-        parts.append(f"[{i}:a]adelay={int(SCENE_LEAD_IN * 1000)}:all=1,apad,atrim=0:{length:.3f}[n{i}]")
+        parts.append(f"[{i}:a]adelay={int(lead * 1000)}:all=1,apad,atrim=0:{length:.3f}[n{i}]")
     n = len(parts)
     graph = ";".join(parts) + ";" + "".join(f"[n{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[out]"
     run(args + ["-filter_complex", graph, "-map", "[out]", "-ar", "48000", "-ac", "2", out_wav])
@@ -175,7 +177,7 @@ def cmd_preview(story_name, overrides, seconds):
         sys.exit(f"No music for {story_name}: add tracks to music/{channel['name']}/ or pass --track")
     print(f"Music: {describe(settings, track)}")
     voice_wav = os.path.join(story_dir, ".music_voice.wav")
-    total = narration_track(story_dir, story, voice_wav)
+    total = narration_track(story_dir, story, voice_wav, scene_pads(story, channel))
     if seconds:
         total = min(total, seconds)
     inputs, chain = mix_args(settings, track, total, "[0:a]", 1)

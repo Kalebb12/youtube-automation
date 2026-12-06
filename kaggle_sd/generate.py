@@ -217,8 +217,8 @@ def ref_prompt(prompt, names):
         return prompt
     which = "; ".join(f"image {k + 1} is the look of the {'first' if k == 0 else 'second'} named person"
                       for k in range(len(names)))
-    return (f"Character reference images ({which}): keep each person's face, hair, build and clothing "
-            f"exactly as shown, in a new scene and pose. {prompt}")
+    return (f"{prompt} Character reference images ({which}): use them only for each person's face, hair "
+            f"and build; pose, expression and clothing come from the description above.")
 
 
 def fill(text, characters):

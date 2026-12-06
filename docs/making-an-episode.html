@@ -88,8 +88,8 @@ that echoes the myth</strong> (long: myth, title, belief, text with at least 2 t
 <p><strong>Playlists</strong> (profile <code>playlists</code>; bible: <code>myths</code> &quot;Myths You Were Taught&quot;, <code>dark</code>
 &quot;Dark Stories of the Bible&quot;) are series that keep viewers watching the next one. <code>ideas.py</code> puts each idea in
 one (every myth_bust idea goes in <code>myths</code>), <code>init</code> copies it into research.md's <code>playlist:</code> line
-(or <code>--playlist dark</code>), and the script is told the series and ends on the playlist's own line (&quot;Subscribe for
-more dark stories of the Bible.&quot;).</p>
+(or <code>--playlist dark</code>), and the script is told the series and ends on the playlist's own line (bible <code>dark</code>: &quot;Subscribe for
+more stories.&quot;).</p>
 <pre><code class="language-bash">python playlists.py                        # each playlist: its stories and the ideas queued for it
 python playlists.py add hidden_gideon_300 dark   # file an existing story (its ending stays as written)
 </code></pre>
@@ -135,12 +135,16 @@ tension or feeling. It is checked: hook first, payoff (short) or tease (long) la
 present (long: act 2 has at least two turns), a turn at least every 30-60 s, every loop closed (a long tease may leave
 one for the next episode), verses inside the passage, history/tradition cited and only from the research file. Edit <code>beats.json</code> by hand if you like; <code>write</code> uses it as it is
 (<code>--redo-beats</code> makes a new one).</li>
-<li><strong>Script</strong>: one scene per beat, a long beat split into 2-3 so there is a new image about every
-<code>seconds_per_scene</code> (bible: short 6 s, long 20 s), the last line made to land, and
+<li><strong>Script</strong>: one scene per beat, a long beat split into up to <code>max_scenes_per_beat</code> so there is a
+new image about every <code>seconds_per_scene</code> (bible: short 2.5 s, about 55 scenes - one spoken line each, a sentence
+or a clause of one, the picture showing what that line says; long 20 s). Shorts open cold: the first two sentences give
+away the most shocking outcome, then rewind, and the last line mirrors the opening. The script also writes the on-screen
+extras: <code>title_card</code> (the cold open as 2 short lines), <code>labels</code> (name tags for the main people and places)
+and an <code>emphasis</code> word on the 4-8 lines that carry the story. The last line made to land, and
 <code>open_loops</code> listing each question and the scene that answers it. Characters and places from the channel's earlier
 stories are offered so recurring people keep their look. Each scene's narration is split into segments, each with a tier: <code>scripture</code> (with its verse),
 <code>history</code> or <code>tradition</code> (with its exact source, also listed in <code>sources_used</code>; tradition is attributed
-out loud), <code>drama</code> (the storyteller's colour, never a new event, never words for God) and <code>outro</code>
+out loud once, briefly, the first time - "Jewish legend says...", "The historian Josephus says..." - then told plainly; a third naming fails the checks), <code>drama</code> (the storyteller's colour, never a new event, never words for God) and <code>outro</code>
 (the closing words to the viewer at the end of the last scene: a loop back to the opening, a question with an opinion in
 it, or a one-line motivation - the profile's <code>ending</code> rules - followed by its subscribe line, appended by the code).
 Then the same model checks the script against the passage and the research file, and each picture against its narration.</li>
@@ -183,12 +187,20 @@ match - and anything learned from earlier episodes in <code>examples/bible/lesso
 <p><strong>Checks</strong> (<code>checks.py</code>; failures block approval and rendering): quoted words are in the cached passage word
 for word; tradition segments say where they come from; drama never puts words in God's mouth; image prompts never show
 God's or Jesus's face; no kid-style words or studio/style names; every <code>{NAME}</code> exists; the narration fits the
-format's word budget; scene 1 doesn't open with a chapter reference; <code>outro</code> segments only at the end of the last scene; every open loop is answered by a later scene; the
+format's word budget; scene 1 doesn't open with a chapter reference; <code>outro</code> segments only at the very end (they may run over the last few scenes); every open loop is answered by a later scene; the
 narration isn't a chain of fragments (average sentence length at least <code>engine.min_avg_sentence_words</code>, 8).</p>
 <p><strong>Clarity</strong> (profile rules + the critic): a first-time listener must follow it on one listen - every person
 introduced by who they are, no &quot;he&quot; that could mean two people, the reason for each event, signposted jumps in time
 and place, places and customs explained in a phrase. If the budget is tight, a minor event is left out rather than
 everything compressed. (Added 2026-12-01 after a 60-second draft of 1 Kings 13 rushed through 32 verses.)</p>
+<p><strong>Setups before payoffs</strong> (<code>common.NEWCOMER_RULES</code>, sent to both drafters, the beat sheet and the
+script pass; <code>NEWCOMER_CRITIC</code> in the source critic): every payoff needs its setup said earlier - a promise or
+prophecy told before it comes true, the wrong assumption planted aloud before a twist (&quot;Anyone hearing that would
+think she meant herself&quot;), what a number or object means when it first matters, nobody named (not even
+&quot;Deborah's song&quot;) before being introduced. Reasons beat events: over budget, cut a minor event, never the line
+that explains why a later moment matters. The bible profile adds: Bible idioms in plain words (&quot;sold them into the
+hand of&quot; -&gt; &quot;handed them over to&quot;). (Added 2026-12-06: the Jael short read like a summary for people who
+already knew the story.)</p>
 <h2 id="1-draft-the-script">1. Draft the script<a class="anchor" href="#1-draft-the-script" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-bash">source .venv/bin/activate
 python script.py --provider claude --channel bible \
@@ -201,7 +213,7 @@ python script.py --provider claude --channel bible \
 <li>The passage is fetched from bible-api.com in the channel's translation (KJV).</li>
 <li>The model (Claude Opus 5.5 here; Gemini if you leave out <code>--provider</code>) writes the story in the
 channel's narrator voice: hook first, storytelling (not verse-by-verse), and for each scene a
-structured <strong>shot</strong> - subject, action, setting, camera, lighting - planned for the channel's
+structured <strong>shot</strong> - a moment of action: subject, action, face, gaze, detail, camera size and angle, setting, lighting - planned for the channel's
 image model (see <a href="images.html">images</a>).</li>
 <li>The draft is checked: placeholders point at real characters, quotes are marked and appear
 word for word in the passage, no paraphrase sits inside quotation marks (that would misquote the source), the narration fits the channel's <code>target_duration_s</code>, and the
@@ -225,6 +237,17 @@ for ~2 minutes, then gives up. Groq is also free (<code>--provider groq</code>, 
 draft uses its whole per-minute allowance, so retries wait a minute each, and its drafts break the image rules more
 often (plain names, swapped roles). Use it as a fallback and check its drafts closely. Claude costs about $0.05-0.10 per draft and answers in under a
 minute. Put <code>LLM_PROVIDER=agnes</code>, <code>groq</code> or <code>claude</code> in <code>.env</code> to make it the default (this repo's <code>.env</code>: <code>gemini</code>, since 2026-12-02; before that <code>agnes</code>).</p>
+<p><strong>No API? Use any chat LLM by copy and paste</strong> (<code>chat_draft.py</code>): the same prompt, the same checks
+and the same <code>scenes/&lt;id&gt;.json</code>, with a chat window (ChatGPT, Claude.ai, the Gemini app, ...) in place of the API.</p>
+<pre><code class="language-bash">python chat_draft.py prompt --channel bible --passage &quot;Genesis 37:12-24&quot; \
+    --brief &quot;Joseph part 2: the pit&quot; --id joseph_part2 [--continue-from joseph_part1]
+#   -&gt; prompts/joseph_part2.prompt.md: paste it into the chat, save the JSON reply as answer.json
+python chat_draft.py import joseph_part2 answer.json      # or pipe the reply in on stdin
+</code></pre>
+<p>A valid reply is saved as a draft. Otherwise the problems are listed and written to
+<code>prompts/&lt;name&gt;.fix.md</code>: paste that into the same chat and import the new reply. The picture check
+(the second LLM pass) does not run here, so compare each <code>image_prompt</code> with its narration yourself.
+<code>prompts/</code> is gitignored.</p>
 <h2 id="2-review-it-required">2. Review it (required)<a class="anchor" href="#2-review-it-required" aria-label="Link to this section">#</a></h2>
 <p>Open <code>scenes/fiery_furnace.json</code> next to the passage. Check:</p>
 <ul>
@@ -316,8 +339,10 @@ listening pass (captions then fall back to estimated timing).</p>
 parallax (see <a href="motion.html">motion</a>), crossfading into the next scene; the whole video fades in from
 and out to black. Subtitles are burned in (balanced chunks, clear of the Shorts UI, each shown exactly while
 its words are spoken; with the profile's <code>&quot;captions&quot;: {&quot;highlight&quot;: true}</code> the word being said is also
-coloured gold), music from
-<code>music/bible/</code> is ducked under the voice, and the mix is levelled to -16 LUFS.
+coloured gold; with <code>&quot;keywords&quot;: true</code> names and key words are gold), with the profile's
+<code>overlays</code> on top: title card, name tags, verse tags, emphasis words, optional logo (see
+<a href="channels.html#field-reference">channels</a>). Music from
+<code>music/bible/</code> is ducked under the voice, and the mix is levelled to -14 LUFS.
 Output: <code>images/fiery_furnace/fiery_furnace.mp4</code> (1080x1920, ~55 s, ~22 MB).</p>
 <p>To pick the music first, audition it in seconds (see <a href="music.html">music</a>):</p>
 <pre><code class="language-bash">python music.py preview fiery_furnace --volume-db -16      # → images/fiery_furnace/music_preview.mp3

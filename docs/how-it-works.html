@@ -55,7 +55,7 @@ files a model needs (FLUX.2 klein 4B ~16 GB; SDXL ~7 GB) as a CPU job and saves 
 one cache notebook per model, because Kaggle caps a notebook's output at ~20 GB. Every image job attaches that output and runs Hugging Face offline,
 so no GPU time goes to downloads. <code>run_kaggle.py</code> refuses to start without the cache.</p>
 <p><strong>Images get as much design as the narration.</strong> The drafting model fills a structured shot per
-scene (subject, action, setting, camera, lighting) under per-model rules - see <a href="images.html">images</a>.</p>
+scene (pose, subject, action, face, gaze, detail, camera size and angle, setting, lighting) under per-model rules - see <a href="images.html">images</a>.</p>
 <p><strong>Pre-reading the weights.</strong> Kaggle mounts attached outputs lazily; loading SDXL via memory-mapped
 random reads took ~8 minutes. Reading each file sequentially first takes ~30 s.</p>
 <p><strong>Stories uploaded flat.</strong> Approved stories and <code>channel__&lt;name&gt;.json</code> profiles are staged in

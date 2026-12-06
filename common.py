@@ -72,6 +72,13 @@ def story_setting(story, channel, key, default=None):
     return story.get(key, channel.get(key, default))
 
 
+def scene_pads(story, channel):
+    """(lead_in, tail): silence before/after each scene's narration. The profile's (or story's) "pacing"
+    {"lead_in", "tail"} overrides SCENE_LEAD_IN/SCENE_TAIL - fast cuts need short gaps."""
+    p = story_setting(story, channel, "pacing", {}) or {}
+    return float(p.get("lead_in", SCENE_LEAD_IN)), float(p.get("tail", SCENE_TAIL))
+
+
 def story_voice(story, channel):
     """(engine, voice id, speed, lang) - story "voice"/"speed" override the profile."""
     v = dict(channel.get("voice", {}))
@@ -124,6 +131,26 @@ PRONOUNCE_SCHEMA = {"type": "array", "description": "how the narrator says every
                         "say": {"type": "string", "description": "plain-English respelling: lower-case syllables "
                                                                  "joined by hyphens, e.g. poo-rah"}},
                         "required": ["name", "say"]}}
+# Told to someone who has never heard the story (2026-12-06: a hand-written short read like a summary for people who
+# already knew it - the cuts to fit the word budget had taken the setups and kept the events). Used by both drafters'
+# prompts and the story engine's source critic. Generic on purpose: niche examples belong in the profile.
+NEWCOMER_RULES = [
+    "Tell it to someone who has never heard it. Every payoff needs its setup said EARLIER: a promise, plan, warning "
+    "or prophecy is told before it comes true, naming the place or person, so the listener recognises the moment it "
+    "happens (\"he went exactly where she had said he would\" only lands if we heard her say it).",
+    "A twist needs the wrong assumption planted first, said aloud (\"Anyone hearing that would think she meant "
+    "herself\") - otherwise the reveal lands as information, not surprise.",
+    "Say what a number, object or title means for the people in the story when it first matters (a huge army -> "
+    "and their enemies had no weapons at all), so the stakes are felt, not just stated.",
+    "Introduce every person before using their name in any form - not even a possessive (\"her song\", \"his "
+    "mother's\") before the listener has met them - and bring back a detail from far earlier with a reminder.",
+    "Reasons beat events: when over the word budget, cut a whole minor event; never cut the line that explains why "
+    "a later moment matters.",
+]
+NEWCOMER_CRITIC = ("a payoff with no setup: a promise, plan or prophecy that comes true but was never told, a twist "
+                   "with no wrong assumption planted before it, a person named (even in a possessive) before being "
+                   "introduced, or a number/object the story turns on whose meaning is never said")
+
 PRONOUNCE_RULE = ("pronounce: for EVERY name in the narration that isn't an everyday English word (people, places, "
                   "peoples, books and writers - e.g. Phurah, Harod, Midianites, Josephus), say how an English "
                   "narrator should pronounce it as a plain-English respelling: lower-case syllables joined by "
@@ -597,7 +624,12 @@ REF_MODELS = ("flux2-klein",)      # models that take reference images
 # portrait. Anything else (MOSES_BABY, PHARAOH_DAUGHTER, JACOB_OLD) is its own person/age.
 SAME_PERSON_SUFFIXES = {"FALLEN", "DEAD", "ASLEEP", "SLEEPING", "BOUND", "CHAINED", "STRIPPED", "LYING",
                         "KNEELING", "PRAYING", "WOUNDED", "WET", "RAGGED", "ARMOURED", "ARMORED", "ROBED",
-                        "CROWNED", "DISGUISED", "BARE", "BAREFOOT", "HOODED", "VEILED", "SEATED"}
+                        "CROWNED", "DISGUISED", "BARE", "BAREFOOT", "HOODED", "VEILED", "SEATED", "DYING", "SICK", "SILVER", "APRON"}
+
+
+# Variants that change what a person WEARS: drawn without the portrait (its clothes win over the text).
+CLOTHES_SUFFIXES = {"SILVER", "STRIPPED", "ROBED", "ARMOURED", "ARMORED", "DISGUISED", "RAGGED", "CROWNED",
+                    "VEILED", "HOODED", "BARE", "APRON"}
 
 
 def ref_base(name, names):
@@ -626,11 +658,16 @@ def uses_references(story, channel):
 
 
 def scene_refs(story, channel, scene):
-    """Portrait names for the characters seen in a scene, in prompt order (max what the model draws)."""
+    """Portrait names for the characters seen in a scene, in prompt order (max what the model draws).
+    A scene's "references": false draws it from the text alone (when a portrait's clothes keep winning)."""
+    if scene.get("references") is False:
+        return []
     chars = story.get("characters", {})
     out = []
     for ph in PLACEHOLDER.findall(scene.get("image_prompt", "")):
         if ph in chars:
+            if set(ph.split("_")[1:]) & CLOTHES_SUFFIXES:
+                continue            # HEROD_SILVER: the portrait's purple robe beat the text 5 times in 6 - text only
             base = ref_base(ph, chars)
             if base not in out and ref_info(channel["name"], base):
                 out.append(base)
@@ -702,6 +739,46 @@ def scenes_to_render(story):
     for s in story["scenes"]:
         old = rendered.get(s["id"])
         if not os.path.exists(os.path.join(d, f"scene_{s['id']:02d}.png")) or not old \
-                or filled_prompt(old, rstory) != filled_prompt(s, story) or old.get("seed") != s.get("seed"):
+                or old.get("rendered_prompt", filled_prompt(old, rstory)) != filled_prompt(s, story) \
+                or old.get("seed") != s.get("seed"):
             todo.append(s["id"])
     return None if len(todo) == len(story["scenes"]) else todo
+
+
+# ---------- One action, one picture ----------
+# Physical action verbs (all forms). A scene whose line has two different ones ("he grabbed the spear and threw
+# it") shows only one of them, so each action gets its own scene. Words that are usually nouns (leaves, hand,
+# fall, rose, points) are left out. Words inside quotation marks are the source's and are not counted.
+ACTION_VERBS = set("""grab grabbed grabs seize seized seizes take takes took taken give gives gave given throw throws
+threw thrown hurl hurled hurls strike struck strikes hit hits kill kills killed slay slew slain stab stabbed stabs
+run ran runs flee fled flees jump jumped jumps leap leapt leaped leaps climb climbed climbs push pushed pushes pull
+pulled pulls drag dragged drags carry carried carries lift lifted lifts drop dropped drops eat eats ate eaten drink
+drank drinks hide hid hides hidden chase chased chases catch caught catches bind binds chain chained chains arrest
+arrested arrests shove shoved shoves kneel knelt kneels bow bowed weep wept weeps shout shouted shouts sew sewed sews
+pick picked picks point pointed stand stood stands sit sat sits walk walked walks enter entered enters rise rises
+break broke breaks smash smashed burn burned burnt burns wash washed washes pour poured pours tear tore tears reach
+reached reaches touch touched touches pluck plucked plucks swing swung swings lunge lunged lunges kiss kissed kisses
+hug hugged hugs embrace embraced embraces fight fought fights""".split())
+
+
+def scene_actions(text):
+    text = re.sub(r"“[^”]*”|\"[^\"]*\"", " ", text)
+    seen = []
+    for w in re.findall(r"[a-z]+", text.lower()):
+        if w in ACTION_VERBS and w not in seen:
+            seen.append(w)
+    return seen
+
+
+def action_problems(story):
+    """One action, one picture: the drafter lists each scene's actions ("actions"); more than one fails."""
+    errs = []
+    for sc in story["scenes"]:
+        if "actions" not in sc:
+            continue            # hand-written scenes: the human judged them (scene_actions() is there to look)
+        a = [x for x in sc["actions"] if str(x).strip()]
+        if len(a) >= 2:
+            errs.append(f"scene {sc['id']}: {len(a)} actions in one picture ({'; '.join(a)}) - split the line so "
+                        f"each action gets its own scene and picture")
+    return errs
+

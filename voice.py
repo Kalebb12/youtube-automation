@@ -14,6 +14,10 @@ Voice engine, voice id and speed come from the story's channel profile
 (channels/<channel>.json -> "voice"); a story's own "voice" / "speed" override it.
 Cached: a scene is only re-spoken when its text, voice or speed changes.
 
+Quotes: with the profile's voice.quote {"id", "speed"?, "female"?}, words inside quotation marks are spoken in
+that second voice (a scene's or story's "quote_voice" overrides it: a voice id, or "female" for voice.quote.female),
+joined into the same scene clip with a short gap.
+
 Pronunciation: the profile's "pronounce" map (story "pronounce" adds to it) sets how names are said,
 for the voice only (captions keep the real spelling). A value is IPA in slashes for an exact sound
 ({"Abimelech": "/əbˈɪməlɛk/"}, spliced in as phonemes), a respelling ({"Shiphrah": "Shifrah"}), or
@@ -99,19 +103,55 @@ def phonemes(text, pronounce, lang):
 # ---------- Name gate: no unchecked name reaches the voice (common.unchecked_names) ----------
 
 
-def speak(text, voice, speed, lang, out_wav, pronounce=None):
-    """Returns True if it (re)generated the file, False if the cached one was reused."""
-    ph = phonemes(text, pronounce or {}, lang)
-    key = hashlib.sha1(f"{voice}|{speed}|{lang}|{ph or text}".encode()).hexdigest()[:12]
+QUOTED = re.compile(r"“([^”]+)”|\"([^\"]+)\"")
+QUOTE_GAP = 0.12            # seconds of silence where the voice changes
+
+
+def lang_of(voice_id):
+    return "en-gb" if voice_id.startswith("b") else "en-us"
+
+
+def split_quotes(text, quote_voice):
+    """[(text, voice or None)]: the words inside quotation marks go to quote_voice, the rest to the
+    narrator (None). No quote_voice -> the whole text, unchanged."""
+    if not quote_voice or not QUOTED.search(text):
+        return [(text, None)]
+    parts, pos = [], 0
+    for m in QUOTED.finditer(text):
+        if text[pos:m.start()].strip():
+            parts.append((text[pos:m.start()].strip(), None))
+        parts.append(((m.group(1) or m.group(2)).strip(), quote_voice))
+        pos = m.end()
+    if text[pos:].strip(" ") and text[pos:].strip(" .,;:!?"):
+        parts.append((text[pos:].strip(), None))
+    return parts
+
+
+def speak(text, voice, speed, lang, out_wav, pronounce=None, quote=None):
+    """Returns True if it (re)generated the file, False if the cached one was reused. quote: (voice id,
+    speed) for words inside quotation marks (the profile's voice.quote), spoken in that voice."""
+    parts = split_quotes(text, quote[0] if quote else None)
+    jobs = []
+    for t, qv in parts:
+        v, sp = (qv, quote[1]) if qv else (voice, speed)
+        lg = lang_of(v) if qv else lang
+        jobs.append((t, v, sp, lg, phonemes(t, pronounce or {}, lg)))
+    key = hashlib.sha1("||".join(f"{v}|{sp}|{lg}|{ph or t}" for t, v, sp, lg, ph in jobs).encode()).hexdigest()[:12]
     stamp = out_wav + ".key"
     if os.path.exists(out_wav) and os.path.exists(stamp) and open(stamp).read() == key:
         return False
+    import numpy as np
     import soundfile as sf
-    if ph:
-        samples, rate = tts().create(ph, voice=voice, speed=speed, lang=lang, is_phonemes=True)
-    else:
-        samples, rate = tts().create(text, voice=voice, speed=speed, lang=lang)
-    sf.write(out_wav, samples, rate)
+    chunks, rate = [], 24000
+    for t, v, sp, lg, ph in jobs:
+        if ph:
+            samples, rate = tts().create(ph, voice=v, speed=sp, lang=lg, is_phonemes=True)
+        else:
+            samples, rate = tts().create(t, voice=v, speed=sp, lang=lg)
+        if chunks:
+            chunks.append(np.zeros(int(rate * QUOTE_GAP), dtype=samples.dtype))
+        chunks.append(samples)
+    sf.write(out_wav, np.concatenate(chunks), rate)
     open(stamp, "w").write(key)
     return True
 
@@ -204,7 +244,11 @@ def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
         sys.exit(f"Voice engine '{engine}' isn't supported yet (only 'kokoro')")
     audio_dir = os.path.join(story_dir, "audio")
     os.makedirs(audio_dir, exist_ok=True)
-    print(f"\n=== {os.path.basename(story_dir)} [{channel['name']}]: voice {voice} ({lang}), speed {speed} ===")
+    quote = dict((channel.get("voice") or {}).get("quote") or {})     # profile voice.quote {id, speed}
+    if story.get("quote_voice"):                                      # story / scene "quote_voice" override it
+        quote["id"] = story["quote_voice"]
+    print(f"\n=== {os.path.basename(story_dir)} [{channel['name']}]: voice {voice} ({lang}), speed {speed}"
+          + (f"; quotes: {quote['id']}" if quote.get("id") else "") + " ===")
     pronounce = {**channel.get("pronounce", {}), **story.get("pronounce", {})}
     new = unchecked_names(story, pronounce)
     if new and not names_ok:
@@ -220,7 +264,9 @@ def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
     for s in story["scenes"]:
         wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
         say = spoken_text(s["narration"], pronounce)
-        made = speak(say, voice, speed, lang, wav, pronounce)
+        qv = s.get("quote_voice") or quote.get("id")
+        qv = quote.get(qv, qv) if qv in ("female", "male") else qv     # "female" -> voice.quote.female
+        made = speak(say, voice, speed, lang, wav, pronounce, (qv, float(quote.get("speed", speed))) if qv else None)
         d = duration(wav)
         total += d
         note = ""

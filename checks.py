@@ -20,7 +20,7 @@ What is checked (every list and number comes from the channel profile's "engine"
 The general schema (quotes recorded in 'quote', placeholders, ...) is common.validate_story().
 """
 import argparse, json, os, re, sys
-from common import (PLACEHOLDER, SCENES_DIR, char_texts, filled_prompt, load_channel, validate_story, _norm)
+from common import (PLACEHOLDER, SCENES_DIR, action_problems, char_texts, filled_prompt, load_channel, validate_story, _norm)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUOTED = re.compile(r"“([^”]+)”|\"([^\"]+)\"|‘(.+?)’(?=[\s.,;:!?)]|$)")
@@ -58,6 +58,13 @@ def word_budget(story, channel):
     return fmt, (channel.get("engine", {}).get("formats", {}).get(fmt) or {}).get("words")
 
 
+def fmt_seconds(story, channel):
+    """seconds_per_scene of the story's format (story_engine formats; 99 when not set)."""
+    fmt = story.get("format") or channel.get("format", "short")
+    spec = ((channel.get("engine") or {}).get("formats") or {}).get(fmt) or {}
+    return float(spec.get("seconds_per_scene", 99))
+
+
 def run(story, channel, passage_text=None):
     """List of problems (empty = passes). passage_text: the cached passage; None = look it up."""
     eng = channel.get("engine")
@@ -79,6 +86,9 @@ def run(story, channel, passage_text=None):
     # 1. quotes vs the cached passage
     if passage_text is None and story.get("research"):
         errs.append("no cached passage (sources.json) to check quotes against - run python script.py beats first")
+    run = (None, False)     # (tier, attributed) of the segment before: a run of one tier keeps its attribution
+    named = set()           # sources already said aloud once: later segments from them need no "according to"
+    said_count = {}         # source -> segments that say where it comes from (once or twice is enough)
     for s in story["scenes"]:
         where = f"scene {s.get('id')}"
         for span in QUOTED.findall(s.get("narration", "")):
@@ -103,8 +113,18 @@ def run(story, channel, passage_text=None):
                     errs.append(f"{at}: needs 'cite' (exact source, e.g. \"Book of Jasher 6:1\")")
                 elif (tier, g["cite"]) not in cites:
                     errs.append(f"{at}: cite \"{g['cite']}\" is missing from sources_used")
-            if rule.get("attribution") and not any(_has(text, p) for p in rule["attribution"]):
-                errs.append(f"{at}: must say where it comes from in the sentence itself "
+            said_so = any(_has(text, p) for p in rule.get("attribution") or [])
+            work = re.sub(r"[\s\d.:,;-]+$", "", str(g.get("cite") or "")).split(",")[0].strip().lower() or tier
+            carried = run == (tier, True) or work in named   # said once already: tell the rest plainly
+            run = (tier, said_so or carried)
+            if said_so:
+                named.add(work)
+                said_count[work] = said_count.get(work, 0) + 1
+                if said_count[work] == 3:
+                    errs.append(f"{at}: '{work}' is named aloud a third time - say where it comes from ONCE (twice at "
+                                f"most), the first time, then tell the rest plainly")
+            if rule.get("attribution") and not said_so and not carried:
+                errs.append(f"{at}: must say where it comes from (or follow straight on from a {tier} segment that does) "
                             f"(e.g. \"{rule['attribution'][0]} ...\"): \"{text[:70]}\"")
             if tier == "drama" and divine:
                 if QUOTED.search(text):
@@ -153,15 +173,22 @@ def run(story, channel, passage_text=None):
         if tier not in tiers:
             errs.append(f"sources_used: unknown tier '{tier}'")
 
-    # closing words to the viewer ('outro' tier) belong at the end of the last scene only
+    # closing words to the viewer ('outro' tier) come last: once they start, only outro follows (with fast
+    # cuts the closing lines may run over the last few scenes)
     if "outro" in tiers:
-        for s in story["scenes"]:
-            segs = [g for g in s.get("segments") or [] if isinstance(g, dict)]
-            tags = [g.get("tier") for g in segs]
-            if "outro" in tags and s is not story["scenes"][-1]:
-                errs.append(f"scene {s.get('id')}: 'outro' (closing words to the viewer) only goes in the last scene")
-            elif "outro" in tags and any(t != "outro" for t in tags[tags.index("outro"):]):
-                errs.append(f"scene {s.get('id')}: 'outro' segments come after the story, at the very end")
+        flat = [(s.get("id"), g.get("tier")) for s in story["scenes"]
+                for g in s.get("segments") or [] if isinstance(g, dict)]
+        tags = [t for _, t in flat]
+        if "outro" in tags:
+            after = [sid for sid, t in flat[tags.index("outro"):] if t != "outro"]
+            if after:
+                errs.append(f"scene {flat[tags.index('outro')][0]}: 'outro' (closing words to the viewer) only goes "
+                            f"at the very end - scene(s) {', '.join(map(str, sorted(set(after))))} still tell the story after it")
+
+    # 3b. one action, one picture (fast-cut stories: a new image every few seconds)
+    if (story.get("segments") is not None or any(sc.get("segments") for sc in story["scenes"])) and \
+            fmt_seconds(story, channel) <= 4:
+        errs += action_problems(story)
 
     # 4. open loops: every question raised is answered by a later (or the same) scene
     fmt, budget = word_budget(story, channel)

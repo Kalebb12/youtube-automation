@@ -27,7 +27,7 @@ next time.
 The default backend (free for this account; key in AGNES_API_KEY, .env). IMAGE_BACKEND=kaggle in .env switches back.
 """
 import base64, json, os, sys, time, urllib.error, urllib.request
-from common import (IMAGES_DIR, SCENES_DIR, load_channel, load_dotenv, filled_prompt, ref_path,
+from common import (IMAGES_DIR, PLACEHOLDER, SCENES_DIR, load_channel, ref_base, load_dotenv, filled_prompt, ref_path,
                     ref_problems, scene_refs, scenes_to_render, uses_references)
 
 API_BASE = "https://apihub.agnes-ai.com/v1"
@@ -77,12 +77,23 @@ def ref_data_uri(path):
     return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
 
 
-def ref_prompt(prompt, names):
-    """Same wording as generate.py: what the reference images are for."""
-    which = "; ".join(f"image {k + 1} is the look of the {'first' if k == 0 else 'second'} named person"
+def ref_prompt(prompt, names, restyled=()):
+    """The scene comes FIRST (models weigh the start of a prompt most), then what the reference images are
+    for: identity only. Portraits are calm, front-facing, clean and on grey; told to "keep everything", the
+    model copies that pose, expression and tidiness into every scene. restyled is kept for the callers
+    (variants in other clothes) - the clothes always come from the text now."""
+    which = "; ".join(f"image {k + 1} shows the {'first' if k == 0 else 'second'} named person"
                       for k in range(len(names)))
-    return (f"Character reference images ({which}): keep each person's face, hair, build and clothing "
-            f"exactly as shown, in a new scene and pose. {prompt}")
+    return (f"{prompt} Character reference images ({which}): use them ONLY for each person's face, hair, skin "
+            f"tone and build. Do not copy their pose, framing, expression, grey background or clean clothes - "
+            f"pose, expression, clothing, dirt and wear come from the description above.")
+
+
+def restyled_refs(story, scene, names):
+    """Portraits that a variant placeholder in this scene borrows (HEROD_SILVER -> HEROD)."""
+    chars = story.get("characters", {})
+    return {ref_base(ph, chars) for ph in PLACEHOLDER.findall(scene.get("image_prompt", ""))
+            if ph in chars and ref_base(ph, chars) != ph and ref_base(ph, chars) in names}
 
 
 def _wait_from(headers):
@@ -176,6 +187,9 @@ def record(sid, story, rendered_now, entries):
     if os.path.exists(rec):
         old = {s["id"]: s for s in json.load(open(rec))["scenes"]}
         new["scenes"] = [s if s["id"] in rendered_now else old.get(s["id"], s) for s in new["scenes"]]
+    for s in new["scenes"]:     # the prompt each image was drawn from, characters filled in (scenes_to_render)
+        if s["id"] in rendered_now:
+            s["rendered_prompt"] = filled_prompt(s, story)
     json.dump(new, open(rec, "w"), indent=2, ensure_ascii=False)
     mpath = os.path.join(IMAGES_DIR, "manifest.json")
     manifest = json.load(open(mpath)) if os.path.exists(mpath) else {}
@@ -226,7 +240,7 @@ def render_story(sid, key, only=None, takes=1):
         prompt = f"{filled_prompt(s, story)}. {style}."
         names = scene_refs(story, channel, s) if refs_on else []
         if names:
-            prompt = ref_prompt(prompt, names)
+            prompt = ref_prompt(prompt, names, restyled_refs(story, s, names))
         extra = {"response_format": "b64_json"}
         if names:
             extra["image"] = [ref_data_uri(ref_path(channel["name"], n)) for n in names]

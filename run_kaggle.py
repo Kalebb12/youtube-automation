@@ -19,7 +19,7 @@ Usage:
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
-from common import (CHANNELS_DIR, IMAGE_MODELS, image_model, image_problems, load_channel, ref_path,
+from common import (CHANNELS_DIR, IMAGE_MODELS, filled_prompt, image_model, image_problems, load_channel, ref_path,
                     ref_problems, scene_refs, uses_references, validate_story)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -339,7 +339,10 @@ def download(user):
         old = {s["id"]: s for s in before[sid]["scenes"]}
         if rendered != {s["id"] for s in new["scenes"]}:
             new["scenes"] = [s if s["id"] in rendered else old.get(s["id"], s) for s in new["scenes"]]
-            json.dump(new, open(new_path, "w"), indent=2, ensure_ascii=False)
+        for s in new["scenes"]:     # the prompt each image was drawn from (common.scenes_to_render)
+            if s["id"] in rendered:
+                s["rendered_prompt"] = filled_prompt(s, new)
+        json.dump(new, open(new_path, "w"), indent=2, ensure_ascii=False)
         for d in done:
             if len(d.get("takes", [])) > 1:
                 print(f"  {sid} scene {d['id']}: {len(d['takes'])} takes in images/{sid}/takes/ - "

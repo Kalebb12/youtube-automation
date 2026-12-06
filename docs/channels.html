@@ -165,6 +165,13 @@ real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answ
 <td>Pronunciation (defaults from the voice prefix).</td>
 </tr>
 <tr>
+<td><code>voice.quote</code></td>
+<td>off (bible: off)</td>
+<td>A second voice for direct quotes: words inside quotation marks are spoken by <code>id</code> (optional <code>speed</code>),
+joined into the same scene clip with a short gap. A scene's or story's <code>&quot;quote_voice&quot;</code> overrides it - a
+voice id, or <code>&quot;female&quot;</code> for <code>voice.quote.female</code> (a woman's words). Leave it out for one voice. Bible keeps it off: a switch of voice on a crowd's words (Herod, Acts 12:22) confused listeners - one narrator says everything.</td>
+</tr>
+<tr>
 <td><code>format</code></td>
 <td><code>&quot;short&quot;</code></td>
 <td><code>short</code> = 9:16 (1080x1920), <code>long</code> = 16:9 (1920x1080).</td>
@@ -178,6 +185,13 @@ real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answ
 <td><code>motion</code></td>
 <td><code>{&quot;parallax&quot;: true, &quot;strength&quot;: 1.0, &quot;transition&quot;: &quot;fade&quot;, ...}</code></td>
 <td>Camera moves, parallax, crossfades, fades. See <a href="motion.html">motion</a>.</td>
+</tr>
+<tr>
+<td><code>grade</code></td>
+<td><code>&quot;memory&quot;</code></td>
+<td>Colour grade over every picture in the video (under the captions): <code>memory</code> = a story being remembered -
+warm amber, faded blacks, softer colour, vignette, light film grain; <code>none</code>; or your own ffmpeg filter chain.
+A story may override it.</td>
 </tr>
 <tr>
 <td><code>music_mood</code></td>
@@ -196,8 +210,28 @@ real_question goes question -&gt; assumption -&gt; text -&gt; guesses -&gt; answ
 </tr>
 <tr>
 <td><code>captions</code></td>
-<td><code>{&quot;words&quot;: 6, &quot;highlight&quot;: false}</code></td>
-<td>Words per caption (default 6 for Shorts, 10 for long), and <code>highlight</code>: <code>true</code> colours the word being spoken gold (or an ASS colour like <code>&quot;&amp;H00FFFF&amp;&quot;</code>).</td>
+<td><code>{&quot;words&quot;: 3, &quot;keywords&quot;: true, &quot;font&quot;: &quot;URW Bookman&quot;, &quot;highlight&quot;: false, &quot;colors&quot;: {...}}</code></td>
+<td>Words per caption (default 6 for Shorts, 10 for long; bible 3), <code>keywords</code>: names and key words (capitalised
+words that don't start a sentence, plus emphasis words) in the accent colour, <code>font</code> (default DejaVu Serif), and
+<code>highlight</code>: <code>true</code> colours the word being spoken in the accent (or an ASS colour like <code>&quot;&amp;H00FFFF&amp;&quot;</code>).
+<code>colors</code> (#RRGGBB, all optional): <code>text</code> captions and title line 1, <code>accent</code> names, key words,
+title line 2, verse refs and the emphasis word, <code>outline</code> text edge and shadow, <code>box</code> behind name tags and
+verse refs. Default white / gold / black / near-black; bible: parchment <code>#F5EBD3</code>, ember <code>#E8663A</code>,
+umber <code>#24120A</code>, wine <code>#4A1712</code>.</td>
+</tr>
+<tr>
+<td><code>overlays</code></td>
+<td><code>{&quot;title_s&quot;: 3.2, &quot;name_tags&quot;: true, &quot;verse_tags&quot;: true, &quot;emphasis&quot;: false, &quot;logo&quot;: null}</code></td>
+<td>On-screen layers burned in by <code>assemble.py</code>: the story's <code>title_card</code> (2 lines, the second in gold) over
+the first <code>title_s</code> seconds; a name tag the first time a character is seen (story <code>labels</code>, else a character
+whose name is said in that scene); a verse tag (e.g. <code>GENESIS 3:6</code>) on scenes with a <code>quote</code>; a big faded word
+for a scene's <code>emphasis</code> (off in bible since 2026-12-05); <code>logo</code>: a PNG path (relative to the repo) shown small in the top-right corner.</td>
+</tr>
+<tr>
+<td><code>pacing</code></td>
+<td><code>{&quot;lead_in&quot;: 0.2, &quot;tail&quot;: 0.7}</code></td>
+<td>Silence before/after each scene's narration, in seconds (default 0.35 / 0.65). Fast cuts need short gaps, or 50
+scenes add almost a minute of silence. bible was 0.05 / 0.55 until 2026-12-05: lines ran into each other and felt rushed.</td>
 </tr>
 <tr>
 <td><code>references</code></td>
@@ -238,7 +272,7 @@ existing stories.</p>
 <tr><td><code>engine.faceless</code></td><td>Names/placeholders whose face is never shown: the prompt needs a <code>hidden_phrases</code> entry and no <code>face_words</code>.</td></tr>
 <tr><td><code>engine.banned_terms</code></td><td><code>kid</code> (narration and prompts) and <code>style_names</code> (studios, artists, render engines).</td></tr>
 <tr><td><code>engine.no_opening_patterns</code></td><td>Regular expressions scene 1 may not start with (chapter references, &quot;In this video&quot;).</td></tr>
-<tr><td><code>engine.beat_jobs</code>, <code>engine.formats</code></td><td>Beat jobs, and per format: <code>seconds</code>, <code>words</code>, <code>seconds_per_scene</code>, <code>turn_every_s</code>, <code>structure</code> (the template, in order).</td></tr>
+<tr><td><code>engine.beat_jobs</code>, <code>engine.formats</code></td><td>Beat jobs, and per format (also <code>max_scenes_per_beat</code>, default 3; bible short 10): <code>seconds</code>, <code>words</code>, <code>seconds_per_scene</code>, <code>turn_every_s</code>, <code>structure</code> (the template, in order).</td></tr>
 <tr><td><code>visual.style_text</code>, <code>people_text</code>, <code>forbidden_text</code></td><td>The look, who the people are, and the era's materials said positively (distilled models ignore negatives).</td></tr>
 <tr><td><code>visual.era_text</code>, <code>default_era</code>, <code>era_by_book</code></td><td>Material culture per era; which era a story without <code>era</code> gets.</td></tr>
 <tr><td><code>visual.default_refs</code>, <code>era_refs</code>, <code>max_refs</code></td><td>Reference images (paths under <code>refs/&lt;channel&gt;/</code>) added to every scene / per era; at most <code>max_refs</code> (4) per scene.</td></tr>

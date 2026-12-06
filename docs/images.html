@@ -32,6 +32,29 @@
 <p>Images are most of what a viewer sees, so the pipeline puts as much design into them as into the
 narration: the drafting model plans each picture as a structured shot, the code composes the
 prompt, and per-model rules are checked before anything reaches the GPU.</p>
+<h2 id="storytelling">Pictures that tell the story<a class="anchor" href="#storytelling" aria-label="Link to this section">#</a></h2>
+<p>The test is the sound-off test: the stills alone must tell the story. Each is one frozen moment of action or
+reaction, never a portrait. The drafted shot has fields for it, composed in this order (image models weigh the
+start of a prompt most):</p>
+<p><strong>One action, one picture.</strong> The story engine's drafter lists the physical actions each line narrates
+(the scene's <code>actions</code>). A line may carry one: &quot;He grabbed the spear, | and threw it.&quot; is two scenes,
+the grab and then the throw, and each picture draws its scene's action. A scene listing two or more fails the checks and the
+draft is retried. Lines with no action get a reaction or detail shot. Hand-written scenes (no <code>actions</code> field)
+are not checked.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>What goes in it</th></tr></thead>
+<tbody>
+<tr><td><code>pose</code>, <code>subject</code>, <code>action</code></td><td>Body position caught mid-movement, who, and a verb with its object (&quot;doubled over, {HEROD_SILVER} driving both fists into his belly&quot;). &quot;standing&quot; alone is never a pose.</td></tr>
+<tr><td><code>face</code></td><td>The feeling as 2-3 physical cues: &quot;eyes squeezed shut, teeth bared, sweat on his brow&quot;, never a bare &quot;sad&quot;.</td></tr>
+<tr><td><code>gaze</code></td><td>What they look at - a person or thing in the picture. Never the camera (a draft that says so is retried).</td></tr>
+<tr><td><code>detail</code></td><td>Wear and objects that tell the story: dirt, sweat, torn clothes, iron cuffs on wrists, a dropped cup.</td></tr>
+<tr><td><code>camera</code> + <code>angle</code></td><td>Shot size (extreme wide ... extreme close-up, insert shot) and angle (low, high, dutch, over-the-shoulder, profile, from behind, ...). The size changes at every cut; a sudden turn gets a sharp cut to a close-up or dutch angle.</td></tr>
+<tr><td><code>setting</code>, <code>lighting</code></td><td>The place placeholder and the light, last.</td></tr>
+</tbody></table></div>
+<p>Reference portraits give only face, hair, skin tone and build: the instruction comes after the scene and tells
+the model not to copy the portrait's pose, expression, grey background or clean clothes. The background research
+is in <code>reports/Storytelling image prompts.md</code> (local, not committed).</p>
+<p>The video adds a colour grade over every picture (profile <code>&quot;grade&quot;</code>, see <a href="channels.html">channels</a>).</p>
 <h2 id="image-models">Image models<a class="anchor" href="#image-models" aria-label="Link to this section">#</a></h2>
 <p>Set per channel with <code>&quot;image_model&quot;</code> in <code>channels/&lt;name&gt;.json</code> (a story can override it).</p>
 <div class="table-wrap"><table>
