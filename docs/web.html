@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web interface · Story pipeline docs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Story pipeline <span>docs</span></a>
+    <button class="menu" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </header>
+  <div class="layout">
+    <nav id="sidebar" class="sidebar" aria-label="Documentation">
+      <ul>
+      <li><a href="index.html">Overview & setup</a></li>
+      <li><a href="making-an-episode.html">Making an episode</a></li>
+      <li><a href="web.html" aria-current="page">Web interface</a></li>
+      <li><a href="images.html">Images</a></li>
+      <li><a href="motion.html">Motion</a></li>
+      <li><a href="music.html">Music</a></li>
+      <li><a href="channels.html">Channel profiles</a></li>
+      <li><a href="troubleshooting.html">Troubleshooting</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
+      </ul>
+    </nav>
+    <main id="content">
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#start-it">Start it</a></li><li><a href="#stories">Stories</a></li><li><a href="#a-story">A story</a></li><li><a href="#deleting">Deleting</a></li><li><a href="#new-story">New story</a></li><li><a href="#portraits">Portraits</a></li><li><a href="#ideas-library-channels">Ideas, Library, Channels</a></li><li><a href="#jobs-and-progress">Jobs and progress</a></li><li><a href="#safety-rules">Safety rules</a></li><li><a href="#when-something-looks-wrong">When something looks wrong</a></li></ul></nav>
+      <article>
+<h1 id="web-interface">Web interface — <code>web.py</code><a class="anchor" href="#web-interface" aria-label="Link to this section">#</a></h1>
+<p>One local page that does everything the command-line scripts do: write and edit stories, render images, pick
+takes, approve portraits, narrate, assemble, and delete. Every button runs the same script you would type
+(<code>run_kaggle.py</code>, <code>voice.py</code>, <code>assemble.py</code>...), so the same checks and gates apply.
+It needs nothing beyond the Python standard library.</p>
+
+<h2 id="start-it">Start it<a class="anchor" href="#start-it" aria-label="Link to this section">#</a></h2>
+<pre><code class="language-bash">python web.py               # then open http://127.0.0.1:8765
+python web.py --port 9000   # if 8765 is taken
+</code></pre>
+<p>Leave the terminal open; <code>Ctrl+C</code> stops it. Jobs started from the page run as its children, so stopping
+<code>web.py</code> also ends them. <strong>After pulling or editing the code, restart <code>web.py</code></strong>, then
+reload the page: the server only reads its own code at start-up. The page's script and styles are re-checked on
+every reload, so no hard refresh is needed.</p>
+<p>The header has the pages (Stories, New story, Portraits, Ideas, Library, Channels, Jobs) and <strong>Theme</strong>
+(light / dark, remembered by the browser).</p>
+
+<h2 id="stories">Stories<a class="anchor" href="#stories" aria-label="Link to this section">#</a></h2>
+<p>A card per story in <code>scenes/</code>: the first scene's image, title, status (draft / approved), whether a video
+exists, whether it was written by the story engine, scene and word counts, and how many images are rendered.
+Filter by channel, status or text; sort by last edited or title (the filters are remembered).
+Hover a card for its <strong>Delete</strong> button (see <a href="#deleting">Deleting</a>).</p>
+
+<h2 id="a-story">A story<a class="anchor" href="#a-story" aria-label="Link to this section">#</a></h2>
+<p>Click a card. From top to bottom:</p>
+<ul>
+<li><strong>Header:</strong> status, id and channel; the title (click to edit); passage and brief; the
+<strong>playlist</strong> (changing it runs <code>playlists.py add</code>); the action buttons; the video with
+<strong>Download mp4</strong> and <strong>Delete video</strong>.</li>
+<li><strong>Action buttons:</strong>
+<ul>
+<li><strong>Approve…</strong> - only after <em>you</em> have read every scene against the source. Plain stories are
+validated first; engine stories (with <code>segments</code>) run <code>checks.py --approve</code>.
+<strong>Back to draft</strong> undoes it (the story then won't render until approved again).</li>
+<li><strong>▶ Make episode</strong> - <code>make_episode.py</code>: images, narration, video in one go. Approved only.</li>
+<li><strong>Render N missing / Render stale</strong> - <code>run_kaggle.py</code> for images that are missing or no
+longer match their prompt. Approved only.</li>
+<li><strong>Make portraits</strong> - <code>refs.py make</code> for this story's characters.</li>
+<li><strong>Run checks</strong> - engine stories only: <code>checks.py</code> without approving.</li>
+<li><strong>Delete…</strong> - a menu: all images &amp; takes, the video, or the whole story.</li>
+</ul></li>
+<li><strong>Problems</strong> (red: must be fixed before approving) and <strong>image warnings</strong> (yellow).</li>
+<li><strong>Narration &amp; video:</strong> <strong>1. Voice</strong> runs <code>voice.py</code> (tick <em>names ok</em> to
+let espeak guess names not in any <code>pronounce</code> map); <strong>2. Video</strong> runs <code>assemble.py</code>
+with <em>no music</em>, <em>flat</em> (no parallax) and <em>no effects</em> options. Each shows its progress.</li>
+<li><strong>YouTube description</strong> (when <code>assemble.py</code> has written one) and
+<strong>Characters &amp; places</strong>: edit a description here; every scene using it becomes stale and re-renders on
+the next run.</li>
+<li><strong>Scenes:</strong> each with its image (click to enlarge), its takes, narration, image prompt and audio.
+<strong>Re-render</strong> one scene, make <strong>3 takes</strong> of it, or <strong>Delete image</strong>. Click a
+take to make it the scene's image (its seed is saved, so re-renders reproduce it); right-click a take to enlarge it;
+hover a take for its <strong>×</strong> to delete it.</li>
+<li><strong>Raw JSON:</strong> every field of the story, for anything the form doesn't show (segments, quotes, effects).</li>
+</ul>
+<p>Edits show a <strong>Save / Discard</strong> bar at the bottom. Buttons that run jobs refuse while there are unsaved
+edits, and leaving the page asks first. If a scene has <code>segments</code>, its narration must equal them joined:
+edit both in the raw JSON.</p>
+
+<h2 id="deleting">Deleting<a class="anchor" href="#deleting" aria-label="Link to this section">#</a></h2>
+<table>
+<thead><tr><th>Button</th><th>Where</th><th>Removes</th></tr></thead>
+<tbody>
+<tr><td><strong>Delete</strong> (on hover)</td><td>story card</td><td>the whole story, as below</td></tr>
+<tr><td><strong>Delete… → Whole story</strong></td><td>story header</td><td><code>scenes/&lt;id&gt;.json</code>, all of
+<code>images/&lt;id&gt;/</code> (images, takes, narration, video), its <code>prompts/&lt;id&gt;.*</code> and its
+<code>images/manifest.json</code> entries. For an engine story it asks separately whether to delete the research notes
+in <code>stories/&lt;series&gt;/&lt;name&gt;/</code> too.</td></tr>
+<tr><td><strong>Delete… → All images &amp; takes</strong></td><td>story header</td><td>every <code>scene_XX.png</code>,
+<code>takes/</code>, <code>depth/</code>, <code>masks/</code> and the manifest entries. Narration and the story stay.</td></tr>
+<tr><td><strong>Delete… → Video</strong> / <strong>Delete video</strong></td><td>header / under the video</td><td>the
+mp4 and its <code>.work/</code> clips.</td></tr>
+<tr><td><strong>Delete image</strong></td><td>a scene</td><td>that scene's image, its depth maps and masks. It renders
+again on the next run; its takes stay.</td></tr>
+<tr><td><strong>×</strong> (on hover)</td><td>a take</td><td>that one take.</td></tr>
+</tbody>
+</table>
+<p>Each delete asks first, and is refused while a job (from the page or a terminal) is working on that story.
+Nothing is erased at once: the files move to <code>.trash/&lt;time&gt;_&lt;id&gt;/</code> with their folders kept, so
+<strong>to undo, move them back</strong> to the same place (removed manifest entries are saved there as
+<code>manifest_entries.json</code>). Trash older than <strong>7 days</strong> is erased for good, checked when
+<code>web.py</code> starts and every hour; change <code>TRASH_DAYS</code> in <code>web.py</code> for longer or shorter.
+<code>.trash/</code> is gitignored.</p>
+
+<h2 id="new-story">New story<a class="anchor" href="#new-story" aria-label="Link to this section">#</a></h2>
+<p>Three tabs (the last one used is remembered):</p>
+<ul>
+<li><strong>Copy-paste chat (any LLM)</strong> - free, with any chat model. Fill channel, brief and optional passage,
+id, <em>continue from</em> (for a series) and scene count, then <strong>Write prompt</strong>
+(<code>chat_draft.py prompt</code>). <strong>Copy</strong> or <strong>Download</strong> it into ChatGPT, Claude.ai or
+Gemini, paste the whole JSON reply back and <strong>Import reply</strong>. If the reply has problems, the page shows a
+fix message to send in the <em>same</em> chat; repeat until it imports. <em>Earlier prompts</em> reopens past ones
+(✓ = saved as a story).</li>
+<li><strong>Draft with API</strong> - <code>script.py</code> with the same fields plus a provider (default from
+<code>LLM_PROVIDER</code>; claude is paid) and <em>skip the picture critic</em>. Opens the story when done.</li>
+<li><strong>Story engine</strong> - the research → beats → script steps for a target like <code>joseph/part3</code>:
+<strong>1. init</strong> (channel, passage, title, or an idea number from <code>ideas/&lt;channel&gt;.md</code>, format),
+then research, beats and <strong>write</strong>, with <code>--force</code>, <code>--redo-beats</code> and
+<code>--no-critic</code>. Read <code>research.md</code> and <code>beats.json</code> in
+<code>stories/&lt;series&gt;/&lt;ep&gt;/</code> between steps. See <a href="making-an-episode.html#story-engine">the story engine</a>.</li>
+</ul>
+<p>A new story is always a <strong>draft</strong>: read it against the source, then approve it on its page.</p>
+
+<h2 id="portraits">Portraits<a class="anchor" href="#portraits" aria-label="Link to this section">#</a></h2>
+<p>One approved portrait per character keeps faces and clothes the same across scenes and episodes. Portraits belong
+to the channel: the same name in another story reuses the face. Pick the channel, then a story, and
+<strong>Make missing portraits</strong> (3 takes each). <em>Waiting for your choice</em> shows the takes:
+<strong>Approve</strong> one (<code>refs.py pick</code>). <em>Approved</em> shows the chosen portraits;
+<strong>Redo</strong> makes 3 new takes of one, and <strong>Use instead</strong> on a newer take replaces it.
+See <a href="images.html">images</a>.</p>
+
+<h2 id="ideas-library-channels">Ideas, Library, Channels<a class="anchor" href="#ideas-library-channels" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Ideas</strong> - the table in <code>ideas/&lt;channel&gt;.md</code>. <strong>Generate</strong> runs
+<code>ideas.py</code> (optionally for one angle type, e.g. <code>myth_bust</code>). <strong>Start</strong> on a row asks
+for a target and runs the engine's <code>init</code> from that idea.</li>
+<li><strong>Library</strong> - search the source library (<code>library.py search</code>); <strong>Rebuild index</strong>
+after editing <code>library/notes/</code>; list music tracks; list playlists.</li>
+<li><strong>Channels</strong> - edit a profile in <code>channels/</code> as JSON. It must stay valid JSON, and changing
+<code>style</code> or <code>negative</code> (the channel's look) asks first. See <a href="channels.html">channel profiles</a>.
+Profiles are gitignored, so keep your own copy.</li>
+</ul>
+
+<h2 id="jobs-and-progress">Jobs and progress<a class="anchor" href="#jobs-and-progress" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Everything running shows as a bar under the header on every page: images saved, scenes narrated, clips made, then
+the final encode, with the time elapsed and, where there is a real count, the time left.</li>
+<li>Scripts started from a terminal in this folder show too (found by process; their progress is read from the files they
+write).</li>
+<li>A job's output streams into the panel at the bottom right (<strong>Log</strong> opens it).
+<strong>Stop</strong> ends the job and its children (voice, assemble, ffmpeg); a stopped assemble leaves the old mp4.</li>
+<li>The <strong>Jobs</strong> page lists every job started since <code>web.py</code> started; click one for its output.
+The list is in memory only and empties when <code>web.py</code> restarts.</li>
+<li>While a story has a job running, its heavy buttons are disabled and deleting it is refused.</li>
+</ul>
+
+<h2 id="safety-rules">Safety rules<a class="anchor" href="#safety-rules" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>It listens on <code>127.0.0.1</code> only and has no login. Don't expose it to a network.</li>
+<li>Changes from other web sites are refused (the request must come from the panel's own page).</li>
+<li>Only a fixed list of commands can run; story ids, names and seeds are checked before they reach a script.</li>
+<li>It shows files from <code>images/</code>, <code>refs/</code> and <code>music/</code> only.</li>
+<li>Saving can't set <code>approved</code>: only the Approve button can, and it runs the checks.</li>
+<li>Saving refuses if the file changed on disk since the page loaded (a job or another tab wrote it): reload and redo
+the edit.</li>
+</ul>
+
+<h2 id="when-something-looks-wrong">When something looks wrong<a class="anchor" href="#when-something-looks-wrong" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A button or change you expect isn't there</strong> - restart <code>web.py</code>, then reload the page.</li>
+<li><strong>"Address already in use"</strong> - another <code>web.py</code> is running; use it, stop it, or start with
+<code>--port 9000</code>.</li>
+<li><strong>Render / Make episode greyed out</strong> - approve the story first. <strong>Assemble</strong> is greyed out
+until every scene has an image.</li>
+<li><strong>"channel 'x' has no profile in channels/"</strong> - <code>channels/x.json</code> is missing. Profiles aren't
+in git; restore your copy (start from <code>channels/example.json</code> if you have none).</li>
+<li><strong>"a job is running on this story"</strong> when deleting - wait for it or Stop it (Jobs page); a run from a
+terminal must be stopped there.</li>
+<li><strong>"the file changed on disk"</strong> on save - reload, then redo the edit.</li>
+<li><strong>A job failed</strong> - open its log (Jobs page): it's the same message the script prints in a terminal,
+so <a href="troubleshooting.html">troubleshooting</a> applies.</li>
+</ul>
+
+      </article>
+    </main>
+  </div>
+  <script>
+    const b = document.querySelector('.menu'), s = document.getElementById('sidebar');
+    b.addEventListener('click', () => { const o = s.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
+  </script>
+</body>
+</html>
