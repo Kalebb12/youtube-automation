@@ -547,12 +547,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith(("text", "application/json")) else ""))
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store" if ctype == "application/json" else "max-age=3600")
+        self.send_header("Cache-Control", "no-store" if ctype == "application/json" else "no-cache")
         self.end_headers()
         self.wfile.write(data)
 
     def err(self, code, msg):
         self.send(code, {"error": msg})
+
+    def handle(self):
+        # The browser hangs up mid-reply all the time (seeking or leaving a video, reloading): not an error.
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -590,7 +597,12 @@ class Handler(BaseHTTPRequestHandler):
         path, q = unquote(u.path), parse_qs(u.query)
         try:
             if path in ("/", "/index.html"):
-                return self.send_file(os.path.join(WEB_DIR, "index.html"), "no-cache")
+                # the script and styles get a ?v=<mtime> URL, so a browser never runs an old cached copy
+                html = open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8").read()
+                for name in ("app.js", "style.css"):
+                    v = int(os.path.getmtime(os.path.join(WEB_DIR, name)))
+                    html = html.replace(f'"/web/{name}"', f'"/web/{name}?v={v}"')
+                return self.send(200, html, "text/html")
             if path.startswith("/web/"):
                 full = os.path.realpath(os.path.join(WEB_DIR, path[5:]))
                 if full.startswith(os.path.realpath(WEB_DIR) + os.sep) and os.path.isfile(full):
