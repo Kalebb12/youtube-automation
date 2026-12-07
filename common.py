@@ -408,7 +408,7 @@ def validate_story(story, source_text=None):
     if mo is not None:
         known = {"parallax": bool, "strength": (int, float), "zoom": (int, float), "transition": str,
                  "transition_s": (int, float), "fade_in": (int, float), "fade_out": (int, float),
-                 "effects": bool}
+                 "effects": bool, "dust": (int, float)}
         if not isinstance(mo, dict):
             errs.append("'motion' must be an object")
         else:
@@ -422,6 +422,14 @@ def validate_story(story, source_text=None):
             errs.append(f"scene {sc.get('id')}: 'move' must be zoom_in, zoom_out, pan_left or pan_right")
         if isinstance(sc, dict) and "effects" in sc:
             errs += effect_problems(sc)
+        if isinstance(sc, dict) and sc.get("same_image_as") is not None and \
+                sc["same_image_as"] not in [x.get("id") for x in story["scenes"] if x is not sc]:
+            errs.append(f"scene {sc.get('id')}: same_image_as {sc['same_image_as']} isn't another scene's id")
+        for h in (sc.get("hits") or []) if isinstance(sc, dict) else []:
+            if not isinstance(h, dict) or h.get("type") not in ("shake", "flare"):
+                errs.append(f"scene {sc.get('id')}: each hit is {{\"type\": \"shake\" or \"flare\", \"word\" or \"at\"}}")
+            elif h.get("word") and _norm(h["word"]) not in _norm(sc.get("narration", "")).split():
+                errs.append(f"scene {sc.get('id')}: hit word '{h['word']}' isn't spoken in the scene")
     m = story.get("music")
     if m is not None:
         if not isinstance(m, dict):

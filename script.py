@@ -152,10 +152,15 @@ def compose_prompt(shot, model="sdxl"):
     if model == "sdxl":
         parts = [who, face, shot.get("setting"), cam, shot.get("lighting")]
         return ", ".join(clean(p) for p in parts if clean(p))
+    # FLUX.2 / Agnes: the camera leads ("Extreme close-up insert shot: a man's left hand..."). Told the framing
+    # first, the model composes a film shot; told it after the person, it draws a person standing and posing
+    # (hidden_ehud, 2026-12-07: camera-first prompts gave inserts, silhouettes and real action).
     first = ", ".join(p for p in (who, face) if p)
     if gaze:
         first += f", looking {gaze}" if not re.match(r"(looking|staring|glaring|gazing|eyes)\b", gaze) else f", {gaze}"
-    parts = [first, detail, cam, ", ".join(p for p in (clean(shot.get("setting")), clean(shot.get("lighting"))) if p)]
+    if cam:
+        first = f"{cam}: {first}" if first else cam
+    parts = [first, detail, ", ".join(p for p in (clean(shot.get("setting")), clean(shot.get("lighting"))) if p)]
     return ". ".join(p[:1].upper() + p[1:] for p in parts if p)
 
 

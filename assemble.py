@@ -10,7 +10,8 @@ out to black. Subtitles are timed from the narration and burned in, with names a
 (captions.keywords). On-screen layers (profile "overlays"): a title card over the opening (story
 "title_card": two lines), a name tag the first time a character is seen and named (story "labels" or the
 character's name), a verse tag on scenes that quote scripture, a big faded emphasis word (scene "emphasis")
-and an optional corner logo. Format comes from the
+and an optional corner logo. A scene's "hits" add a camera shake or a light flare on one spoken word
+(see motion.py), and motion "dust" floats faint dust over the whole video. Format comes from the
 channel profile (story "format" overrides). Background music comes from music/<channel>/
 (see music.py for tracks, moods, volume, ducking, previews).
 
@@ -143,6 +144,22 @@ def load_timings(story_dir, scene):
         return None
     words = json.load(open(p)).get("words") or []
     return words if [w["w"] for w in words] == scene["narration"].split() else None
+
+
+def scene_hits(scene, timings, lead_in):
+    """The scene's "hits" (shake / flare) as {"type", "t" (clip seconds), "k", "x", "y"}: "word" lands it on
+    the first spoken word that matches (needs voice.py's word times), else "at" seconds into the speech."""
+    out = []
+    for h in scene.get("hits") or []:
+        if h.get("type") not in ("shake", "flare"):
+            continue
+        at = float(h.get("at", 0.0))
+        if h.get("word") and timings:
+            hit = next((x for x in timings if _bare(x["w"]) == _bare(h["word"])), None)
+            if hit:
+                at = float(hit["s"])
+        out.append({**h, "t": lead_in + at, "k": float(h.get("strength", 1.0))})
+    return out
 
 
 def captions(text, start, length, words_per, keys=None):
@@ -305,6 +322,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
 
     # 1. one silent moving clip per scene; all but the last run T longer to overlap the crossfade
     clips = []
+    dust = motion.Dust(w, h, float(mov["dust"])) if mov.get("dust") else None
     for i, (s, length) in enumerate(zip(scenes, lengths)):
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
         depth = None
@@ -314,7 +332,9 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         fx = motion.effect_masks(img, s.get("effects"), os.path.join(story_dir, "masks"), s["id"]) \
             if mov["effects"] else []
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
-        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, fx)
+        hits = scene_hits(s, load_timings(story_dir, s), LEAD_IN) if mov["effects"] else []
+        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, fx,
+                           hits=hits, t0=starts[i], dust=dust)
         clips.append(clip)
         print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(t for t, _, _ in fx)}" if fx else ""),
               flush=True)
@@ -372,8 +392,10 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         last = f"[x{i}]"
     fo = min(float(mov["fade_out"]), total / 3)
     grade = grade_filter(story, channel)
-    graph.append(f"{last}settb=AVTB,fps={FPS}," + (grade + "," if grade else "") + f"fade=t=in:st=0:d={float(mov['fade_in']):.2f},"
-                 f"fade=t=out:st={total - fo:.3f}:d={fo:.2f},subtitles='{ass}'" + ("[vs]" if (logo := logo_path(story, channel))
+    fades = ((f"fade=t=in:st=0:d={float(mov['fade_in']):.2f}," if float(mov["fade_in"]) > 0 else "")   # 0 = open hard
+             + (f"fade=t=out:st={total - fo:.3f}:d={fo:.2f}," if fo > 0 else ""))                    # 0 = loop cleanly
+    graph.append(f"{last}settb=AVTB,fps={FPS}," + (grade + "," if grade else "") + fades +
+                 f"subtitles='{ass}'" + ("[vs]" if (logo := logo_path(story, channel))
                                                                                   else ",format=yuv420p[v]"))
     if track:
         inputs, chain = bgm.mix_args(mix, track, total, f"[{vi}:a]", vi + 1)

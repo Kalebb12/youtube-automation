@@ -27,6 +27,7 @@ Settings (channel profile "motion" < story "motion"; a scene may set "move"):
     fade_in       fade from black at the start (s)
     fade_out      fade to black at the end (s)
     effects       true/false  scene effects on
+    dust          0 = off, 1 = faint floating dust over the whole video (0.5 fainter, 2 stronger)
 """
 import json, os, re, subprocess, sys, urllib.request
 import numpy as np
@@ -40,7 +41,7 @@ SEG_URL = "https://huggingface.co/Xenova/clipseg-rd64-refined/resolve/main/"   #
 SEG_SIZE = 352
 SEG_FOUND = 0.3        # peak probability below this = target not in the picture (effect skipped)
 DEFAULTS = {"parallax": True, "strength": 1.0, "zoom": 0.08, "transition": "fade",
-            "transition_s": 0.7, "fade_in": 0.6, "fade_out": 1.2, "effects": True}
+            "transition_s": 0.7, "fade_in": 0.6, "fade_out": 1.2, "effects": True, "dust": 0}
 KEYS = tuple(DEFAULTS)
 MOVES = ("zoom_in", "pan_right", "zoom_out", "pan_left")      # default cycle
 MARGIN = 0.14          # extra canvas around the frame so moves/parallax never show an edge
@@ -257,14 +258,121 @@ EFFECT_FNS = {"sway": _sway, "wave": _wave, "water": _water, "fire": _fire, "smo
               "drift": _drift, "glow": _glow}
 
 
+# ---------- Hits and dust (screen-space accents, not tied to the picture) ----------
+# A scene's "hits": [{"type": "shake" | "flare", "word": "drove" | "at": 0.4, "strength": 1.0,
+#                     "x": 0.5, "y": 0.3 (flare centre, fractions of the frame)}]
+# - shake: a sharp camera jolt that dies away in ~0.4 s (an impact, a door slamming);
+# - flare: a warm burst of light that blooms in ~0.1 s and fades over ~0.7 s (a reveal, a horn blast).
+# Use them on the few beats that are real hits; on every scene they stop meaning anything.
+# The "dust" motion setting floats faint motes of dust over the whole video, in screen space, timed on the
+# video's own clock so the motes carry on unbroken through crossfades.
+SHAKE_PX = 26          # peak jolt at strength 1.0, output px at 1080 wide
+SHAKE_DECAY = 0.12     # seconds for the jolt to fall to 1/e
+FLARE_RISE, FLARE_FALL = 0.08, 0.55
+
+
+def _shake(t, hits, unit):
+    """(dx, dy, zoom kick) of the camera at clip time t."""
+    dx = dy = kick = 0.0
+    for h in hits:
+        if h["type"] != "shake" or t < h["t"]:
+            continue
+        u = t - h["t"]
+        env = float(np.exp(-u / SHAKE_DECAY)) * h["k"]
+        if env < 0.01:
+            continue
+        a = SHAKE_PX * unit * env
+        dx += a * (np.sin(u * 83.0) + 0.5 * np.sin(u * 131.0 + 1.3))
+        dy += a * (np.cos(u * 71.0 + 0.7) + 0.5 * np.sin(u * 113.0))
+        kick += 0.025 * env
+    return float(dx), float(dy), float(kick)
+
+
+def _flare_layer(w, h):
+    """A warm radial glow plus a horizontal streak, centred, at 2x the frame so it can be moved."""
+    ys, xs = np.mgrid[-h:h, -w:w].astype(np.float32)
+    r = np.sqrt(xs ** 2 + ys ** 2) / w
+    glow = np.exp(-(r / 0.35) ** 2) * 0.9 + np.exp(-(r / 0.08) ** 2) * 0.8
+    streak = np.exp(-(ys / (h * 0.006)) ** 2) * np.exp(-(np.abs(xs) / (w * 0.7)) ** 1.5) * 0.6
+    a = np.clip(glow + streak, 0, 1.6)
+    warm = np.array([0.55, 0.85, 1.0], np.float32)        # BGR: amber-white
+    return a[..., None] * warm
+
+
+def _flare(frame, t, hits, layer):
+    h, w = frame.shape[:2]
+    out = None
+    for hit in hits:
+        if hit["type"] != "flare" or t < hit["t"] - FLARE_RISE:
+            continue
+        u = t - hit["t"]
+        env = (1 + u / FLARE_RISE) if u < 0 else float(np.exp(-u / FLARE_FALL))
+        env *= hit["k"]
+        if env < 0.01:
+            continue
+        cx, cy = int(w * hit.get("x", 0.5)), int(h * hit.get("y", 0.35))
+        crop = layer[h - cy:2 * h - cy, w - cx:2 * w - cx]
+        out = frame.astype(np.float32) if out is None else out
+        out += crop * (255 * env)
+        out *= 1 + 0.12 * env                                     # the whole frame lifts with the burst
+    return frame if out is None else np.clip(out, 0, 255).astype(np.uint8)
+
+
+class Dust:
+    """Faint floating motes, positions a function of the video's absolute time (seamless across clips)."""
+    N = 64
+
+    def __init__(self, w, h, strength=1.0):
+        rng = np.random.default_rng(7)
+        self.w, self.h, self.k = w, h, float(strength)
+        self.x0 = rng.uniform(0, 1, self.N)
+        self.y0 = rng.uniform(0, 1, self.N)
+        self.vx = rng.uniform(-0.006, 0.010, self.N)         # frames-widths per second: slow drift
+        self.vy = rng.uniform(-0.012, -0.002, self.N)         # gently rising
+        self.ph = rng.uniform(0, 6.28, self.N)
+        self.size = np.where(rng.uniform(0, 1, self.N) < 0.15, rng.uniform(7, 13, self.N),
+                             rng.uniform(2.0, 4.2, self.N)) * w / 1080
+        self.alpha = np.where(self.size > 6 * w / 1080, rng.uniform(0.08, 0.16, self.N),
+                              rng.uniform(0.30, 0.60, self.N))
+        self.sprites = {}
+
+    def _sprite(self, r):
+        key = round(r * 2) / 2
+        if key not in self.sprites:
+            n = int(key * 3) + 2
+            ys, xs = np.mgrid[-n:n + 1, -n:n + 1].astype(np.float32)
+            self.sprites[key] = np.exp(-(xs ** 2 + ys ** 2) / (2 * (key * 0.6) ** 2))
+        return self.sprites[key]
+
+    def apply(self, frame, t):
+        out = frame.astype(np.float32)
+        h, w = self.h, self.w
+        col = np.array([200, 225, 245], np.float32)           # BGR: warm pale dust catching light
+        for i in range(self.N):
+            x = ((self.x0[i] + self.vx[i] * t + 0.01 * np.sin(t * 0.7 + self.ph[i])) % 1.0) * w
+            y = ((self.y0[i] + self.vy[i] * t) % 1.0) * h
+            tw = 0.75 + 0.25 * np.sin(t * 1.9 + self.ph[i] * 3)    # a slow twinkle
+            s = self._sprite(self.size[i])
+            n = s.shape[0] // 2
+            xi, yi = int(x), int(y)
+            x0, x1, y0, y1 = max(0, xi - n), min(w, xi + n + 1), max(0, yi - n), min(h, yi + n + 1)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            a = s[y0 - yi + n:y1 - yi + n, x0 - xi + n:x1 - xi + n] * (self.alpha[i] * tw * self.k)
+            region = out[y0:y1, x0:x1]
+            region += (col - region) * a[..., None]
+        return np.clip(out, 0, 255).astype(np.uint8)
+
+
 # ---------- Rendering ----------
 def _ease(t):
     return t * t * (3 - 2 * t)          # smoothstep: starts and ends gently
 
 
-def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, effects=()):
+def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, effects=(), hits=(), t0=0.0, dust=None):
     """Write a silent clip of `seconds` with an eased camera move + depth parallax, plus any
-    `effects` from effect_masks() moving inside their masks."""
+    `effects` from effect_masks() moving inside their masks, `hits` ({"type", "t", "k"}: shakes and
+    flares at clip time t) and `dust` (a Dust, drawn at video time t0 + clip time)."""
     import cv2
     src = cv2.imread(img_path)
     # cover the output frame plus a margin, keeping aspect
@@ -289,6 +397,7 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, e
     xs -= w / 2
     ys -= h / 2
 
+    flare_layer = _flare_layer(w, h) if any(x["type"] == "flare" for x in hits) else None
     frames = max(1, round(seconds * fps))
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
@@ -305,9 +414,11 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, e
                 z, cx, drift = 1.04, pan * (p - 0.5) * 2, (p - 0.5) * 2
             else:  # pan_left
                 z, cx, drift = 1.04, pan * (0.5 - p) * 2, (0.5 - p) * 2
+            sx, sy, kick = _shake(f / fps, hits, unit) if hits else (0.0, 0.0, 0.0)
+            z += kick
             # where each output pixel comes from in the base image, before parallax
-            mx = xs / z + bw / 2 + cx
-            my = ys / z + bh / 2
+            mx = xs / z + bw / 2 + cx + sx
+            my = ys / z + bh / 2 + sy
             # parallax: shift by local depth (sampled at the pre-parallax position), opposite to the camera
             d = cv2.remap(dep, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
             shift = par * drift
@@ -342,6 +453,10 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, e
                 # outside the targets the picture is exactly the plain frame: nothing around them moves
                 a = inside[..., None]
                 frame = (frame * a + plain * (1 - a)).astype(np.uint8)
+            if flare_layer is not None:
+                frame = _flare(frame, f / fps, hits, flare_layer)
+            if dust is not None:
+                frame = dust.apply(frame, t0 + f / fps)
             proc.stdin.write(frame.tobytes())
         proc.stdin.close()
     except BrokenPipeError:

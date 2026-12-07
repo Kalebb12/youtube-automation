@@ -11,7 +11,7 @@ What is checked (every list and number comes from the channel profile's "engine"
   - every segment's tier is one the profile defines, scripture segments carry a "ref", tiers that
     need a source carry a "cite" that is also listed in "sources_used";
   - tiers with an "attribution" list (tradition) say where it comes from in the segment itself;
-  - the drama tier never puts words in God's mouth (divine name + a speech verb, or quotation marks);
+  - the drama and teaching tiers never put words in God's mouth (divine name + a speech verb, or quotation marks);
   - image prompts never show God's or Jesus's face (a hidden-face phrase is required, face words banned);
   - no kid-style terms (narration, prompts), no studio or artist/style names (prompts, characters, places);
   - every {NAME} in a prompt exists in characters/places; era names exist in the profile's visual block;
@@ -54,8 +54,9 @@ def _names_re(names, case_sensitive=True):
 
 
 def word_budget(story, channel):
+    """(format, [min, max] words): the story's own "words" wins over the format's (a tighter cut)."""
     fmt = story.get("format", channel.get("format", "short"))
-    return fmt, (channel.get("engine", {}).get("formats", {}).get(fmt) or {}).get("words")
+    return fmt, story.get("words") or (channel.get("engine", {}).get("formats", {}).get(fmt) or {}).get("words")
 
 
 def fmt_seconds(story, channel):
@@ -126,9 +127,9 @@ def run(story, channel, passage_text=None):
             if rule.get("attribution") and not said_so and not carried:
                 errs.append(f"{at}: must say where it comes from (or follow straight on from a {tier} segment that does) "
                             f"(e.g. \"{rule['attribution'][0]} ...\"): \"{text[:70]}\"")
-            if tier == "drama" and divine:
+            if tier in ("drama", "teaching") and divine:      # colour and lessons never speak for God
                 if QUOTED.search(text):
-                    errs.append(f"{at}: drama can't contain quoted speech")
+                    errs.append(f"{at}: {tier} can't contain quoted speech")
                 for m in divine.finditer(text):
                     near = text[max(0, m.start() - 40):m.end() + 40].lower()
                     if any(re.search(rf"(?<!\w){v}(?!\w)", near) for v in verbs):

@@ -42,6 +42,9 @@ def choose(story, scene, seed):
     # stale-image check in voice.py/assemble.py agrees the image matches the story).
     set_seed(os.path.join(SCENES_DIR, f"{story}.json"), scene, seed)
     set_seed(os.path.join(IMAGES_DIR, story, "story.json"), scene, seed)
+    for s in json.load(open(os.path.join(SCENES_DIR, f"{story}.json")))["scenes"]:     # a loop ending follows it
+        if s.get("same_image_as") == scene:
+            shutil.copy(src, os.path.join(IMAGES_DIR, story, f"scene_{s['id']:02d}.png"))
 
 
 def main():

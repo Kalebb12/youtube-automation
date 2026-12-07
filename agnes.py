@@ -236,6 +236,16 @@ def render_story(sid, key, only=None, takes=1):
     for s in story["scenes"]:
         if s["id"] not in todo:
             continue
+        if s.get("same_image_as"):           # a loop ending: the last scene shows scene 1's picture again
+            src = os.path.join(out_dir, f"scene_{int(s['same_image_as']):02d}.png")
+            if os.path.exists(src):
+                import shutil
+                shutil.copy(src, os.path.join(out_dir, f"scene_{s['id']:02d}.png"))
+                done.append(s["id"])
+                record(sid, story, set(done), [{"id": s["id"], "file": f"scene_{s['id']:02d}.png",
+                                                "backend": "copy", "same_image_as": s["same_image_as"]}])
+                print(f"  scene_{s['id']:02d}.png = scene {s['same_image_as']}'s picture (loop)", flush=True)
+                continue
         seed = s.get("seed", BASE_SEED + s["id"])
         prompt = f"{filled_prompt(s, story)}. {style}."
         names = scene_refs(story, channel, s) if refs_on else []

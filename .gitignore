@@ -34,6 +34,7 @@ library/library.db.tmp
 # A new clone starts from channels/example.json (copy it to channels/<your-channel>.json) and .env.example.
 channels/*.json
 !channels/example.json
+channels/backups/
 scenes/
 stories/
 ideas/

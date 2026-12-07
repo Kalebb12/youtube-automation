@@ -29,7 +29,7 @@ the same request goes down the free chain gemini -> agnes -> groq (those with a 
 import json, os, re, sys, time
 import script as v1
 import checks
-from common import (NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
+from common import (_norm, NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
                     playlist_of, story_cta, image_problems, load_channel,
                     pronounce_problems, ref_base, ref_info,
                     validate_story)
@@ -529,7 +529,11 @@ def script_schema(eng, channel):
                         "('Herod seizes Peter'); [] for a line with none (a reaction, a place, a thought). "
                         "More than one = split the line into more scenes. The shot's action draws actions[0]."},
             "shot": shot, "refs": {"type": "array", "items": {"type": "string"}}, "quote": quote,
-            "emphasis": {"type": "string", "description": "optional: one word of this scene's narration, shown huge"}},
+            "emphasis": {"type": "string", "description": "optional: one word of this scene's narration, shown huge"},
+            "hit": {"type": "object", "description": "optional, 3-6 scenes per story: a camera shake or light flare on one spoken word",
+                    "properties": {"type": {"type": "string", "enum": ["shake", "flare"]},
+                                   "word": {"type": "string", "description": "one word of this scene's narration"}},
+                    "required": ["type", "word"]}},
             "required": ["beat", "segments", "actions", "shot", "refs"]}},
         "open_loops": {"type": "array", "items": {"type": "object", "properties": {
             "question": {"type": "string"},
@@ -600,6 +604,9 @@ QUOTES: {quote_rule}
   daughter", "Machaerus"). Never for {hidden}.
 - emphasis (per scene, optional): ONE word from that scene's narration shown huge behind the captions. Give it to
   4-8 scenes - the lines that carry the story's weight ("afraid", "oath", "silence") - and leave it out everywhere else.
+- hit (per scene, optional): give it to 3-6 scenes in the whole story, only the real hits - "shake" on the
+  impact word of a blow, a fall, a door slamming or a death ("drove", "locked", "dead"); "flare" on a burst of light
+  (a reveal, a horn blast, walking out into the sun). Never on a quiet line; never two in a row.
 - Each scene: narration split into segments, each tagged with its tier ({'/'.join(eng['tiers'])}) and
   'ref' (scripture: the verse) or 'cite' (history/tradition: the exact source from the research notes). Read in
   order the segments ARE the narration. A tradition segment says its source out loud ("According to ...").
@@ -731,6 +738,12 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
         emph = " ".join(str(sc.get("emphasis") or "").split())
         if emph:
             scene["emphasis"] = emph
+        hit = sc.get("hit") or {}
+        word = " ".join(str(hit.get("word") or "").split())
+        if hit.get("type") in ("shake", "flare") and word and \
+                _norm(word) in _norm(scene.get("narration", "")).split():
+            scene["hits"] = [{"type": "shake", "word": word, "strength": 0.8} if hit["type"] == "shake" else
+                             {"type": "flare", "word": word, "x": 0.5, "y": 0.12, "strength": 0.9}]
         acts = [" ".join(str(a).split()) for a in sc.get("actions") or [] if str(a).strip()]
         if acts or "actions" in sc:
             scene["actions"] = acts
@@ -767,7 +780,18 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
         base = ref_base(name, story["characters"])
         chars[name] = {"desc": val, "refs": [f"{base}.png"] if ref_info(channel["name"], base) else []}
     story["characters"] = chars
+    loop_to_start(story, channel)
     return story
+
+
+def loop_to_start(story, channel):
+    """Channel "loop": true - the last scene shows scene 1's picture (same_image_as), so the video's last frame
+    is its first and a replay runs on without a seam (the closing line should lead back into the opening one)."""
+    sc = story.get("scenes") or []
+    if channel.get("loop") and len(sc) > 2:
+        sc[-1]["image_prompt"] = sc[0].get("image_prompt", "")
+        sc[-1]["same_image_as"] = sc[0]["id"]
+        sc[-1].pop("effects", None)
 
 
 SCRIPTURE_CRITIC = """You check a narrated script before it is recorded. Every segment is labelled with a SOURCE TIER:
