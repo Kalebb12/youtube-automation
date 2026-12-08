@@ -530,7 +530,6 @@ def script_schema(eng, channel):
                         "('Herod seizes Peter'); [] for a line with none (a reaction, a place, a thought). "
                         "More than one = split the line into more scenes. The shot's action draws actions[0]."},
             "shot": shot, "refs": {"type": "array", "items": {"type": "string"}}, "quote": quote,
-            "emphasis": {"type": "string", "description": "optional: one word of this scene's narration, shown huge"},
             "hit": {"type": "object", "description": "optional, 3-6 scenes per story: a camera shake or light flare on one spoken word",
                     "properties": {"type": {"type": "string", "enum": ["shake", "flare"]},
                                    "word": {"type": "string", "description": "one word of this scene's narration"}},
@@ -610,8 +609,6 @@ QUOTES: {quote_rule}
 - labels: an on-screen name tag for each main person (and a place worth naming) the first time they are seen -
   name = the CHARACTER/LOCATION key, label = how a viewer knows them, 1-4 words ("Herod Antipas", "Herodias's
   daughter", "Machaerus"). Never for {hidden}.
-- emphasis (per scene, optional): ONE word from that scene's narration shown huge behind the captions. Give it to
-  4-8 scenes - the lines that carry the story's weight ("afraid", "oath", "silence") - and leave it out everywhere else.
 - hit (per scene, optional): give it to 3-6 scenes in the whole story, only the real hits - "shake" on the
   impact word of a blow, a fall, a door slamming or a death ("drove", "locked", "dead"); "flare" on a burst of light
   (a reveal, a horn blast, walking out into the sun). Never on a quiet line; never two in a row.
@@ -664,18 +661,13 @@ def registry(channel, previous, sid):
 
 
 def overlay_problems(story):
-    """The on-screen extras (assemble.py overlays): short title lines, emphasis words from the narration."""
+    """The on-screen extras (assemble.py overlays): short title lines."""
     errs = []
     for i, line in enumerate(story.get("title_card") or [], 1):
         if len(line.split()) > 7:
             errs.append(f"title_card line {i} has {len(line.split())} words - 3-6 words fit on screen")
     if story.get("title_card") is not None and len(story["title_card"]) != 2:
         errs.append("title_card must be exactly 2 lines")
-    for sc in story["scenes"]:
-        e = sc.get("emphasis")
-        if e and (len(e.split()) > 1 or e.lower().strip(".,!?") not in
-                  [w.lower().strip(".,!?;:\"“”’'") for w in sc["narration"].split()]):
-            errs.append(f"scene {sc['id']}: emphasis \"{e}\" must be ONE word from that scene's narration")
     return errs
 
 
@@ -749,9 +741,6 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
             scene["beat"] = sc["beat"]
         if sc.get("era") in eras and sc.get("era") != story.get("era"):
             scene["era"] = sc["era"]
-        emph = " ".join(str(sc.get("emphasis") or "").split())
-        if emph:
-            scene["emphasis"] = emph
         hit = sc.get("hit") or {}
         word = " ".join(str(hit.get("word") or "").split())
         if hit.get("type") in ("shake", "flare") and word and \

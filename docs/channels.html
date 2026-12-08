@@ -213,20 +213,19 @@ A story may override it.</td>
 <td><code>captions</code></td>
 <td><code>{&quot;words&quot;: 3, &quot;keywords&quot;: true, &quot;font&quot;: &quot;URW Bookman&quot;, &quot;highlight&quot;: false, &quot;colors&quot;: {...}}</code></td>
 <td>Words per caption (default 6 for Shorts, 10 for long; bible 3), <code>keywords</code>: names and key words (capitalised
-words that don't start a sentence, plus emphasis words) in the accent colour, <code>font</code> (default DejaVu Serif), and
+words that don't start a sentence) in the accent colour, <code>font</code> (default DejaVu Serif), and
 <code>highlight</code>: <code>true</code> colours the word being spoken in the accent (or an ASS colour like <code>&quot;&amp;H00FFFF&amp;&quot;</code>).
 <code>colors</code> (#RRGGBB, all optional): <code>text</code> captions and title line 1, <code>accent</code> names, key words,
-title line 2, verse refs and the emphasis word, <code>outline</code> text edge and shadow, <code>box</code> behind name tags and
+title line 2 and verse refs, <code>outline</code> text edge and shadow, <code>box</code> behind name tags and
 verse refs. Default white / gold / black / near-black; bible: parchment <code>#F5EBD3</code>, ember <code>#E8663A</code>,
 umber <code>#24120A</code>, wine <code>#4A1712</code>.</td>
 </tr>
 <tr>
 <td><code>overlays</code></td>
-<td><code>{&quot;title_s&quot;: 3.2, &quot;name_tags&quot;: true, &quot;verse_tags&quot;: true, &quot;emphasis&quot;: false, &quot;logo&quot;: null}</code></td>
+<td><code>{&quot;title_s&quot;: 3.2, &quot;name_tags&quot;: true, &quot;verse_tags&quot;: true, &quot;logo&quot;: null}</code></td>
 <td>On-screen layers burned in by <code>assemble.py</code>: the story's <code>title_card</code> (2 lines, the second in gold) over
 the first <code>title_s</code> seconds; a name tag the first time a character is seen (story <code>labels</code>, else a character
-whose name is said in that scene); a verse tag (e.g. <code>GENESIS 3:6</code>) on scenes with a <code>quote</code>; a big faded word
-for a scene's <code>emphasis</code> (off in bible since 2026-12-05); <code>logo</code>: a PNG path (relative to the repo) shown small in the top-right corner.</td>
+whose name is said in that scene); a verse tag (e.g. <code>GENESIS 3:6</code>) on scenes with a <code>quote</code>; <code>logo</code>: a PNG path (relative to the repo) shown small in the top-right corner.</td>
 </tr>
 <tr>
 <td><code>pacing</code></td>

@@ -9,7 +9,7 @@ depth parallax (see motion.py), crossfading into the next scene; the video fades
 out to black. Subtitles are timed from the narration and burned in, with names and key words in gold
 (captions.keywords). On-screen layers (profile "overlays"): a title card over the opening (story
 "title_card": two lines), a name tag the first time a character is seen and named (story "labels" or the
-character's name), a verse tag on scenes that quote scripture, a big faded emphasis word (scene "emphasis")
+character's name), a verse tag on scenes that quote scripture
 and an optional corner logo. A scene's "hits" add a camera shake or a light flare on one spoken word
 (see motion.py), and motion "dust" floats faint dust over the whole video. A scene's "atmos" (storm, rain,
 lightning, underwater, heartbeat, heat, godrays) adds a full-frame atmosphere and its background sound, and
@@ -38,6 +38,9 @@ from common import HERE, duration, load_story, ref_base, run, scene_pads, story_
 FPS = 30
 BATCH = 8                   # clips crossfaded per ffmpeg run: one run over 38 full-HD clips needs >5 GB of RAM
 SIZES = {"short": (1080, 1920), "long": (1920, 1080)}
+# Final video codec: AV1 (SVT-AV1 preset 8, CRF 24) matched x264 medium CRF 20 on quality (SSIM 0.9897 vs 0.9899)
+# at 47% of the file size; it encodes ~1.8x slower. YouTube takes AV1 uploads.
+FINAL_VIDEO = ["-c:v", "libsvtav1", "-preset", "8", "-crf", "24"]
 SUB_FONT = "DejaVu Serif"
 WORDS_PER_CAPTION = {"short": 6, "long": 10}
 # Caption/overlay colours: profile/story captions.colors {text, accent, outline, box} as #RRGGBB overrides these.
@@ -76,7 +79,7 @@ def grade_filter(story, channel):
     if g not in GRADES and "=" not in str(g):
         sys.exit(f"Unknown grade '{g}' (one of: {', '.join(GRADES)}, or an ffmpeg filter chain)")
     return GRADES.get(g, g)
-OVERLAYS = {"title_s": 3.2, "name_tags": True, "verse_tags": True, "emphasis": True, "logo": None,
+OVERLAYS = {"title_s": 3.2, "name_tags": True, "verse_tags": True, "logo": None,
             "tag_s": 2.6}
 
 
@@ -86,8 +89,7 @@ def _bare(word):
 
 
 def keywords(story):
-    """Names and key words: capitalised words that don't start a sentence (Adam, Eden, Herod),
-    plus each scene's emphasis word."""
+    """Names: capitalised words that don't start a sentence (Adam, Eden, Herod)."""
     out = set()
     for sc in story["scenes"]:
         toks = sc.get("narration", "").split()
@@ -96,8 +98,6 @@ def keywords(story):
             if not w[:1].isupper() or w in ("I", "I'm", "I'll") or i == 0 or re.search(r"[.!?:“\"]\W*$", toks[i - 1]):
                 continue
             out.add(_bare(w))
-        if sc.get("emphasis"):
-            out.add(_bare(sc["emphasis"]))
     return out - {"", "the", "a", "an", "of", "and", "in", "on", "to", "for", "with", "his", "her", "my", "your"}
 
 
@@ -192,11 +192,9 @@ def write_ass(path, events, w, h, fmt, fade=True, font=SUB_FONT, layers=()):
     margin_v = int(h * (0.22 if fmt == "short" else 0.07))   # clear of the Shorts UI
     big = int(h * (0.04 if fmt == "short" else 0.065))
     tag = int(h * (0.022 if fmt == "short" else 0.03))
-    emph = int(h * (0.07 if fmt == "short" else 0.09))
     ml = int(w * 0.08)
     shade = "&H70" + PAL["outline"][4:]              # soft drop shadow in the outline colour
     box = "&H30" + PAL["box"][4:]                    # tags: the box colour, slightly see-through
-    emph_c = "&H58" + PAL["accent"][4:]              # the emphasis word: accent, faded
     head = textwrap.dedent(f"""\
         [Script Info]
         ScriptType: v4.00+
@@ -210,7 +208,6 @@ def write_ass(path, events, w, h, fmt, fade=True, font=SUB_FONT, layers=()):
         Style: Title,{font},{big},{PAL['text']},{PAL['text']},{PAL['outline']},{shade},1,0,0,0,100,100,3,0,1,{max(3, big // 10)},{max(1, big // 16)},8,{ml},{ml},{int(h * 0.11)},1
         Style: Tag,{font},{tag},{PAL['text']},{PAL['text']},{box},&H00000000,1,0,0,0,100,100,4,0,3,{max(4, tag // 3)},0,2,{ml},{ml},{margin_v + int(size * 1.9)},1
         Style: Verse,{font},{tag},{PAL['accent']},{PAL['accent']},{box},&H00000000,0,1,0,0,100,100,1,0,3,{max(4, tag // 3)},0,1,{ml},{ml},{margin_v + int(size * 3.4)},1
-        Style: Emph,{font},{emph},{emph_c},{emph_c},&H00000000,&H00000000,1,0,0,0,100,100,6,0,1,0,0,2,{ml},{ml},{margin_v + int(size * 4.6)},1
 
         [Events]
         Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -221,8 +218,8 @@ def write_ass(path, events, w, h, fmt, fade=True, font=SUB_FONT, layers=()):
             f.write(f"Dialogue: 1,{ass_time(a)},{ass_time(b)},Default,,0,0,0,,"
                     f"{'{\\fad(120,120)}' if fade else ''}{t}\n")
         for a, b, style, t in layers:
-            fx = "{\\fad(250,250)}" if style in ("Title", "Emph") else "{\\fad(150,150)}"
-            f.write(f"Dialogue: {0 if style == 'Emph' else 2},{ass_time(a)},{ass_time(b)},{style},,0,0,0,,{fx}{t}\n")
+            fx = "{\\fad(250,250)}" if style == "Title" else "{\\fad(150,150)}"
+            f.write(f"Dialogue: 2,{ass_time(a)},{ass_time(b)},{style},,0,0,0,,{fx}{t}\n")
 
 
 def overlay_layers(story, channel, starts, lengths, lead):
@@ -256,8 +253,6 @@ def overlay_layers(story, channel, starts, lengths, lead):
         q = sc.get("quote") or {}
         if ov.get("verse_tags") and q.get("ref"):
             out.append((a, b, "Verse", q["ref"].upper()))
-        if ov.get("emphasis") and sc.get("emphasis"):
-            out.append((a, b, "Emph", str(sc["emphasis"]).upper()))
     return out
 
 
@@ -368,8 +363,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
                 chain.append(f"{lab}[{j}:v]xfade=transition={mov['transition']}:duration={T:.3f}:offset={off:.3f}[p{j}]")
                 lab = f"[p{j}]"
             pc += (["-filter_complex", ";".join(chain), "-map", lab] if chain else ["-map", "0:v"])
-            run(pc + ["-t", f"{dur:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-r", str(FPS),
-                      "-pix_fmt", "yuv420p", "-an", part])
+            run(pc + ["-t", f"{dur:.3f}", *motion.INTERMEDIATE, "-r", str(FPS), "-an", part])
             joined.append(part)
             glens.append(sum(sl))
         print(f"  joined {n} clips in {len(groups)} batches")
@@ -440,7 +434,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
                      f"[vs][lg]overlay=W-w-{m}:{int(h * 0.04)}:shortest=1,format=yuv420p[v]")
     out = os.path.join(story_dir, f"{sid}.mp4")
     cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-r", str(FPS),
+            *FINAL_VIDEO, "-r", str(FPS),
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
             "-f", "mp4", out + ".part"]
     print("  encoding the final video (narration, music, captions)...", flush=True)

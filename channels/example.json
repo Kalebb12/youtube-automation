@@ -431,7 +431,6 @@
     "title_s": 3.2,
     "name_tags": true,
     "verse_tags": true,
-    "emphasis": true,
     "logo": null
   },
   "grade": "memory"
