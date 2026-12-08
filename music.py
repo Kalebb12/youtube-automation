@@ -93,7 +93,7 @@ def describe(settings, track):
 
 
 # ---------- FFmpeg ----------
-def mix_args(settings, track, total, voice_label, music_index):
+def mix_args(settings, track, total, voice_label, music_index, sfx_label=None):
     """Extra input args + audio filter_complex section that mixes `track` under `voice_label`.
     Output label: [a]. Music is levelled to a fixed loudness first, so volume_db means the
     same thing for every track."""
@@ -111,7 +111,11 @@ def mix_args(settings, track, total, voice_label, music_index):
                   f"[vo][md]")
     else:
         chain += f"{voice_label}{fmt}[vo];[vo][m]"
-    chain += f"amix=inputs=2:duration=first:normalize=0,loudnorm=I={VOICE_LUFS}:TP=-1.5[a]"
+    if sfx_label:          # sound effects (atmos.py) ride alongside; they don't duck the music
+        chain += f"amix=inputs=2:duration=first:normalize=0[sx];{sfx_label}{fmt}[fx];[sx][fx]amix=inputs=2:duration=first:normalize=0,"
+    else:
+        chain += "amix=inputs=2:duration=first:normalize=0,"
+    chain += f"loudnorm=I={VOICE_LUFS}:TP=-1.5[a]"
     return inputs, chain
 
 

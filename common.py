@@ -422,6 +422,9 @@ def validate_story(story, source_text=None):
             errs.append(f"scene {sc.get('id')}: 'move' must be zoom_in, zoom_out, pan_left or pan_right")
         if isinstance(sc, dict) and "effects" in sc:
             errs += effect_problems(sc)
+        if isinstance(sc, dict) and ("atmos" in sc or "sfx" in sc):
+            import atmos
+            errs += atmos.problems(sc)
         if isinstance(sc, dict) and sc.get("same_image_as") is not None and \
                 sc["same_image_as"] not in [x.get("id") for x in story["scenes"] if x is not sc]:
             errs.append(f"scene {sc.get('id')}: same_image_as {sc['same_image_as']} isn't another scene's id")
@@ -430,6 +433,17 @@ def validate_story(story, source_text=None):
                 errs.append(f"scene {sc.get('id')}: each hit is {{\"type\": \"shake\" or \"flare\", \"word\" or \"at\"}}")
             elif h.get("word") and _norm(h["word"]) not in _norm(sc.get("narration", "")).split():
                 errs.append(f"scene {sc.get('id')}: hit word '{h['word']}' isn't spoken in the scene")
+    fxs = story.get("sfx")
+    if fxs is not None:
+        known = {"on": bool, "volume_db": (int, float), "hit_booms": bool}
+        if not isinstance(fxs, dict):
+            errs.append("'sfx' must be an object")
+        else:
+            for k, v in fxs.items():
+                if k not in known:
+                    errs.append(f"sfx: unknown setting '{k}' (known: {', '.join(known)})")
+                elif not isinstance(v, known[k]) or (known[k] is not bool and isinstance(v, bool)):
+                    errs.append(f"sfx: '{k}' has the wrong type")
     m = story.get("music")
     if m is not None:
         if not isinstance(m, dict):

@@ -28,6 +28,7 @@ the same request goes down the free chain gemini -> agnes -> groq (those with a 
 """
 import json, os, re, sys, time
 import script as v1
+import atmos
 import checks
 from common import (_norm, NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
                     playlist_of, story_cta, image_problems, load_channel,
@@ -533,7 +534,14 @@ def script_schema(eng, channel):
             "hit": {"type": "object", "description": "optional, 3-6 scenes per story: a camera shake or light flare on one spoken word",
                     "properties": {"type": {"type": "string", "enum": ["shake", "flare"]},
                                    "word": {"type": "string", "description": "one word of this scene's narration"}},
-                    "required": ["type", "word"]}},
+                    "required": ["type", "word"]},
+            "atmos": {"type": "string", "enum": list(atmos.ATMOS),
+                      "description": "optional: a look over the whole frame + its background sound, only where the scene is really in it"},
+            "sfx": {"type": "array", "description": "optional, rare: a one-off sound on one spoken word",
+                    "items": {"type": "object", "properties": {
+                        "sound": {"type": "string", "enum": list(atmos.BUILTIN_SOUNDS)},
+                        "word": {"type": "string", "description": "one word of this scene's narration"}},
+                        "required": ["sound", "word"]}}},
             "required": ["beat", "segments", "actions", "shot", "refs"]}},
         "open_loops": {"type": "array", "items": {"type": "object", "properties": {
             "question": {"type": "string"},
@@ -607,6 +615,12 @@ QUOTES: {quote_rule}
 - hit (per scene, optional): give it to 3-6 scenes in the whole story, only the real hits - "shake" on the
   impact word of a blow, a fall, a door slamming or a death ("drove", "locked", "dead"); "flare" on a burst of light
   (a reveal, a horn blast, walking out into the sun). Never on a quiet line; never two in a row.
+- atmos (per scene, optional): the weather or world the scene is IN, which adds a look and its background sound -
+  {'; '.join(f'{k} ({v})' for k, v in atmos.ATMOS.items())}. Give it to every scene of a stretch that is really in it (all the storm scenes, all the
+  underwater ones) so the sound runs unbroken, and to nothing else. Most stories need none.
+- sfx (per scene, optional, rare): one sound on one spoken word - {', '.join(f'{k} ({v})' for k, v in atmos.BUILTIN_SOUNDS.items())} - only where the
+  story names that sound or thing (a splash as someone is thrown in, a great fish appearing). Thunder after lightning
+  and a boom on every shake hit are added by themselves; don't ask for them.
 - Each scene: narration split into segments, each tagged with its tier ({'/'.join(eng['tiers'])}) and
   'ref' (scripture: the verse) or 'cite' (history/tradition: the exact source from the research notes). Read in
   order the segments ARE the narration. A tradition segment says its source out loud ("According to ...").
@@ -744,6 +758,13 @@ def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous,
                 _norm(word) in _norm(scene.get("narration", "")).split():
             scene["hits"] = [{"type": "shake", "word": word, "strength": 0.8} if hit["type"] == "shake" else
                              {"type": "flare", "word": word, "x": 0.5, "y": 0.12, "strength": 0.9}]
+        if sc.get("atmos") in atmos.ATMOS:
+            scene["atmos"] = sc["atmos"]
+        fx = [{"sound": e["sound"], "word": " ".join(str(e.get("word") or "").split())} for e in sc.get("sfx") or []
+              if isinstance(e, dict) and e.get("sound") in atmos.BUILTIN_SOUNDS
+              and _norm(str(e.get("word") or "")) in _norm(scene.get("narration", "")).split()]
+        if fx:
+            scene["sfx"] = fx[:2]
         acts = [" ".join(str(a).split()) for a in sc.get("actions") or [] if str(a).strip()]
         if acts or "actions" in sc:
             scene["actions"] = acts

@@ -11,7 +11,9 @@ out to black. Subtitles are timed from the narration and burned in, with names a
 "title_card": two lines), a name tag the first time a character is seen and named (story "labels" or the
 character's name), a verse tag on scenes that quote scripture, a big faded emphasis word (scene "emphasis")
 and an optional corner logo. A scene's "hits" add a camera shake or a light flare on one spoken word
-(see motion.py), and motion "dust" floats faint dust over the whole video. Format comes from the
+(see motion.py), and motion "dust" floats faint dust over the whole video. A scene's "atmos" (storm, rain,
+lightning, underwater, heartbeat, heat, godrays) adds a full-frame atmosphere and its background sound, and
+"sfx" adds one-off sounds; thunder follows every lightning flash and a boom every shake (see atmos.py). Format comes from the
 channel profile (story "format" overrides). Background music comes from music/<channel>/
 (see music.py for tracks, moods, volume, ducking, previews).
 
@@ -21,10 +23,12 @@ Usage:
     python assemble.py joseph_part1 --track calm.mp3 --volume-db -16 --start 10
     python assemble.py --no-music
     python assemble.py --flat               # no depth parallax (plain Ken Burns)
-    python assemble.py --no-effects         # ignore scene effects (fire flicker, swaying trees, ...)
+    python assemble.py --no-effects         # ignore scene effects (fire flicker, swaying trees, atmos looks, ...)
+    python assemble.py --no-sfx             # no sound effects (atmos sounds, thunder, booms)
     python assemble.py --transition dissolve --transition-s 1.0
 """
 import argparse, glob, json, os, shutil, sys, textwrap
+import atmos as atm
 import motion
 import music as bgm
 import re
@@ -270,7 +274,7 @@ def logo_path(story, channel):
 
 
 # ---------- Video ----------
-def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None):
+def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None, use_sfx=True):
     story, channel = load_story(story_dir)
     sid = os.path.basename(story_dir)
     fmt = story_setting(story, channel, "format", "short")
@@ -323,6 +327,8 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     # 1. one silent moving clip per scene; all but the last run T longer to overlap the crossfade
     clips = []
     dust = motion.Dust(w, h, float(mov["dust"])) if mov.get("dust") else None
+    sfx_set = atm.resolve(story, channel)
+    timeline = {}                     # scene id -> (start, length, [(shake time, strength)]) for the sound effects
     for i, (s, length) in enumerate(zip(scenes, lengths)):
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
         depth = None
@@ -333,10 +339,14 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
             if mov["effects"] else []
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
         hits = scene_hits(s, load_timings(story_dir, s), LEAD_IN) if mov["effects"] else []
+        kinds = atm.kinds_of(s) if mov["effects"] else []
+        look = atm.Visual(kinds, w, h, length, s["id"]) if kinds else None
         motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, fx,
-                           hits=hits, t0=starts[i], dust=dust)
+                           hits=hits, t0=starts[i], dust=dust, atmos=look)
+        timeline[s["id"]] = (starts[i], length, [(x["t"], x["k"]) for x in hits if x["type"] == "shake"])
         clips.append(clip)
-        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(t for t, _, _ in fx)}" if fx else ""),
+        extra = [t for t, _, _ in fx] + kinds
+        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(extra)}" if extra else ""),
               flush=True)
 
     layers = overlay_layers(story, channel, starts, lengths, LEAD_IN)     # per scene, before batching
@@ -368,6 +378,18 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     # 2. narration on the same timeline (identical gaps), as one track
     voice = os.path.join(work, "voice.wav")
     bgm.narration_track(story_dir, story, voice, (LEAD_IN, TAIL))
+    sfx_wav = None
+    has_sounds = any(atm.kinds_of(s) or s.get("sfx") for s in scenes) \
+        or (sfx_set["hit_booms"] and any(v[2] for v in timeline.values()))
+    if use_sfx and sfx_set["on"] and mov["effects"] and has_sounds:
+        def word_time(sc, word):
+            tm = load_timings(story_dir, sc)
+            hit = next((x for x in tm or [] if _bare(x["w"]) == _bare(word)), None)
+            return LEAD_IN + float(hit["s"]) if hit else None
+        track_fx = atm.sfx_track(scenes, timeline, total, sfx_set, word_time)
+        sfx_wav = atm.write_mix_ready(track_fx, voice, os.path.join(work, "sfx.wav"), sfx_set["volume_db"])
+        print(f"  sound effects: {', '.join(sorted({k for s in scenes for k in atm.kinds_of(s)})) or 'hits/sfx only'}"
+              f" at {float(sfx_set['volume_db']):+.0f} dB under the voice")
 
     # 3. crossfades -> fades -> subtitles, + narration (+ music), one final encode
     ass = os.path.join(work, "subs.ass")
@@ -384,6 +406,10 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         cmd += ["-i", c]
     cmd += ["-i", voice]
     vi = len(clips)                                   # input index of the narration
+    if sfx_wav:
+        cmd += ["-i", sfx_wav]
+    si = vi + 1 if sfx_wav else None                  # input index of the sound effects
+    ni = vi + (2 if sfx_wav else 1)                   # next free input index
     graph, last, offset = [], "[0:v]", 0.0
     for i in range(1, n):
         offset += lengths[i - 1]
@@ -398,13 +424,16 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
                  f"subtitles='{ass}'" + ("[vs]" if (logo := logo_path(story, channel))
                                                                                   else ",format=yuv420p[v]"))
     if track:
-        inputs, chain = bgm.mix_args(mix, track, total, f"[{vi}:a]", vi + 1)
+        inputs, chain = bgm.mix_args(mix, track, total, f"[{vi}:a]", ni, sfx_label=f"[{si}:a]" if sfx_wav else None)
         cmd += inputs
         graph.append(chain)
+        ni += 1
+    elif sfx_wav:
+        graph.append(f"[{vi}:a][{si}:a]amix=inputs=2:duration=first:normalize=0,loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
     else:
         graph.append(f"[{vi}:a]loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
     if logo:
-        li = vi + (2 if track else 1)
+        li = ni
         cmd += ["-loop", "1", "-i", logo]
         lw, m = int(w * 0.075), int(w * 0.045)
         graph.append(f"[{li}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa=0.85[lg];"
@@ -428,7 +457,8 @@ if __name__ == "__main__":
     ap.add_argument("--music", dest="track", help=argparse.SUPPRESS)   # old name for --track
     ap.add_argument("--no-music", action="store_true", help="no background music")
     ap.add_argument("--flat", action="store_true", help="no depth parallax (plain Ken Burns)")
-    ap.add_argument("--no-effects", action="store_true", help="ignore scene effects (fire, sway, ...)")
+    ap.add_argument("--no-effects", action="store_true", help="ignore scene effects (fire, sway, atmos looks, ...)")
+    ap.add_argument("--no-sfx", action="store_true", help="no sound effects (atmos sounds, thunder, booms)")
     ap.add_argument("--strength", type=float, help="parallax strength (1.0 default)")
     ap.add_argument("--transition", help="crossfade style: fade, dissolve, fadeblack, smoothleft, circleopen, ...")
     ap.add_argument("--transition-s", type=float, help="crossfade length (s)")
@@ -437,4 +467,4 @@ if __name__ == "__main__":
     mo = {"parallax": False if args.flat else None, "effects": False if args.no_effects else None, "strength": args.strength,
           "transition": args.transition, "transition_s": args.transition_s}
     for d in story_dirs(args.stories):
-        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo)
+        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo, use_sfx=not args.no_sfx)

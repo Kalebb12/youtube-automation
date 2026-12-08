@@ -239,6 +239,7 @@ async function viewStory(view, sid) {
   const opt = label => { const c = h("input", { type: "checkbox" }); return [c, h("label", { class: "inline" }, c, label)]; };
   const [namesOk, namesOkL] = opt("names ok (speak unlisted names)");
   const [noMusic, noMusicL] = opt("no music"), [flat, flatL] = opt("flat (no parallax)"), [noFx, noFxL] = opt("no effects");
+  const [noSfx, noSfxL] = opt("no sound effects");
   const studio = h("div", { class: "panel studio" },
     h("h3", {}, "Narration & video"),
     h("div", { "data-story-activity": sid, class: "acts" }),
@@ -251,9 +252,10 @@ async function viewStory(view, sid) {
       h("div", {}, h("b", {}, "2. Video"), h("div", { class: "small muted" },
         d.video ? "video exists - assemble again after any change" : imgsDone < story.scenes.length ? `${story.scenes.length - imgsDone} image(s) missing` : "not assembled yet"),
         progressBar(d.video ? 1 : 0)),
-      h("div", { class: "row" }, noMusicL, flatL, noFxL,
+      h("div", { class: "row" }, noMusicL, flatL, noFxL, noSfxL,
         busy(h("button", { class: "primary", disabled: imgsDone < story.scenes.length,
-          onclick: guard(() => act("assemble", { no_music: noMusic.checked, flat: flat.checked, no_effects: noFx.checked })) }, "Assemble video")))));
+          onclick: guard(() => act("assemble", { no_music: noMusic.checked, flat: flat.checked, no_effects: noFx.checked,
+            no_sfx: noSfx.checked })) }, "Assemble video")))));
 
   // header
   const approved = story.status === "approved";
@@ -315,6 +317,33 @@ async function viewStory(view, sid) {
     h("p", { class: "small muted" }, "Changing a description makes every scene using it stale - it re-renders on the next run."),
     kv(story.characters), story.places ? [h("h3", { style: { marginTop: "12px" } }, "Places"), kv(story.places)] : null);
 
+  // atmosphere + sound effects (atmos.py): a look over the whole frame, its background sound, one-off sounds
+  const atmosList = s => !s.atmos ? [] : Array.isArray(s.atmos) ? s.atmos : [s.atmos];
+  const sfxText = s => (s.sfx || []).map(e => e.sound + (e.word ? "@" + e.word : e.at ? "@" + e.at : "")).join(", ");
+  const parseSfx = text => text.split(",").map(x => x.trim()).filter(Boolean).map(x => {
+    const [sound, where] = x.split("@").map(y => y.trim());
+    const e = { sound: sound.toLowerCase() };
+    if (where) { if (/^\d+(\.\d+)?$/.test(where)) e.at = parseFloat(where); else e.word = where; }
+    return e;
+  });
+  function atmosControls(s, card, a) {
+    const looks = d.atmos?.looks || {}, sounds = d.atmos?.sounds || [];
+    const sel = h("select", { title: "A look over the whole picture, with its own background sound", onchange: e => {
+      if (e.target.value) s.atmos = e.target.value; else delete s.atmos; markDirty(card); } },
+      h("option", { value: "" }, "— none —"),
+      Object.entries(looks).map(([k, v]) => h("option", { value: k, title: v, selected: atmosList(s)[0] === k }, k)));
+    const sfx = h("input", { value: sfxText(s), placeholder: `e.g. whale@swallowed, thunder@1.5  (${sounds.join(", ")})`,
+      title: "One-off sounds: name@word (on that spoken word) or name@seconds, comma-separated. Files in sfx/ add more names.",
+      oninput: e => { const v = parseSfx(e.target.value); if (v.length) s.sfx = v; else delete s.sfx; markDirty(card); } });
+    const prevBtn = busy(h("button", { class: "small", disabled: !a.image, title: "Render just this scene, with its effects, narration and sounds (seconds)",
+      onclick: guard(() => act("preview", { scene: s.id })) }, "Preview scene"));
+    return h("div", { class: "atmos" },
+      h("div", { class: "grid2" }, field("Atmosphere", sel), field("Sound effects", sfx)),
+      h("div", { class: "row", style: { marginTop: "6px", gap: "6px" } }, prevBtn,
+        h("span", { class: "small muted" }, atmosList(s).length || s.sfx?.length ? "Save, then preview to check it" : "")),
+      a.preview ? h("video", { src: a.preview, controls: true, preload: "metadata", class: "preview" }) : null);
+  }
+
   // scenes
   const scenes = h("div", { class: "scenes" }, story.scenes.map(s => {
     const a = d.assets[s.id];
@@ -346,12 +375,14 @@ async function viewStory(view, sid) {
       h("div", {},
         h("div", { class: "spread" }, h("span", { class: "num" }, `SCENE ${s.id}`),
           h("span", { class: "meta" }, [`${words} words`, s.refs?.join(", "), s.takes && `takes ${s.takes}`,
-            s.seed && `seed ${s.seed}`, s.move, (s.effects || []).map(e => `${e.type}: ${e.target}`).join(", ")]
+            s.seed && `seed ${s.seed}`, s.move, (s.effects || []).map(e => `${e.type}: ${e.target}`).join(", "),
+            atmosList(s).join(" + ")]
             .filter(Boolean).map(t => h("span", {}, t)))),
         narr,
         s.quote ? h("div", { class: "meta" }, `Quote (${s.quote.ref}, ${s.quote.translation}): “${s.quote.text}”`) : null,
         s.segments ? h("div", { class: "meta" }, s.segments.map(g => `[${g.tier}${g.ref ? " " + g.ref : ""}${g.cite ? " " + g.cite : ""}]`).join(" ")) : null,
         h("label", {}, "Image prompt"), prompt,
+        atmosControls(s, card, a),
         a.audio ? h("audio", { src: a.audio, controls: true, preload: "none" }) : null));
     return card;
   }));

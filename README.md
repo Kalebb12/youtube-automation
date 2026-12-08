@@ -4,7 +4,7 @@ Brief in, narrated YouTube Short (2-3 min) out. An LLM drafts the story: Gemini 
 (free tier), Agnes or Groq (free), Claude (paid), or any chat LLM by copy and paste (no API key). You read and
 approve it. The Agnes image API paints the images (free for now; Kaggle's free GPU is the fallback), and your
 laptop adds narration, parallax camera moves, crossfades, captions, title / name / verse overlays, a colour grade
-and music. Niche-agnostic: each channel is a profile in `channels/`.
+and music, plus scene atmospheres (storm, underwater, heat...) with sound effects. Niche-agnostic: each channel is a profile in `channels/`.
 
 Everything can be driven from a local web page (`python web.py`) or from the command line; both run the same
 scripts with the same checks.

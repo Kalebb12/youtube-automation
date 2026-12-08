@@ -149,6 +149,45 @@ reliably and would warp the body, so the drafter never targets people.</li>
 python motion.py preview joseph_part3 12       # -> images/joseph_part3/preview_12.mp4 (6 s)
 </code></pre>
 <p>Stories drafted before effects existed have none; add <code>&quot;effects&quot;</code> to a scene by hand to try it.</p>
+<h2 id="atmos">Atmosphere and sound effects<a class="anchor" href="#atmos" aria-label="Link to this section">#</a></h2>
+<p>A scene's <code>"atmos"</code> lays a look over the whole picture and adds its background sound under the narration.
+It is drawn while the clip renders, before the crossfades and captions, so the text never warps
+(<code>atmos.py</code>).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>atmos</th><th>Picture</th><th>Sound</th></tr></thead>
+<tbody>
+<tr><td><code>storm</code></td><td>falling rain + lightning flashes</td><td>wind, rain, waves; thunder after every flash</td></tr>
+<tr><td><code>rain</code></td><td>falling rain</td><td>rain</td></tr>
+<tr><td><code>lightning</code></td><td>flashes through the cracks, flickering lamplight (indoors in a storm)</td><td>a muffled storm; thunder after every flash</td></tr>
+<tr><td><code>underwater</code></td><td>teal water, light patterns, drifting specks, rising bubbles, a slow wobble</td><td>deep rumble, bubbles</td></tr>
+<tr><td><code>heartbeat</code></td><td>the light pulses like a heartbeat, dark vignette (inside a belly, a pit, a tomb)</td><td>heartbeat, low drone</td></tr>
+<tr><td><code>heat</code></td><td>heat shimmer, white-hot glare</td><td>dry hot wind</td></tr>
+<tr><td><code>godrays</code></td><td>light slowly breaking through</td><td>soft calm air</td></tr>
+</tbody></table></div>
+<p>Give the same atmos to every scene of a stretch (all the storm scenes): their sound runs as one unbroken bed.
+A scene's <code>"sfx"</code> adds one-off sounds on a spoken word or at a time; every <code>shake</code> hit gets a boom by itself.</p>
+<pre><code class="language-json">{"id": 10, "atmos": "storm", ...}
+{"id": 24, "atmos": "underwater", "sfx": [{"sound": "whale", "word": "swallowed"}, {"sound": "bubbles", "at": 0.2}], ...}
+</code></pre>
+<p>Built-in sounds (generated, no files): <code>thunder</code>, <code>boom</code>, <code>whale</code>, <code>splash</code>,
+<code>bubbles</code>. <b>Real recordings sound better:</b> put royalty-free files in <code>sfx/</code> and they are used
+instead - <code>sfx/thunder.mp3</code> (or several in <code>sfx/thunder/</code>, one picked each time),
+<code>sfx/bed_storm.mp3</code> for a background loop. Any other file (<code>sfx/crowd.mp3</code>) becomes a sound name
+you can use. <code>python atmos.py list</code> shows what is available.</p>
+<p>Settings (channel profile <code>"sfx"</code> &lt; story <code>"sfx"</code>):</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>on</code></td><td><code>true</code></td><td>Sound effects on (the picture looks stay).</td></tr>
+<tr><td><code>volume_db</code></td><td><code>-9</code></td><td>Background sounds this many dB under the narration's speech.</td></tr>
+<tr><td><code>hit_booms</code></td><td><code>true</code></td><td>A boom on every <code>shake</code> hit.</td></tr>
+</tbody></table></div>
+<p><b>Check one scene in seconds</b> before a full build: <code>python motion.py preview &lt;story&gt; &lt;scene&gt;</code>
+renders it at its real length with its effects, narration and sounds (<code>images/&lt;story&gt;/preview_XX.mp4</code>).
+In the web page every scene card has an Atmosphere menu, a Sound effects box (<code>whale@swallowed, thunder@1.5</code>)
+and a <b>Preview scene</b> button. <code>assemble.py --no-sfx</code> (or "no sound effects") leaves the sounds out.
+The story engine suggests <code>atmos</code> and <code>sfx</code> when it drafts.</p>
+
 <h2 id="ai-video-clips-tried-dropped">AI video clips (tried, dropped)<a class="anchor" href="#ai-video-clips-tried-dropped" aria-label="Link to this section">#</a></h2>
 <p>In November 2026 we built and ran real AI video for every scene: <strong>Wan2.2 TI2V-5B</strong> (Apache 2.0,
 image-to-video) on Kaggle, a 3.3-second clip per image with the camera move on top. It worked - style kept,

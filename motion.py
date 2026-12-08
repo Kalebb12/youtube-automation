@@ -16,7 +16,8 @@ Depth maps and effect masks are cached next to the images (images/<story>/depth/
 The depth model (~100 MB) and the segmenter (~140 MB) download once into models/.
 
     python motion.py masks <story> [--scenes 3 5]   # overlays of each effect's mask -> images/<story>/masks/
-    python motion.py preview <story> <scene>        # one scene's moving clip -> images/<story>/preview_XX.mp4
+    python motion.py preview <story> <scene>        # one scene's moving clip, with its atmos, narration and sound
+                                                    # effects -> images/<story>/preview_XX.mp4 (seconds, not minutes)
 
 Settings (channel profile "motion" < story "motion"; a scene may set "move"):
     parallax      true/false  depth parallax on (false = flat Ken Burns)
@@ -369,10 +370,12 @@ def _ease(t):
     return t * t * (3 - 2 * t)          # smoothstep: starts and ends gently
 
 
-def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, effects=(), hits=(), t0=0.0, dust=None):
+def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, effects=(), hits=(), t0=0.0, dust=None,
+                atmos=None):
     """Write a silent clip of `seconds` with an eased camera move + depth parallax, plus any
     `effects` from effect_masks() moving inside their masks, `hits` ({"type", "t", "k"}: shakes and
-    flares at clip time t) and `dust` (a Dust, drawn at video time t0 + clip time)."""
+    flares at clip time t), `atmos` (an atmos.Visual: rain, lightning, underwater... over the whole frame)
+    and `dust` (a Dust, drawn at video time t0 + clip time)."""
     import cv2
     src = cv2.imread(img_path)
     # cover the output frame plus a margin, keeping aspect
@@ -455,6 +458,8 @@ def render_clip(img_path, depth, out_path, w, h, seconds, fps, move, settings, e
                 frame = (frame * a + plain * (1 - a)).astype(np.uint8)
             if flare_layer is not None:
                 frame = _flare(frame, f / fps, hits, flare_layer)
+            if atmos is not None:
+                frame = atmos.apply(frame, f / fps)
             if dust is not None:
                 frame = dust.apply(frame, t0 + f / fps)
             proc.stdin.write(frame.tobytes())
@@ -480,8 +485,9 @@ def main(argv=None):
     ap.add_argument("story")
     ap.add_argument("scene", nargs="?", type=int, help="preview: the scene id")
     ap.add_argument("--scenes", nargs="*", type=int, help="masks: only these scene ids")
-    ap.add_argument("--seconds", type=float, default=6.0, help="preview length")
+    ap.add_argument("--seconds", type=float, help="preview length (default: the scene's real length, else 6)")
     a = ap.parse_args(argv)
+    a.seconds_given, a.seconds = a.seconds, a.seconds or 6.0
     story, channel, d, mov = _story_and_settings(a.story)
     mdir = os.path.join(d, "masks")
     if a.cmd == "masks":
@@ -510,15 +516,53 @@ def main(argv=None):
     s = next((x for x in story["scenes"] if x["id"] == a.scene), None)
     if not s:
         sys.exit(f"no scene {a.scene} in {a.story}")
-    from assemble import SIZES
-    from common import story_setting
+    import atmos as atm
+    from assemble import SIZES, load_timings, scene_hits, _bare
+    from common import duration, scene_pads, story_setting
     w, h = SIZES[story_setting(story, channel, "format", "short")]
     img = os.path.join(d, f"scene_{s['id']:02d}.png")
+    if not os.path.exists(img):
+        sys.exit(f"scene {s['id']} has no image yet")
+    wav = os.path.join(d, "audio", f"scene_{s['id']:02d}.wav")
+    lead, tail = scene_pads(story, channel)
+    # the scene's real length when it has narration (so hits, flashes and sounds land where they will)
+    seconds = lead + duration(wav) + tail if os.path.exists(wav) and a.seconds_given is None else a.seconds
     depth = depth_map(img, os.path.join(d, "depth", f"scene_{s['id']:02d}.npy")) if mov["parallax"] else None
     fx = effect_masks(img, s.get("effects"), mdir, s["id"]) if mov["effects"] else []
+    timings = load_timings(d, s)
+    hits = scene_hits(s, timings, lead) if mov["effects"] else []
+    kinds = atm.kinds_of(s) if mov["effects"] else []
+    look = atm.Visual(kinds, w, h, seconds, s["id"]) if kinds else None
     out = os.path.join(d, f"preview_{s['id']:02d}.mp4")
-    render_clip(img, depth, out, w, h, a.seconds, 30, move_for(s, s["id"] - 1), mov, fx)
-    print(f"Wrote {os.path.relpath(out, HERE)}  ({', '.join(t for t, _, _ in fx) or 'no effects'})")
+    silent = out + ".silent.mp4"
+    render_clip(img, depth, silent, w, h, seconds, 30, move_for(s, s["id"] - 1), mov, fx, hits=hits, atmos=look)
+    # sound: the narration (if any) + the scene's sound effects
+    import soundfile as sf
+    n = int(seconds * atm.SR)
+    voice = np.zeros(n, np.float32)
+    if os.path.exists(wav):
+        v = atm.load_audio(wav)
+        i = int(lead * atm.SR)
+        voice[i:i + len(v)] = v[:max(0, n - i)]
+    tmp_v, tmp_f = out + ".voice.wav", out + ".sfx.wav"
+    sf.write(tmp_v, voice, atm.SR)
+    sset = atm.resolve(story, channel)
+    shakes = [(x["t"], x["k"]) for x in hits if x["type"] == "shake"]
+
+    def word_time(sc, word):
+        hit = next((x for x in timings or [] if _bare(x["w"]) == _bare(word)), None)
+        return lead + float(hit["s"]) if hit else None
+    track = atm.sfx_track([s], {s["id"]: (0.0, seconds, shakes)}, seconds, sset, word_time) if sset["on"] \
+        else np.zeros(n, np.float32)
+    atm.write_mix_ready(track, tmp_v, tmp_f, sset["volume_db"])
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", tmp_v, "-i", tmp_f, "-filter_complex",
+                    "[1:a][2:a]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", out], check=True)
+    for f in (silent, tmp_v, tmp_f):
+        os.remove(f)
+    print(f"Wrote {os.path.relpath(out, HERE)}  ({seconds:.1f}s; "
+          f"{', '.join([t for t, _, _ in fx] + kinds) or 'no effects'}"
+          f"{'; sounds: ' + ', '.join(e.get('sound', '?') for e in s.get('sfx') or []) if s.get('sfx') else ''})")
 
 
 if __name__ == "__main__":

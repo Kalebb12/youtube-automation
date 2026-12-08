@@ -13,6 +13,7 @@ rules and gates still apply; their output streams to the Jobs page. Approving is
 after reading the story; engine stories (with segments) are approved through `checks.py --approve`.
 """
 import argparse, glob, json, mimetypes, os, re, shutil, signal, subprocess, sys, threading, time
+import atmos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -98,9 +99,14 @@ def build_action(p):
         return f"Voice {s}", "voice.py", opt([s], "--names-ok", bool(p.get("names_ok"))), s
     if a == "assemble":
         s = story_arg(p)
-        args = opt(opt(opt([s], "--no-music", bool(p.get("no_music"))), "--flat", bool(p.get("flat"))),
-                   "--no-effects", bool(p.get("no_effects")))
+        args = opt(opt(opt(opt([s], "--no-music", bool(p.get("no_music"))), "--flat", bool(p.get("flat"))),
+                       "--no-effects", bool(p.get("no_effects"))), "--no-sfx", bool(p.get("no_sfx")))
         return f"Assemble {s}", "assemble.py", args, s
+    if a == "preview":
+        s = story_arg(p)
+        if not str(p.get("scene", "")).isdigit():
+            raise ValueError("scene must be a number")
+        return f"Preview {s} scene {p['scene']}", "motion.py", ["preview", s, str(int(p["scene"]))], s
     if a == "checks":
         s = story_arg(p)
         return f"Checks {s}", "checks.py", opt([s], "--approve", bool(p.get("approve"))), s
@@ -372,8 +378,10 @@ def story_detail(sid):
     for s in st.get("scenes") or []:
         i = s.get("id", 0)
         img, wav = os.path.join(d, f"scene_{i:02d}.png"), os.path.join(d, "audio", f"scene_{i:02d}.wav")
+        prev = os.path.join(d, f"preview_{i:02d}.mp4")
         assets[i] = {"image": media_url(img) if os.path.exists(img) else None,
                      "audio": media_url(wav) if os.path.exists(wav) else None,
+                     "preview": media_url(prev) if os.path.exists(prev) else None,
                      "takes": takes.get(i, [])}
     problems, warnings = [], []
     try:
@@ -387,6 +395,7 @@ def story_detail(sid):
     return {"story": st, "mtime": os.path.getmtime(path), "assets": assets, "problems": problems,
             "warnings": warnings, "video": media_url(video) if os.path.exists(video) else None,
             "description": open(desc, encoding="utf-8").read() if os.path.exists(desc) else None,
+            "atmos": {"looks": atmos.ATMOS, "sounds": atmos.sound_names()},
             "engine_dir": os.path.relpath(engine_dir(sid), HERE) if engine_dir(sid) else None,
             "jobs": [j.info()["id"] for j in JOBS.values() if j.story == sid and j.code is None]}
 

@@ -195,3 +195,8 @@ button.danger:hover:not(:disabled), .btn.danger:hover { background: var(--bad); 
 .take .x { position: absolute; top: 2px; right: 2px; padding: 0 5px; line-height: 1.2; font-size: .8rem; border-radius: 50%;
   background: var(--bad); border-color: var(--bad); color: #fff; opacity: 0; }
 .take:hover .x { opacity: 1; }
+
+/* atmosphere + sound effects on a scene card */
+.scene .atmos { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line, #ddd); }
+.scene .atmos select, .scene .atmos input { width: 100%; }
+.scene video.preview { display: block; width: 100%; max-width: 220px; margin-top: 8px; border-radius: 6px; }
