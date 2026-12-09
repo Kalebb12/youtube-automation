@@ -71,7 +71,7 @@ python checks.py hidden_jabez --approve    # you've read it: approves only if ev
 Each story type has its own shape (a hidden story: cold open -> rewind -> stakes -> turn -> payoff; a myth:
 the myth -> what the text actually says -> what that changes; a question: the question -> assumptions -> the text
 -> what ancient writers guessed -> the answer). Long beats are split so a new image appears about every
-`seconds_per_scene` (bible: 2.5 s in a short, 20 s in a long video). Stories can join a channel playlist
+`seconds_per_scene` (bible: 2.5 s in a short, 8 s in a long video). Stories can join a channel playlist
 (`python playlists.py`), which sets their closing line. See
 [`docs/making-an-episode.html#story-engine`](docs/making-an-episode.html#story-engine).
 

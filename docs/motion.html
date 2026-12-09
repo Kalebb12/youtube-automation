@@ -134,13 +134,14 @@ Only the masked area moves, with a small, slow, procedural motion, on top of the
 <tr><td><code>smoke</code></td><td>smoke, mist, dust, incense</td><td>a slow drifting haze</td></tr>
 <tr><td><code>drift</code></td><td>clouds</td><td>a slow sideways drift</td></tr>
 <tr><td><code>glow</code></td><td>sunbeams, glowing lamps, bright windows</td><td>a slow pulse of light</td></tr>
+<tr><td><code>slither</code></td><td>snakes, serpents, a dragon's coiled body</td><td>a slow wave travelling along the body, so the coils ripple instead of the whole animal wobbling</td></tr>
 </tbody></table></div>
 <ul>
 <li><code>strength</code> (optional, 0-3, default 1) scales one effect. Edit the list by hand like any other scene field.</li>
 <li><strong>Checked before rendering:</strong> each target must be a word the image prompt uses (the drafter retries
 otherwise). A target the segmenter can't find in the finished picture is skipped with a note, rather than
 animating the wrong thing.</li>
-<li><strong>Good targets</strong> are scenery: sky, clouds, trees, grass, water, fire. Clothing on a person isn't found
+<li><strong>Good targets</strong> are scenery: sky, clouds, trees, grass, water, fire - and, for <code>slither</code>, a snake or a dragon large enough to see ("snake", "dragon"; a small one in a wide shot isn't found and is skipped). Clothing on a person isn't found
 reliably and would warp the body, so the drafter never targets people.</li>
 <li>Cost: about 1-3 s per image for the mask, and rendering is ~50% slower on scenes that have effects.</li>
 </ul>

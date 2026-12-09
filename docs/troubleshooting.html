@@ -122,10 +122,13 @@ narration has a name that is in neither an English word list nor a <code>pronoun
 &quot;Abimelech&quot; as &quot;AB-eye-mel-etch&quot;). Each is printed with espeak's guess in IPA, ready to paste. Add every one to the channel's
 <code>pronounce</code>: the correct IPA, or the name itself if the guess is right. <code>--names-ok</code> skips the gate for one run.
 Stories drafted by <code>script.py</code> already carry respellings for their names, so this mostly hits hand-written or older stories.</p>
-<p><strong>The finished Short is over 180 s</strong> (<code>assemble.py</code> prints the length) - YouTube only treats videos up to
-3 minutes as Shorts. A 398-word draft at the bible voice speed (0.95) plus crossfades came out at 190 s
-(hidden_asahel, Dec 2026). Cut a scene of drama or tradition (edit <code>narration</code> and <code>segments</code> together),
-or set <code>&quot;speed&quot;: 1.0</code> in the story, then run <code>voice.py</code> and <code>assemble.py</code> again. Aim for about 360 words.</p>
+<p><strong><code>WARNING: ...s reaches the 180s Shorts limit</code></strong> (<code>assemble.py</code>, printed before any rendering) - YouTube
+only treats videos under 3 minutes as Shorts. A 398-word draft plus crossfades came out at 190 s (hidden_asahel, Dec 2026); a
+439-word one at a pacing <code>tail</code> of 0.42 s came out at 181.8 s (myths_serpent_satan). Keep the voice at its unhurried
+speed and fit the length instead: lower the story's <code>&quot;pacing&quot;: {&quot;tail&quot;: ...}</code> (the pause after each
+scene: 0.42 to 0.30 saved 4.3 s over 36 scenes), or cut a line of drama or tradition (edit <code>narration</code> and
+<code>segments</code> together, then run <code>voice.py</code>). A pacing change needs only <code>assemble.py</code>. Aim for about
+170-178 s.</p>
 <p><strong><code>captions: 4/6 scenes timed from the words</code></strong> - some scenes have no word timings (the narration
 changed after <code>voice.py</code> ran, or it ran with <code>--no-check</code>). Run <code>python voice.py &lt;story&gt;</code>, then assemble.</p>
 <p><strong><code>open() got an unexpected keyword argument 'metadata_errors'</code></strong> - a faster-whisper / PyAV version

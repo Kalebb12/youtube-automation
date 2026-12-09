@@ -43,6 +43,7 @@ SIZES = {"short": (1080, 1920), "long": (1920, 1080)}
 FINAL_VIDEO = ["-c:v", "libsvtav1", "-preset", "8", "-crf", "24"]
 SUB_FONT = "DejaVu Serif"
 WORDS_PER_CAPTION = {"short": 6, "long": 10}
+SHORT_MAX_S = 180            # YouTube Shorts are at most 3:00; assemble warns at this length
 # Caption/overlay colours: profile/story captions.colors {text, accent, outline, box} as #RRGGBB overrides these.
 # accent = names/key words, title line 2, tags, the spoken word when highlighting; box = behind tags/verse refs.
 COLORS = {"text": "#FFFFFF", "accent": "#F0C84F", "outline": "#000000", "box": "#141414"}
@@ -318,6 +319,10 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
             events += captions(s["narration"], t + LEAD_IN, speech, int(cap["words"]), keys)
         t += lengths[-1]
     total = t
+    if fmt == "short" and total >= SHORT_MAX_S:
+        # caught here, before minutes of rendering: YouTube won't treat a 3:00+ upload as a Short
+        print(f"  WARNING: {total:.1f}s reaches the {SHORT_MAX_S}s Shorts limit - cut at least {total - SHORT_MAX_S + 0.5:.1f}s: shorten "
+              f"the story's pacing \"tail\" (each scene's pause) or cut a line - don't speed the voice up.")
 
     # 1. one silent moving clip per scene; all but the last run T longer to overlap the crossfade
     clips = []

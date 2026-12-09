@@ -339,7 +339,7 @@
           1200,
           2100
         ],
-        "seconds_per_scene": 20,
+        "seconds_per_scene": 8,
         "turn_every_s": [
           30,
           60
@@ -359,7 +359,8 @@
         ],
         "min_turns": {
           "act2": 2
-        }
+        },
+        "max_scenes_per_beat": 5
       }
     },
     "critic_rules": [

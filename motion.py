@@ -9,7 +9,7 @@ Runs ON YOUR LAPTOP (CPU). Turns a still image into a slow, moving shot for asse
   - ambient effects (a scene's "effects", written by the drafter with the image prompt): the target
     ("campfire", "palm trees", "sky") is found in the picture by text segmentation (CLIPSeg, Apache 2.0,
     ONNX on CPU) and only that region moves - fire flickers, trees sway, banners ripple, water shimmers,
-    clouds drift, smoke drifts, light pulses. Small, slow, procedural; never on people;
+    clouds drift, smoke drifts, light pulses, snakes slither. Small, slow, procedural; never on people;
   - frames are written straight into ffmpeg (no temp images).
 
 Depth maps and effect masks are cached next to the images (images/<story>/depth/, masks/).
@@ -258,7 +258,16 @@ def _glow(m, X, Y, t, u, k):
     return None, None, 1 + 0.07 * k * m * (0.5 + 0.5 * np.sin(TAU * t / 3.5 - np.pi / 2))
 
 
-EFFECT_FNS = {"sway": _sway, "wave": _wave, "water": _water, "fire": _fire, "smoke": _smoke,
+def _slither(m, X, Y, t, u, k):
+    # a slow wave travelling along a snake's body: a long wavelength, so the coils seem to ripple and
+    # tighten instead of the whole animal wobbling
+    ph = (X + 0.6 * Y) / (55 * u)
+    dx = 2.4 * u * k * m * np.sin(ph - TAU * 0.4 * t)
+    dy = 1.8 * u * k * m * np.sin(1.3 * ph - TAU * 0.4 * t + 0.8)
+    return dx, dy, None
+
+
+EFFECT_FNS = {"slither": _slither, "sway": _sway, "wave": _wave, "water": _water, "fire": _fire, "smoke": _smoke,
               "drift": _drift, "glow": _glow}
 
 

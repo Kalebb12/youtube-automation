@@ -20,6 +20,7 @@ EFFECTS = {
     "fire": "fire - flames, a torch, a campfire, a lamp, an altar fire, a furnace: flicker and heat haze",
     "smoke": "smoke, mist, dust clouds, incense: a slow drifting haze",
     "drift": "clouds in the sky: a slow sideways drift",
+    "slither": "snakes, serpents, dragons' coiled bodies: a slow wave travelling along the body",
     "glow": "a light source or beam - sunbeams, a glowing lamp, a bright window: a slow pulse of light",
 }
 MAX_EFFECTS = 2
