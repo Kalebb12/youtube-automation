@@ -92,6 +92,19 @@ as an <code>outro</code> segment). The engine retries a draft whose last scene h
 Leave the block out for no ending rules and no call to action.</td>
 </tr>
 <tr>
+<td><code>end_card</code></td>
+<td><code>{"short": "endcards/mychannel_short.mp4", "tagline": "More stories like this"}</code></td>
+<td>A short subscribe clip played after the last scene of every video in that format (its own sound: a click and a
+bell, no voice). Draw it with <code>python endcard.py --channel mychannel</code>: the big line is <code>display_name</code>,
+the small line <code>tagline</code>, the colours and font come from <code>captions</code>. It counts toward the 3:00 Shorts
+limit. A story turns it off with <code>"end_card": false</code>; leave the key out for no card.</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>false</code></td>
+<td><code>true</code>: the story engine gives the last scene scene 1's picture, so the end flows into the replay. <code>false</code> (or left out): no loop.</td>
+</tr>
+<tr>
 <td><code>playlists</code></td>
 <td><code>[{&quot;id&quot;: &quot;myths&quot;, &quot;title&quot;: &quot;Myths You Were Taught&quot;, &quot;desc&quot;, &quot;angle_types&quot;: [&quot;myth_bust&quot;], &quot;cta&quot;}]</code></td>
 <td>Series viewers watch one after another (bible: <code>myths</code> &quot;Myths You Were Taught&quot;, <code>dark</code> &quot;Dark Stories

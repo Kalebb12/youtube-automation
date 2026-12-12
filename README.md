@@ -25,6 +25,25 @@ Your own content - `channels/*.json` (except the example), `scenes/`, `stories/`
 (a lost `channels/<name>.json` can't be restored from git). Music goes in `music/<channel>/` (royalty-free
 tracks only).
 
+## Starting a faceless channel
+
+The repo ships no channel of its own: everything that makes a channel yours lives in one gitignored profile, so
+pulling new code never touches it.
+
+1. **YouTube:** make a Brand Account channel (so it can have managers later) and give it a name, picture and banner.
+   No face or real voice is needed: the narrator is a Kokoro TTS voice and every picture is generated.
+2. **Profile:** `cp channels/example.json channels/<name>.json`, then set `name` (same as the file), `display_name`
+   (the channel name viewers see), `narrator`, `voice` (`python voice.py --voices` lists them), the `visual` style,
+   `captions.colors`, `playlists`, `angle` and the story rules. See [`docs/channels.html`](docs/channels.html).
+3. **End card:** set `end_card` in the profile (`{"short": "endcards/<name>_short.mp4", "tagline": "..."}`) and run
+   `python endcard.py --channel <name>`. Every short then ends with a 3 s subscribe card in your colours (title =
+   `display_name`); a story skips it with `"end_card": false`. Leave `end_card` out for no card.
+4. **Music:** royalty-free tracks in `music/<name>/` (see `docs/music.html`). **Names:** words the voice gets wrong go
+   in the profile's `pronounce` map (IPA in slashes).
+5. **Each episode:** draft or write the story, read it against the source, `python checks.py <story> --approve`,
+   `python make_episode.py <story>`, watch all of it, then upload. Keep shorts under 3:00 *including* the end card
+   (assemble.py warns).
+
 ## Day to day
 
 ### In the browser

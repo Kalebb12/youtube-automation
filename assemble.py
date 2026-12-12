@@ -16,7 +16,7 @@ lightning, underwater, heartbeat, heat, godrays, night, embers, sea, memory) add
 "sfx" adds one-off sounds; thunder follows every lightning flash and a boom every shake (see atmos.py). Format comes from the
 channel profile (story "format" overrides). Background music comes from music/<channel>/
 (see music.py for tracks, moods, volume, ducking, previews).
-End card: the profile's "end_card" ({"short": "endcards/bible_short.mp4"}, drawn by endcard.py) is played after
+End card: the profile's "end_card" ({"short": "endcards/<channel>_short.mp4"}, drawn by endcard.py) is played after
 the last scene, with its own sound; a story turns it off with "end_card": false.
 
 Usage:

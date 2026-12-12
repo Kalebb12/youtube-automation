@@ -1,6 +1,6 @@
 {
   "name": "example",
-  "display_name": "Example Scripture Stories",
+  "display_name": "Your Channel Name",
   "language": "en",
   "narrator": {
     "persona": "a warm, unhurried storyteller sharing a Bible story with a curious listener",
@@ -434,5 +434,10 @@
     "verse_tags": true,
     "logo": null
   },
-  "grade": "memory"
+  "grade": "memory",
+  "loop": false,
+  "end_card": {
+    "short": "endcards/example_short.mp4",
+    "tagline": "More stories like this"
+  }
 }

@@ -1,9 +1,12 @@
 """
 Runs ON YOUR LAPTOP. Draws the channel's end card: a short clip that assemble.py adds after the last scene
-of every video in that format (the profile's "end_card": {"short": "endcards/bible_short.mp4"}).
+of every video in that format (the profile's "end_card": {"short": "endcards/<channel>_short.mp4"}).
 
-    python endcard.py                    # bible, short -> endcards/bible_short.mp4 (+ a preview frame .png)
-    python endcard.py --channel bible --format short --seconds 3.2
+    python endcard.py --channel mychannel                # -> endcards/mychannel_short.mp4 (+ a preview frame .png)
+    python endcard.py --channel mychannel --format short --seconds 3.2 --tagline "New stories every week"
+
+Wording: the big line is the profile's "display_name"; the small line is "end_card": {"tagline": "..."} in the
+profile (or --title / --tagline here). Generated files in endcards/ are not committed: run this after cloning.
 
 What it shows: the channel name over drifting embers, a Subscribe button that pops in, is pressed and turns
 into "Subscribed" with a check, and a bell that rings. Sound: a soft click on the press and a bell chime, no
@@ -244,12 +247,13 @@ def sound(seconds, t_press, t_bell):
     return (st * 32767).astype(np.int16)
 
 
-def build(channel_name="bible", fmt="short", seconds=3.2, title=None, tagline=None):
+def build(channel_name, fmt="short", seconds=3.2, title=None, tagline=None):
     ch = load_channel(channel_name)
+    ec = ch.get("end_card") if isinstance(ch.get("end_card"), dict) else {}
     w, h = SIZES[fmt]
     colors = (ch.get("captions") or {}).get("colors") or {}
-    card = Card(w, h, seconds, colors, title or ch.get("display_name") or channel_name,
-                tagline or "More stories from the Bible")
+    card = Card(w, h, seconds, colors, title or ec.get("title") or ch.get("display_name") or channel_name,
+                tagline or ec.get("tagline") or "More stories like this")
     os.makedirs(os.path.join(HERE, "endcards"), exist_ok=True)
     out = os.path.join(HERE, "endcards", f"{channel_name}_{fmt}.mp4")
     wav = out[:-4] + ".wav"
@@ -280,10 +284,10 @@ def build(channel_name="bible", fmt="short", seconds=3.2, title=None, tagline=No
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--channel", default="bible")
+    ap.add_argument("--channel", required=True, help="channel profile name (channels/<name>.json)")
     ap.add_argument("--format", default="short", choices=list(SIZES))
     ap.add_argument("--seconds", type=float, default=3.2)
     ap.add_argument("--title", help="big line (default: the profile's display_name)")
-    ap.add_argument("--tagline", help="small line under it (default: 'More stories from the Bible')")
+    ap.add_argument("--tagline", help="small line under it (default: the profile's end_card.tagline)")
     a = ap.parse_args()
     build(a.channel, a.format, a.seconds, a.title, a.tagline)
