@@ -96,7 +96,8 @@ Leave the block out for no ending rules and no call to action.</td>
 <td><code>{"short": "endcards/mychannel_short.mp4", "tagline": "More stories like this"}</code></td>
 <td>A short subscribe clip played after the last scene of every video in that format (its own sound: a click and a
 bell, no voice). Draw it with <code>python endcard.py --channel mychannel</code>: the big line is <code>display_name</code>,
-the small line <code>tagline</code>, the colours and font come from <code>captions</code>. It counts toward the 3:00 Shorts
+the small line <code>tagline</code>, the colours and font come from <code>captions</code> (a font that isn't
+installed falls back to a system serif, so nothing has to be installed). It counts toward the 3:00 Shorts
 limit. A story turns it off with <code>"end_card": false</code>; leave the key out for no card.</td>
 </tr>
 <tr>

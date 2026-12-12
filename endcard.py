@@ -10,11 +10,13 @@ profile (or --title / --tagline here). Generated files in endcards/ are not comm
 
 What it shows: the channel name over drifting embers, a Subscribe button that pops in, is pressed and turns
 into "Subscribed" with a check, and a bell that rings. Sound: a soft click on the press and a bell chime, no
-voice. Colours and font come from the profile's "captions" block, so it matches the subtitles.
+voice. Colours and font come from the profile's "captions" block ("font": a family name, e.g. "URW Bookman" or
+"Georgia"), so it matches the subtitles. A font that isn't installed falls back to a system serif, then to
+Pillow's built-in font: nothing has to be installed for the card to draw.
 A story can skip the card with "end_card": false. The clip is encoded exactly like assemble.py's parts, so
 it is joined without re-encoding the video.
 """
-import argparse, math, os, subprocess, wave
+import argparse, functools, math, os, shutil, subprocess, wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -22,7 +24,18 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from common import HERE, load_channel
 from assemble import FINAL_VIDEO, FPS, SIZES
 
-FONT_DIR = "/usr/share/fonts/opentype/urw-base35"
+DEFAULT_FONT = "URW Bookman"
+# where to look for font files when fontconfig (fc-match) isn't there: Linux, macOS, Windows
+FONT_DIRS = ["/usr/share/fonts", "/usr/local/share/fonts", "~/.local/share/fonts", "~/.fonts", "/Library/Fonts",
+             "~/Library/Fonts", "/System/Library/Fonts", "/System/Library/Fonts/Supplemental",
+             os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")]
+# per role: styles to try in order (fontconfig style names, also matched against file names)
+STYLES = {"bold": ["Demi", "Bold", "Semibold"], "italic": ["Light Italic", "Italic", "Oblique"]}
+# system serifs to fall back on, by file name
+FALLBACKS = {"bold": ["DejaVuSerif-Bold", "NotoSerif-Bold", "Georgia Bold", "georgiab", "Times New Roman Bold",
+                      "timesbd", "LiberationSerif-Bold"],
+             "italic": ["DejaVuSerif-Italic", "NotoSerif-Italic", "Georgia Italic", "georgiai",
+                        "Times New Roman Italic", "timesi", "LiberationSerif-Italic"]}
 SR = 48000
 
 
@@ -55,12 +68,62 @@ def pop(x):
     return 1 + (c + 1) * x ** 3 + c * x ** 2
 
 
-def font(name, size):
-    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+def _squash(x):
+    return x.lower().replace(" ", "").replace("-", "").replace("_", "")
+
+
+@functools.lru_cache(maxsize=None)
+def _font_files():
+    out = []
+    for d in FONT_DIRS:
+        for root, _, files in os.walk(os.path.expanduser(d)):
+            out += [os.path.join(root, f) for f in files if f.lower().endswith((".ttf", ".otf", ".ttc"))]
+    return out
+
+
+def _fc(query):
+    """(file, family, style) fontconfig picks for a query, or None (no fontconfig)."""
+    if not shutil.which("fc-match"):
+        return None
+    r = subprocess.run(["fc-match", "-f", "%{file}\t%{family}\t%{style}", query], capture_output=True, text=True)
+    parts = r.stdout.split("\t")
+    return parts if r.returncode == 0 and len(parts) == 3 and os.path.exists(parts[0]) else None
+
+
+@functools.lru_cache(maxsize=None)
+def find_font(family, role):
+    """A font file for the family in a role ('bold': title + button, 'italic': tagline); falls back to a system
+    serif. None = nothing found (Pillow's built-in font is used)."""
+    styles, fam = STYLES[role], _squash(family)
+    for st in styles:                                   # 1. fontconfig, the family itself in a matching style
+        hit = _fc(f"{family}:style={st}")
+        if hit and _squash(hit[1].split(",")[0]) == fam and any(_squash(x) in _squash(hit[2]) for x in styles):
+            return hit[0]
+    files = [f for f in _font_files() if _squash(os.path.basename(f)).startswith(fam)]
+    for st in styles:                                   # 2. font folders, by file name
+        m = sorted((f for f in files if _squash(st) in _squash(os.path.basename(f))), key=len)
+        if m:
+            return m[0]
+    for name in FALLBACKS[role]:                        # 3. a system serif
+        m = sorted((f for f in _font_files() if _squash(os.path.basename(f)).startswith(_squash(name))), key=len)
+        if m:
+            return m[0]
+    hit = _fc(f"serif:{role}")                          # 4. whatever fontconfig substitutes
+    return hit[0] if hit else None
+
+
+@functools.lru_cache(maxsize=None)
+def font(path, size):
+    if path:
+        return ImageFont.truetype(path, size)
+    try:
+        return ImageFont.load_default(size)             # Pillow >= 10.1 scales its built-in font
+    except TypeError:
+        return ImageFont.load_default()
 
 
 class Card:
-    def __init__(self, w, h, seconds, colors, title, tagline):
+    def __init__(self, w, h, seconds, colors, title, tagline, family=DEFAULT_FONT):
         self.w, self.h, self.seconds = w, h, seconds
         self.text = hex_rgb(colors.get("text", "#F5EBD3"))
         self.accent = hex_rgb(colors.get("accent", "#E8663A"))
@@ -69,9 +132,10 @@ class Card:
         self.title, self.tagline = title, tagline
         s = w / 1080
         self.s = s
-        self.f_title = font("URWBookman-Demi.otf", int(112 * s))
-        self.f_tag = font("URWBookman-LightItalic.otf", int(46 * s))
-        self.f_btn = font("URWBookman-Demi.otf", int(54 * s))
+        self.bold, self.italic = find_font(family, "bold"), find_font(family, "italic")
+        self.f_title = font(self.bold, int(112 * s))
+        self.f_tag = font(self.italic, int(46 * s))
+        self.f_btn = font(self.bold, int(54 * s))
         self.bg = self._background()
         rng = np.random.default_rng(7)
         n = 70
@@ -159,7 +223,7 @@ class Card:
                                 fill=fill + (255,), outline=mix(self.accent, self.text, done) + (255,),
                                 width=max(2, int(4 * s * sc)))
             label = "SUBSCRIBED" if done > 0.5 else "SUBSCRIBE"
-            f = font("URWBookman-Demi.otf", max(8, int(54 * s * sc * (0.86 if done > 0.5 else 1))))
+            f = font(self.bold, max(8, int(54 * s * sc * (0.86 if done > 0.5 else 1))))
             b = d.textbbox((0, 0), label, font=f)
             tw = b[2] - b[0]
             chk = 46 * s * sc if done > 0.5 else 0
@@ -253,7 +317,9 @@ def build(channel_name, fmt="short", seconds=3.2, title=None, tagline=None):
     w, h = SIZES[fmt]
     colors = (ch.get("captions") or {}).get("colors") or {}
     card = Card(w, h, seconds, colors, title or ec.get("title") or ch.get("display_name") or channel_name,
-                tagline or ec.get("tagline") or "More stories like this")
+                tagline or ec.get("tagline") or "More stories like this",
+                (ch.get("captions") or {}).get("font") or DEFAULT_FONT)
+    print(f"  fonts: {card.bold or 'built-in'}, {card.italic or 'built-in'}")
     os.makedirs(os.path.join(HERE, "endcards"), exist_ok=True)
     out = os.path.join(HERE, "endcards", f"{channel_name}_{fmt}.mp4")
     wav = out[:-4] + ".wav"

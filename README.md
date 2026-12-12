@@ -38,6 +38,8 @@ pulling new code never touches it.
 3. **End card:** set `end_card` in the profile (`{"short": "endcards/<name>_short.mp4", "tagline": "..."}`) and run
    `python endcard.py --channel <name>`. Every short then ends with a 3 s subscribe card in your colours (title =
    `display_name`); a story skips it with `"end_card": false`. Leave `end_card` out for no card.
+   **Fonts:** nothing to install. Captions and the end card use the profile's `captions.font` (any installed family,
+   e.g. `"Georgia"` on a Mac); a missing font falls back to a system serif.
 4. **Music:** royalty-free tracks in `music/<name>/` (see `docs/music.html`). **Names:** words the voice gets wrong go
    in the profile's `pronounce` map (IPA in slashes).
 5. **Each episode:** draft or write the story, read it against the source, `python checks.py <story> --approve`,
