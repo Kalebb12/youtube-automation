@@ -1,6 +1,6 @@
 """
 Runs ON YOUR LAPTOP. Automatic checks for story-engine stories (scenes with "segments").
-Failures block approval: run_kaggle.py (both backends) refuses an approved story that fails them,
+Failures block approval: make_images.py (both backends) refuses an approved story that fails them,
 and `--approve` only sets "status": "approved" when everything passes.
 
     python checks.py joseph_part1             # list problems (exit 1 if any)

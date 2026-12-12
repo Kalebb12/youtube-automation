@@ -32,7 +32,7 @@
 <h1 id="web-interface">Web interface — <code>web.py</code><a class="anchor" href="#web-interface" aria-label="Link to this section">#</a></h1>
 <p>One local page that does everything the command-line scripts do: write and edit stories, render images, pick
 takes, approve portraits, narrate, assemble, and delete. Every button runs the same script you would type
-(<code>run_kaggle.py</code>, <code>voice.py</code>, <code>assemble.py</code>...), so the same checks and gates apply.
+(<code>make_images.py</code>, <code>voice.py</code>, <code>assemble.py</code>...), so the same checks and gates apply.
 It needs nothing beyond the Python standard library.</p>
 
 <h2 id="start-it">Start it<a class="anchor" href="#start-it" aria-label="Link to this section">#</a></h2>
@@ -64,7 +64,7 @@ Hover a card for its <strong>Delete</strong> button (see <a href="#deleting">Del
 validated first; engine stories (with <code>segments</code>) run <code>checks.py --approve</code>.
 <strong>Back to draft</strong> undoes it (the story then won't render until approved again).</li>
 <li><strong>▶ Make episode</strong> - <code>make_episode.py</code>: images, narration, video in one go. Approved only.</li>
-<li><strong>Render N missing / Render stale</strong> - <code>run_kaggle.py</code> for images that are missing or no
+<li><strong>Render N missing / Render stale</strong> - <code>make_images.py</code> for images that are missing or no
 longer match their prompt. Approved only.</li>
 <li><strong>Make portraits</strong> - <code>refs.py make</code> for this story's characters.</li>
 <li><strong>Run checks</strong> - engine stories only: <code>checks.py</code> without approving.</li>
@@ -73,7 +73,8 @@ longer match their prompt. Approved only.</li>
 <li><strong>Problems</strong> (red: must be fixed before approving) and <strong>image warnings</strong> (yellow).</li>
 <li><strong>Narration &amp; video:</strong> <strong>1. Voice</strong> runs <code>voice.py</code> (tick <em>names ok</em> to
 let espeak guess names not in any <code>pronounce</code> map); <strong>2. Video</strong> runs <code>assemble.py</code>
-with <em>no music</em>, <em>flat</em> (no parallax) and <em>no effects</em> options. Each shows its progress.</li>
+with <em>no music</em>, <em>flat</em> (no parallax), <em>no effects</em>, <em>no sound effects</em> and <em>redo all clips</em>
+(ignore the render cache) options. Each shows its progress; the video shows which part of the final encode it is on.</li>
 <li><strong>YouTube description</strong> (when <code>assemble.py</code> has written one) and
 <strong>Characters &amp; places</strong>: edit a description here; every scene using it becomes stale and re-renders on
 the next run.</li>
@@ -99,7 +100,7 @@ in <code>stories/&lt;series&gt;/&lt;name&gt;/</code> too.</td></tr>
 <tr><td><strong>Delete… → All images &amp; takes</strong></td><td>story header</td><td>every <code>scene_XX.png</code>,
 <code>takes/</code>, <code>depth/</code>, <code>masks/</code> and the manifest entries. Narration and the story stay.</td></tr>
 <tr><td><strong>Delete… → Video</strong> / <strong>Delete video</strong></td><td>header / under the video</td><td>the
-mp4 and its <code>.work/</code> clips.</td></tr>
+mp4 and its <code>.work/</code> render cache (scene clips and encoded parts).</td></tr>
 <tr><td><strong>Delete image</strong></td><td>a scene</td><td>that scene's image, its depth maps and masks. It renders
 again on the next run; its takes stay.</td></tr>
 <tr><td><strong>×</strong> (on hover)</td><td>a take</td><td>that one take.</td></tr>
@@ -158,7 +159,8 @@ the final encode, with the time elapsed and, where there is a real count, the ti
 <li>Scripts started from a terminal in this folder show too (found by process; their progress is read from the files they
 write).</li>
 <li>A job's output streams into the panel at the bottom right (<strong>Log</strong> opens it).
-<strong>Stop</strong> ends the job and its children (voice, assemble, ffmpeg); a stopped assemble leaves the old mp4.</li>
+<strong>Stop</strong> ends the job and its children (voice, assemble, ffmpeg); a stopped assemble leaves the old mp4, and
+assembling again reuses the clips and parts it had finished.</li>
 <li>The <strong>Jobs</strong> page lists every job started since <code>web.py</code> started; click one for its output.
 The list is in memory only and empties when <code>web.py</code> restarts.</li>
 <li>While a story has a job running, its heavy buttons are disabled and deleting it is refused.</li>

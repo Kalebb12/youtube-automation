@@ -106,13 +106,13 @@ is in <code>reports/Storytelling image prompts.md</code> (local, not committed).
 </table></div>
 <p>The image models above are the Kaggle fallback; Agnes uses its own <code>agnes-image-2.5-flash</code>. Each model is
 cached once on Kaggle by its own CPU-only notebook:</p>
-<pre><code class="language-bash">python run_kaggle.py --setup-model flux2-klein    # or: sdxl, or no name = every model the channels use
+<pre><code class="language-bash">python make_images.py --setup-model flux2-klein    # or: sdxl, or no name = every model the channels use
 </code></pre>
-<p><code>run_kaggle.py</code> only attaches the caches the approved stories need, and refuses to start if one
+<p><code>make_images.py</code> only attaches the caches the approved stories need, and refuses to start if one
 is missing. One Kaggle job can render stories from channels on different models: <code>generate.py</code>
 groups them and loads each model once.</p>
 <h2 id="backends">Backends (Agnes, Kaggle fallback)<a class="anchor" href="#backends" aria-label="Link to this section">#</a></h2>
-<p>Where the images are made: <code>--backend</code> on <code>run_kaggle.py</code>, <code>make_episode.py</code>,
+<p>Where the images are made: <code>--backend</code> on <code>make_images.py</code>, <code>make_episode.py</code>,
 <code>takes.py</code> and <code>refs.py make</code>. <strong>Agnes is the renderer while its API is free.</strong> If it
 becomes paid, put <code>IMAGE_BACKEND=kaggle</code> in <code>.env</code>: Kaggle's free GPU is the (weaker) substitute.
 Everything after (narration, video) is the same either way. <code>--download</code> and <code>--setup-model</code> are Kaggle only.</p>
@@ -129,10 +129,10 @@ Everything after (narration, video) is the same either way. <code>--download</co
 <tr><td>Size</td><td>768&times;1344 (Short)</td><td>736&times;1312 at the <code>1K</code> tier (<code>AGNES_SIZE=2K</code> for more)</td></tr>
 </tbody>
 </table></div>
-<pre><code class="language-bash">python run_kaggle.py david_goliath                  # Agnes: missing or out-of-date scenes only
-python run_kaggle.py david_goliath --only 3,5       # re-render scenes 3 and 5
+<pre><code class="language-bash">python make_images.py david_goliath                  # Agnes: missing or out-of-date scenes only
+python make_images.py david_goliath --only 3,5       # re-render scenes 3 and 5
 python make_episode.py david_goliath                # images -> voice -> video
-python run_kaggle.py david_goliath --backend kaggle # on the Kaggle GPU instead
+python make_images.py david_goliath --backend kaggle # on the Kaggle GPU instead
 </code></pre>
 <p>Agnes writes the same files as Kaggle: <code>images/&lt;story&gt;/scene_XX.png</code>, takes in
 <code>takes/</code> for <code>pick.py</code>, <code>story.json</code>, and an entry per scene in
@@ -216,7 +216,7 @@ comma phrases for SDXL and sentences for FLUX. The channel <code>style</code> is
 is sent with every draft.</p>
 <h2 id="checks-before-the-gpu">Checks (before the GPU)<a class="anchor" href="#checks-before-the-gpu" aria-label="Link to this section">#</a></h2>
 <p><code>common.image_problems()</code> - errors in <code>script.py</code> (the draft goes back to the model with the exact
-problem), warnings in <code>run_kaggle.py</code>:</p>
+problem), warnings in <code>make_images.py</code>:</p>
 <ul>
 <li>too many named characters in one image for the model;</li>
 <li>a character or place name written without <code>{braces}</code>;</li>
@@ -258,7 +258,7 @@ python pick.py fiery_furnace 5 2239     # use seed 2239 for scene 5 (recorded in
 python assemble.py fiery_furnace
 </code></pre>
 <p>To redo only some scenes, optionally with takes, without re-rendering the whole story:</p>
-<pre><code class="language-bash">python run_kaggle.py fiery_furnace --scenes 4 5 --takes 3
+<pre><code class="language-bash">python make_images.py fiery_furnace --scenes 4 5 --takes 3
 </code></pre>
 <p>Each FLUX.2 klein image takes ~1.5 min of GPU on a T4, so 2 scenes × 3 takes is ~9 min plus ~2 min to load the model.
 The other scenes' images are kept as they are.</p>
@@ -272,7 +272,7 @@ python refs.py make david_goliath          # 3 portrait takes per missing charac
 python refs.py pick david_goliath DAVID 17563    # approve one -> refs/bible/DAVID.png
 </code></pre>
 <p>Then set <code>&quot;references&quot;: true</code> on the story (or the channel profile) and render as usual
-(<code>run_kaggle.py</code>, <code>takes.py</code> or <code>make_episode.py</code>).</p>
+(<code>make_images.py</code>, <code>takes.py</code> or <code>make_episode.py</code>).</p>
 <ul>
 <li><strong>Portraits are reused.</strong> They live in <code>refs/&lt;channel&gt;/&lt;NAME&gt;.png</code> and are committed, so Part 7 of a
 series uses the same Moses as Part 1. Each has a <code>.json</code> with the description it was made from; if you
@@ -292,10 +292,10 @@ printed), and for places.</li>
 enough - most likely for someone who ages across a series. So far they are enough, at no training cost.</p>
 <h2 id="fixing-an-image">Fixing an image<a class="anchor" href="#fixing-an-image" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Re-roll: <code>python takes.py &lt;story&gt; --scenes 5</code> - three pictures on one contact sheet, choose by number. (By hand: <code>python run_kaggle.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>.) Or set <code>&quot;seed&quot;: 555</code> on the scene.</li>
+<li>Re-roll: <code>python takes.py &lt;story&gt; --scenes 5</code> - three pictures on one contact sheet, choose by number. (By hand: <code>python make_images.py &lt;story&gt; --scenes 5 --takes 3</code>, then <code>python pick.py</code>.) Or set <code>&quot;seed&quot;: 555</code> on the scene.</li>
 <li>Adjust the scene's <code>image_prompt</code> directly; keep <code>{NAME}</code> placeholders.</li>
 <li>A character looks wrong everywhere: tighten their entry in <code>characters</code> (most distinctive first). A place changes between scenes: add it to <code>places</code>.</li>
-<li>Then <code>python run_kaggle.py &lt;story&gt;</code> (or <code>--scenes</code> for just the changed ones); <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
+<li>Then <code>python make_images.py &lt;story&gt;</code> (or <code>--scenes</code> for just the changed ones); <code>voice.py</code> is cached, so only <code>assemble.py</code> needs re-running.</li>
 </ul>
 
       </article>

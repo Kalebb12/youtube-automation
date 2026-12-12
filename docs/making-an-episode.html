@@ -69,7 +69,7 @@
 </tbody>
 </table></div>
 <p>One-time setup before your first episode: see <a href="index.html#one-time-setup">Overview &amp; setup</a>, including
-<code>python run_kaggle.py --setup-model</code> (caches the image model on Kaggle).</p>
+<code>python make_images.py --setup-model</code> (caches the image model on Kaggle).</p>
 <h2 id="story-engine">The story engine (research, beats, script)<a class="anchor" href="#story-engine" aria-label="Link to this section">#</a></h2>
 <p>The engine writes scripts that tell a gripping story - hook, tension, turns, payoff - instead of reading
 verses. It may draw on more than the passage, but every sentence is labelled with where it comes from, and
@@ -276,8 +276,8 @@ drops it from the queue, it waits <code>--wait</code> minutes (default 30) and t
 (<code>pick.py</code>), missing character portraits when references are on. Run it again after each. Watching the
 result is still yours.</p>
 <h2 id="3-render-the-images-kaggle-gpu">3. Render the images<a class="anchor" href="#3-render-the-images-kaggle-gpu" aria-label="Link to this section">#</a></h2>
-<pre><code class="language-bash">python run_kaggle.py fiery_furnace      # or no name: every approved story (Agnes API, the default)
-python run_kaggle.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead
+<pre><code class="language-bash">python make_images.py fiery_furnace      # or no name: every approved story (Agnes API, the default)
+python make_images.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead
 </code></pre>
 <ul>
 <li>Agnes (default): one API request per scene, saved as it goes; scenes already rendered and current are skipped.
@@ -366,7 +366,7 @@ that contradicts the narration.</p>
 </tr>
 <tr>
 <td>an image prompt, seed, character description</td>
-<td><code>run_kaggle.py</code> + <code>assemble.py</code> (voice is cached)</td>
+<td><code>make_images.py</code> + <code>assemble.py</code> (voice is cached)</td>
 </tr>
 <tr>
 <td>the voice or speed</td>
@@ -374,7 +374,7 @@ that contradicts the narration.</p>
 </tr>
 <tr>
 <td>motion (parallax, transitions, fades)</td>
-<td><code>assemble.py</code> (depth maps are cached)</td>
+<td><code>assemble.py</code> (depth maps are cached; clips re-render only where the motion changed)</td>
 </tr>
 <tr>
 <td>music</td>
@@ -383,6 +383,11 @@ that contradicts the narration.</p>
 </tbody>
 </table></div>
 <p><code>voice.py</code> and <code>assemble.py</code> warn you if image prompts changed since the images were rendered.</p>
+<p><code>assemble.py</code> keeps every scene clip and every encoded part (8 scenes each) in <code>images/&lt;story&gt;/.work/</code>,
+so after any of the fixes above it only re-renders what changed: a new picture for scene 40 redoes that clip and the one part it is
+in, then joins the parts again in seconds. A change that moves the timing (a re-spoken line, a pacing change) redoes the clips after
+it, because the floating dust is timed on the whole video's clock. <code>--fresh</code> (or <em>redo all clips</em> in the web page)
+ignores the cache.</p>
 <h2 id="series-the-next-part">Series: the next part<a class="anchor" href="#series-the-next-part" aria-label="Link to this section">#</a></h2>
 <p>For a multi-part story, draft each later part with <code>--continue-from &lt;previous id&gt;</code>: the previous
 episode's characters are reused word for word (so people look the same across episodes) and its

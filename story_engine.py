@@ -30,7 +30,7 @@ import json, os, re, sys, time
 import script as v1
 import atmos
 import checks
-from common import (_norm, NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
+from common import (_norm, COLD_OPEN_RULES, NEWCOMER_CRITIC, NEWCOMER_RULES, PRONOUNCE_RULE, PRONOUNCE_SCHEMA, SCENES_DIR, add_cta, char_desc, ending_rules, playlist_for_type,
                     playlist_of, story_cta, image_problems, load_channel,
                     pronounce_problems, ref_base, ref_info,
                     validate_story)
@@ -346,12 +346,15 @@ def beats_prompt(channel, fmt, spec, research):
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'] + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
+{chr(10).join('- ' + r for r in eng['rules'] + COLD_OPEN_RULES + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS (label each beat with every tier it draws on):
 {tiers_text(eng)}
 
-Build a beat sheet for a {fmt} video ({duration_text(spec)}). Start from the chosen hook.
+Build a beat sheet for a {fmt} video ({duration_text(spec)}). Beat 1 (job 'hook') is the cold open: the
+craziest moment of the story, pulled forward from where it really happens, using the chosen hook's wording if it
+fits. It opens a loop (how / why did this happen?) that only a beat AFTER the rewind closes, when the story gets back
+to that moment.
 
 Structure for {fmt}: {structure}
 Each beat's 'section' says which part of that structure it is ({', '.join(secs)}), in that order; every part
@@ -362,7 +365,8 @@ tier sources used (with verse refs from the PASSAGE in 'refs', or citations from
 and open loops opened (a question now in the viewer's head, with an id) or closed (ids answered in this beat),
 and seconds (the beats add up to the format's length).
 {"Every loop opened must be closed by the payoff." if fmt == "short" else "Every loop must be closed by the end, except one the tease opens for the next episode."}
-Events from the passage stay in their real order; history and tradition only from the research file.
+After the cold open, events from the passage stay in their real order; history and tradition only from the
+research file.
 
 Every beat must earn its place: if it doesn't create curiosity, tension or feeling, cut it. Then check every turn,
 reveal and payoff: what must a first-time listener already know for it to land? Each such fact (the promise before
@@ -384,6 +388,16 @@ def loop_problems(beats, fmt):
             opened.setdefault(o.get("id"), (i, o.get("question", ""), b.get("job")))
     if not opened:
         errs.append("no open loops - the hook must plant a question the viewer needs answered")
+    # cold open: the hook's question (how did THIS happen?) is answered later, once the story is back to that moment
+    if beats and beats[0].get("job") == "hook":
+        hook_loops = {o.get("id") for o in beats[0].get("loops_opened") or []}
+        if not hook_loops:
+            errs.append("beat 1 (the cold open) must open a loop - 'how / why did this happen?' - about its crazy moment")
+        else:
+            late = {c for b in beats[len(beats) // 2:] for c in b.get("loops_closed") or []}
+            if not hook_loops & late:
+                errs.append("the cold open's loop is closed too early - it should only be answered in the second half, "
+                            "when the story gets back to that moment; keep the explanation until then")
     for lid, (i, q, job) in opened.items():
         if lid not in closed and not (fmt == "long" and job == "tease"):
             errs.append(f"loop {lid} (\"{q[:60]}\", opened in beat {i}) is never closed")
@@ -595,7 +609,7 @@ narration from the BEAT SHEET as story.json scenes.
 NARRATOR: {n['persona']}. TONE: {n['tone']}.
 
 RULES:
-{chr(10).join('- ' + r for r in eng['rules'] + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
+{chr(10).join('- ' + r for r in eng['rules'] + COLD_OPEN_RULES + NEWCOMER_RULES + ending_rules(channel, research_playlist(channel, research)))}
 
 SOURCE TIERS - every sentence belongs to exactly one, and is labelled with it:
 {tiers_text(eng)}
@@ -623,7 +637,8 @@ QUOTES: {quote_rule}
   order the segments ARE the narration. A tradition segment says its source out loud ("According to ...").
 - Word budget: {lo}-{hi} words in total. Read-aloud pace ~150 words/min - count them.
 - Spoken storyteller voice: clear, natural sentences of varied length, plain words. Spell out numbers. No headings, emojis, stage
-  directions, "In this video", or chapter references. The first words of scene 1 are the hook itself.
+  directions, "In this video", or chapter references. The first words of scene 1 are the hook itself: the
+  craziest moment, unexplained; the scene after the cold open signposts the rewind.
 - Write the image as a visual moment (who, where, action, light), using {{CHARACTER}} and {{LOCATION}}
   placeholders from the characters and places blocks. Never show God; never show Jesus's face ({hidden}: seen
   from behind, in silhouette, or only hands/feet).
@@ -704,8 +719,8 @@ def ending_problems(story, channel):
     cta = story_cta(channel, story.get("playlist"))
     own = [g for g in story["scenes"][-1].get("segments") or [] if g.get("tier") == "outro" and g.get("text") != cta]
     return [] if own else ["the last scene has no closing words to the viewer: end it with 'outro' segment(s) "
-                           "as the ENDING rules say (a loop back to the opening, a question with an opinion in "
-                           "it, or a one-line motivation)"]
+                           "as the ENDING rules say (the lesson in one plain line, or a question with an opinion in "
+                           "it)"]
 
 
 def to_engine_story(raw, sid, series, channel, research, sources, fmt, previous, folder):

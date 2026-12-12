@@ -49,10 +49,11 @@ python script.py --channel mychannel --passage "Daniel 3:13-28" --brief "the fie
 #   read scenes/<id>.json against the source, fix it, set "status": "approved"            #    you review
 python refs.py make <id>     # optional: one portrait per character, then refs.py pick <id> NAME <seed>
 python make_episode.py <id>  # 1-3 in one go: images -> narration -> video
-#   or step by step:  python run_kaggle.py <id>   python voice.py <id>   python assemble.py <id>
+#   or step by step:  python make_images.py <id>   python voice.py <id>   python assemble.py <id>
 ```
 
-The video lands in `images/<id>/<id>.mp4`.
+The video lands in `images/<id>/<id>.mp4`. Clips and encoded parts are cached in `images/<id>/.work/`, so assembling
+again only redoes what changed and long videos don't need more memory than shorts (`--fresh` rebuilds everything).
 
 ## The story engine
 
@@ -85,10 +86,10 @@ Images can be rendered in two places; everything after (voice, video) is the sam
 | `kaggle` | Kaggle's free T4 GPU, FLUX.2 klein / SDXL | free (~30 GPU h/week) | batch job; seeds reproduce images |
 
 ```bash
-python run_kaggle.py david_goliath                 # Agnes: missing / out-of-date scenes only
-python run_kaggle.py david_goliath --only 3,5      # re-render these
-python run_kaggle.py david_goliath --only 4 --takes 3   # 3 takes of scene 4, then: python pick.py david_goliath 4 <seed>
-python run_kaggle.py david_goliath --backend kaggle   # Kaggle instead (or IMAGE_BACKEND=kaggle in .env)
+python make_images.py david_goliath                 # Agnes: missing / out-of-date scenes only
+python make_images.py david_goliath --only 3,5      # re-render these
+python make_images.py david_goliath --only 4 --takes 3   # 3 takes of scene 4, then: python pick.py david_goliath 4 <seed>
+python make_images.py david_goliath --backend kaggle   # Kaggle instead (or IMAGE_BACKEND=kaggle in .env)
 ```
 
 Agnes retries 429/5xx with backoff; after 3 failures on a scene it stops and suggests

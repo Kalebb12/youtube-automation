@@ -101,7 +101,7 @@ missing = [m for m in stories_by_model if m not in caches]
 if missing:
     print("=" * 70)
     print(f"WARNING: no cached copy of {missing} under /kaggle/input - downloading from Hugging Face")
-    print("(slow, uses GPU time). Fix: python run_kaggle.py --setup-model <model> on your laptop.")
+    print("(slow, uses GPU time). Fix: python make_images.py --setup-model <model> on your laptop.")
     print("=" * 70)
 else:
     os.environ["HF_HUB_OFFLINE"] = "1"          # never touch the network for models

@@ -1,5 +1,5 @@
 """
-Runs ON YOUR LAPTOP. Choose between takes of a scene (rendered with run_kaggle.py --takes N,
+Runs ON YOUR LAPTOP. Choose between takes of a scene (rendered with make_images.py --takes N,
 or with "takes": N on the scene).
 
 Usage:
@@ -58,7 +58,7 @@ def main():
     if args.scene is None or args.seed is None:
         if not takes:
             sys.exit(f"No takes for {args.story}. Render some: "
-                     f"python run_kaggle.py {args.story} --scenes <id> --takes 3")
+                     f"python make_images.py {args.story} --scenes <id> --takes 3")
         for sid, seeds in sorted(takes.items()):
             print(f"scene {sid}: " + "  ".join(
                 f"{seed} (images/{args.story}/takes/scene_{sid:02d}_s{seed}.png)" for seed in seeds))

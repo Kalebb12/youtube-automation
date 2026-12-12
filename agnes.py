@@ -3,8 +3,8 @@ Runs ON YOUR LAPTOP. The image renderer (default backend): renders approved stor
 API (OpenAI-compatible, https://apihub.agnes-ai.com/v1). The Kaggle GPU job is the fallback for when
 the free Agnes API becomes paid (--backend kaggle, or IMAGE_BACKEND=kaggle in .env).
 
-    python run_kaggle.py moses_part03             # missing / out-of-date scenes only
-    python run_kaggle.py moses_part03 --only 3,5  # re-render these scenes
+    python make_images.py moses_part03             # missing / out-of-date scenes only
+    python make_images.py moses_part03 --only 3,5  # re-render these scenes
     python make_episode.py moses_part03           # images -> voice -> video
 
 Same inputs and outputs as the Kaggle renderer: approved stories from scenes/, the channel's style,
@@ -26,7 +26,7 @@ next time.
 
 The default backend (free for this account; key in AGNES_API_KEY, .env). IMAGE_BACKEND=kaggle in .env switches back.
 """
-import base64, json, os, sys, time, urllib.error, urllib.request
+import base64, http.client, json, os, sys, time, urllib.error, urllib.request
 from common import (IMAGES_DIR, PLACEHOLDER, SCENES_DIR, load_channel, ref_base, load_dotenv, filled_prompt, ref_path,
                     ref_problems, scene_refs, scenes_to_render, uses_references)
 
@@ -116,8 +116,8 @@ def call(key, body):
         detail = e.read().decode(errors="replace")[:500]
         retry = e.code in RETRY_STATUS or e.code >= 500
         raise AgnesError(f"HTTP {e.code}: {detail}", e.code, retry, _wait_from(e.headers)) from None
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-        raise AgnesError(f"network error: {getattr(e, 'reason', e)}") from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
+        raise AgnesError(f"network error: {getattr(e, 'reason', None) or type(e).__name__}") from None
     except json.JSONDecodeError:
         raise AgnesError("response was not JSON") from None
     item = (resp.get("data") or [{}])[0]
@@ -127,7 +127,7 @@ def call(key, body):
         try:
             with urllib.request.urlopen(item["url"], timeout=TIMEOUT_S) as r:
                 return r.read()
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
             raise AgnesError(f"couldn't download the image: {getattr(e, 'reason', e)}") from None
     raise AgnesError(f"no image in response: {json.dumps(resp)[:300]}")
 
@@ -173,14 +173,14 @@ def give_up(sid, scene_id, err, done):
     print(f"\nAgnes failed on {sid} scene {scene_id} after {ATTEMPTS if err.retryable else 1} "
           f"attempt(s): {err}\n{hint}{kept}"
           f"  Try again later (finished scenes are skipped), or render it on the Kaggle GPU instead:\n"
-          f"    python run_kaggle.py {sid} --backend kaggle --only {scene_id}\n"
+          f"    python make_images.py {sid} --backend kaggle --only {scene_id}\n"
           f"  Nothing was switched to Kaggle automatically.", file=sys.stderr)
     sys.exit(EXIT_AGNES_FAILED)
 
 
 def record(sid, story, rendered_now, entries):
     """images/<sid>/story.json: rendered scenes as they are now, the others as last rendered
-    (like run_kaggle.download), plus their entries in images/manifest.json (merged by scene id)."""
+    (like make_images.download), plus their entries in images/manifest.json (merged by scene id)."""
     out_dir = os.path.join(IMAGES_DIR, sid)
     rec = os.path.join(out_dir, "story.json")
     new = json.loads(json.dumps(story))

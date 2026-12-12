@@ -164,6 +164,12 @@ It is drawn while the clip renders, before the crossfades and captions, so the t
 <tr><td><code>heartbeat</code></td><td>the light pulses like a heartbeat, dark vignette (inside a belly, a pit, a tomb)</td><td>heartbeat, low drone</td></tr>
 <tr><td><code>heat</code></td><td>heat shimmer, white-hot glare</td><td>dry hot wind</td></tr>
 <tr><td><code>godrays</code></td><td>light slowly breaking through</td><td>soft calm air</td></tr>
+<tr><td><code>night</code></td><td>cold blue-black grade, dark edges that slowly breathe (dusk, dread)</td><td>low night wind</td></tr>
+<tr><td><code>embers</code></td><td>glowing sparks rising off fires, warm flicker</td><td>fire crackle</td></tr>
+<tr><td><code>sea</code></td><td>the picture rolls and bobs gently, like a boat on calm water</td><td>water lapping the hull, timbers creaking</td></tr>
+<tr><td><code>memory</code></td><td>flashback: warm faded tone, soft glow, dreamy dark edges, faint film flicker</td><td>a soft hush</td></tr>
+<tr><td><code>candle</code></td><td>one oil lamp in a dark room: warm grade, deep dark corners, the pool of light flickers and sways</td><td>a small flame fluttering in a quiet room</td></tr>
+<tr><td><code>outdoors</code></td><td>no change to the picture (outside by day: a road, a field, a courtyard)</td><td>a soft daytime breeze, distant birds</td></tr>
 </tbody></table></div>
 <p>Give the same atmos to every scene of a stretch (all the storm scenes): their sound runs as one unbroken bed.
 A scene's <code>"sfx"</code> adds one-off sounds on a spoken word or at a time; every <code>shake</code> hit gets a boom by itself.</p>
@@ -171,7 +177,7 @@ A scene's <code>"sfx"</code> adds one-off sounds on a spoken word or at a time; 
 {"id": 24, "atmos": "underwater", "sfx": [{"sound": "whale", "word": "swallowed"}, {"sound": "bubbles", "at": 0.2}], ...}
 </code></pre>
 <p>Built-in sounds (generated, no files): <code>thunder</code>, <code>boom</code>, <code>whale</code>, <code>splash</code>,
-<code>bubbles</code>. <b>Real recordings sound better:</b> put royalty-free files in <code>sfx/</code> and they are used
+<code>bubbles</code>, <code>chariots</code>, <code>crowd</code>, <code>whoosh</code> (into or out of a flashback), <code>arrow</code> (whistles in, thuds into wood), <code>whizz</code> (a near miss flying past, no impact), <code>quill</code> (a reed pen scratching papyrus), <code>trumpets</code> (a royal fanfare on long silver trumpets), <code>cheer</code> (a crowd rejoicing and clapping), <code>sword</code> (a blade drawn, ringing), <code>tear</code> (cloth ripping), <code>door</code> (a heavy door shutting and bolted). <b>Real recordings sound better:</b> put royalty-free files in <code>sfx/</code> and they are used
 instead - <code>sfx/thunder.mp3</code> (or several in <code>sfx/thunder/</code>, one picked each time),
 <code>sfx/bed_storm.mp3</code> for a background loop. Any other file (<code>sfx/crowd.mp3</code>) becomes a sound name
 you can use. <code>python atmos.py list</code> shows what is available.</p>
@@ -200,9 +206,9 @@ faces stable, no black frames - but it wasn't worth it:</p>
 has to stretch over 9-11 s scenes by playing forward and back. Next to depth parallax it added little.</li>
 <li><strong>Memory:</strong> it used 13.9 of the T4's 15 GB, so longer or sharper clips weren't possible.</li>
 </ul>
-<p>The whole feature (<code>run_kaggle.py --animate</code>, <code>kaggle_video/animate.py</code>, the two Wan cache notebooks,
+<p>The whole feature (<code>make_images.py --animate</code>, <code>kaggle_video/animate.py</code>, the two Wan cache notebooks,
 clip playback in <code>assemble.py</code>) is kept in git history at commit <code>c69ce33</code>. To bring it back:
-<code>git checkout c69ce33 -- run_kaggle.py assemble.py motion.py common.py kaggle_cache kaggle_video</code> (then re-add
+<code>git checkout c69ce33 -- make_images.py assemble.py motion.py common.py kaggle_cache kaggle_video</code> (then re-add
 the drafting changes made since). The Kaggle caches <code>wan22-5b-cache</code> and <code>wan22-5b-text-cache</code> may still exist
 on your account.</p>
 <h2 id="wan-modal">Wan2.2 14B clips on Modal (experimental)<a class="anchor" href="#wan-modal" aria-label="Link to this section">#</a></h2>

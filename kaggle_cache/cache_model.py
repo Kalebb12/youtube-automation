@@ -3,7 +3,7 @@ Runs ON KAGGLE, ONCE PER MODEL (no GPU needed). Downloads only the files that
 kaggle_sd/generate.py loads for one image model and saves them as this job's output.
 Image jobs attach that output, so they never download the model again.
 
-run_kaggle.py --setup-model <model> pushes a copy of this script with the MODEL line
+make_images.py --setup-model <model> pushes a copy of this script with the MODEL line
 below set, as its own Kaggle notebook (one cache notebook per model).
 
   sdxl         ~7 GB  -> models/sdxl-base, models/sdxl-vae, models/CACHE_OK.json
@@ -17,7 +17,7 @@ CACHE_OK.json is written last, only if every required file downloaded.
 """
 import json, os, socket, subprocess, sys, time
 
-MODEL = "sdxl"   # run_kaggle.py rewrites this line for each cache notebook
+MODEL = "sdxl"   # make_images.py rewrites this line for each cache notebook
 
 MODELS = {
     "sdxl": {

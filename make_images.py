@@ -1,20 +1,20 @@
 """
-Runs ON YOUR LAPTOP. The image controller (the name is historical): renders APPROVED stories in ./scenes
+Runs ON YOUR LAPTOP. The image controller: renders APPROVED stories in ./scenes
 on the default backend, Agnes (agnes.py, AGNES_API_KEY in .env), or - the fallback for when Agnes's
 free API becomes paid - on Kaggle: uploads the stories and channel profiles, starts the GPU job, waits,
 downloads. The default comes from IMAGE_BACKEND in .env (agnes|kaggle), else agnes.
 
 Usage:
-    python run_kaggle.py                 # all approved stories (only missing / out-of-date scenes)
-    python run_kaggle.py joseph_part1    # only these (must be approved)
-    python run_kaggle.py fiery_furnace --only 4,5 --takes 3
+    python make_images.py                 # all approved stories (only missing / out-of-date scenes)
+    python make_images.py joseph_part1    # only these (must be approved)
+    python make_images.py fiery_furnace --only 4,5 --takes 3
                                          # re-render only scenes 4 and 5 (= --scenes 4 5), 3 takes each to
                                          # choose from (python pick.py); the other images are kept
-    python run_kaggle.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead of Agnes
+    python make_images.py fiery_furnace --backend kaggle   # on the Kaggle GPU instead of Agnes
   Kaggle only:
-    python run_kaggle.py --setup-model   # ONE TIME per model: cache the image models the channels use
-    python run_kaggle.py --setup-model flux2-klein    # (or a specific one: sdxl | flux2-klein)
-    python run_kaggle.py --download      # just download the latest finished run
+    python make_images.py --setup-model   # ONE TIME per model: cache the image models the channels use
+    python make_images.py --setup-model flux2-klein    # (or a specific one: sdxl | flux2-klein)
+    python make_images.py --download      # just download the latest finished run
 
 Stories with "status": "draft" are skipped - review them and set "status": "approved".
 """
@@ -139,7 +139,7 @@ def stage_upload(names, scenes=None, takes=1):
         if set(scenes) - ids:
             sys.exit(f"{sid} has no scene(s) {sorted(set(scenes) - ids)}")
         if not os.path.exists(os.path.join(IMAGES_DIR, sid, "story.json")):
-            sys.exit(f"--scenes needs the rest of {sid} rendered first: run python run_kaggle.py {sid}")
+            sys.exit(f"--scenes needs the rest of {sid} rendered first: run python make_images.py {sid}")
         job["only"] = {sid: sorted(scenes)}
     if takes > 1:
         job["takes"] = takes
@@ -238,7 +238,7 @@ def require_cache(user, models):
     for m in missing:
         status = subprocess.run([KAGGLE, "kernels", "status", f"{user}/{CACHE_SLUGS[m]}"],
                                 capture_output=True, text=True).stdout.strip()
-        lines.append(f"  {m}: {status or 'not created yet'}  ->  python run_kaggle.py --setup-model {m}")
+        lines.append(f"  {m}: {status or 'not created yet'}  ->  python make_images.py --setup-model {m}")
     sys.exit("Model cache not found, so the GPU job was NOT started.\n" + "\n".join(lines) +
              "\n  (If a cache job is still running, wait for it to finish and try again.)")
 
@@ -391,7 +391,7 @@ if __name__ == "__main__":
         if args.download or args.setup_model:
             sys.exit("--download and --setup-model are Kaggle-only (agnes saves images as it goes)")
         if args.scenes and len(args.stories) != 1:
-            sys.exit("--only/--scenes needs exactly one story: python run_kaggle.py <story> --only 4,5 --backend agnes")
+            sys.exit("--only/--scenes needs exactly one story: python make_images.py <story> --only 4,5 --backend agnes")
         if not 1 <= args.takes <= 6:
             sys.exit("--takes must be 1-6")
         import agnes
@@ -406,11 +406,11 @@ if __name__ == "__main__":
              for p in glob.glob(os.path.join(CHANNELS_DIR, "*.json"))})
         for m in wanted:
             setup_model(user, m)
-        print("Now run:  python run_kaggle.py")
+        print("Now run:  python make_images.py")
         sys.exit(0)
     if not args.download:
         if args.scenes and len(args.stories) != 1:
-            sys.exit("--scenes/--only needs exactly one story: python run_kaggle.py <story> --scenes 4 5")
+            sys.exit("--scenes/--only needs exactly one story: python make_images.py <story> --scenes 4 5")
         if not 1 <= args.takes <= 6:
             sys.exit("--takes must be 1-6 (each take costs ~1.5 min of GPU on FLUX.2 klein)")
         stories = stage_upload(args.stories, args.scenes, args.takes)  # refuses if none approved

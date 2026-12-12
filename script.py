@@ -36,7 +36,7 @@ import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.req
 import clip_tokens
 from common import (add_cta, ending_rules, DIFFICULT_TAKES, EFFECTS, MAX_EFFECTS, FLUX_MAX_WORDS, HARD_SHOTS, MODEL_RULES, SCENES_DIR, channel_names, char_texts, filled_prompt,
                     image_model, image_problems, load_channel, load_dotenv, story_setting, validate_story,
-                    PRONOUNCE_RULE, PRONOUNCE_SCHEMA, pronounce_problems, to_pronounce, NEWCOMER_RULES)
+                    PRONOUNCE_RULE, PRONOUNCE_SCHEMA, pronounce_problems, to_pronounce, NEWCOMER_RULES, COLD_OPEN_RULES)
 
 load_dotenv()
 PROVIDERS = ("gemini", "groq", "claude", "agnes")
@@ -379,6 +379,7 @@ FORMAT RULES:
   fit about {channel['target_duration_s']} seconds). That is about {max(8, word_budget // n_scenes)} words PER SCENE
   (count them); spread words roughly evenly; no scene over 45 words.
 - Scene 1 narration is the hook: its first sentence must grab attention immediately.
+{chr(10).join('- ' + r for r in COLD_OPEN_RULES)}
 - Narration is spoken storytelling, not a summary, not verse-by-verse paraphrase. No headings, no emojis,
   no stage directions, no "In this video". Spell out numbers.
 {chr(10).join('- ' + r for r in NEWCOMER_RULES)}
@@ -968,7 +969,7 @@ def main(argv=None):
         for e in leftover:
             print(f"  - {e.split(' - ', 1)[-1]}")
     print("\nNext: read it (check every fact against the source), edit if needed, then set "
-          "\"status\": \"approved\" and run python run_kaggle.py")
+          "\"status\": \"approved\" and run python make_images.py")
 
 
 if __name__ == "__main__":

@@ -132,6 +132,17 @@ PRONOUNCE_SCHEMA = {"type": "array", "description": "how the narrator says every
                         "say": {"type": "string", "description": "plain-English respelling: lower-case syllables "
                                                                  "joined by hyphens, e.g. poo-rah"}},
                         "required": ["name", "say"]}}
+# Cold open (2026-12-12, user: "put the craziest part of the story first and then explain it later"). Used by both
+# drafters' prompts and the story engine's beat sheet; the engine also checks the hook's loop is answered after the rewind.
+COLD_OPEN_RULES = [
+    "Open on the CRAZIEST moment of the whole story - the strangest, most shocking or most impossible-sounding thing "
+    "that happens (usually the climax or the outcome, not the beginning) - told vividly in the present, with NO "
+    "explanation: the listener should think 'wait, what? how?'. If this story type's rules fix the first line (a "
+    "myth, a question), say that first line as its most startling version.",
+    "Then rewind with a clear signpost (\"But to understand how a man ends up there, go back ...\") and tell the story "
+    "in its real order, planting every setup, until it reaches that moment again - now it lands with full meaning, "
+    "and the explanation is the payoff. Never explain the opening moment before the story gets back to it.",
+]
 # Told to someone who has never heard the story (2026-12-06: a hand-written short read like a summary for people who
 # already knew it - the cuts to fit the word budget had taken the setups and kept the events). Used by both drafters'
 # prompts and the story engine's source critic. Generic on purpose: niche examples belong in the profile.
@@ -717,7 +728,7 @@ def story_dirs(names):
     if names:
         dirs = [d for d in dirs if os.path.basename(d) in names]
     if not dirs:
-        sys.exit("No stories found in images/ - run python run_kaggle.py first")
+        sys.exit("No stories found in images/ - run python make_images.py first")
     return dirs
 
 
@@ -738,7 +749,7 @@ def load_story(story_dir):
              if old.get(s["id"]) != (filled_prompt(s, story), s.get("seed"))]
     if stale:
         print(f"  NOTE: image prompts for scenes {stale} in scenes/{sid}.json changed since the "
-              f"images were made. Run python run_kaggle.py to refresh them.")
+              f"images were made. Run python make_images.py to refresh them.")
     return story, channel
 
 

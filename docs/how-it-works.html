@@ -30,7 +30,7 @@
       
       <article>
 <h1 id="how-it-works-and-why-it-s-built-this-way">How it works (and why it's built this way)<a class="anchor" href="#how-it-works-and-why-it-s-built-this-way" aria-label="Link to this section">#</a></h1>
-<pre><code>script.py ──▶ scenes/&lt;id&gt;.json (draft) ──you approve──▶ run_kaggle.py ──▶ Kaggle T4 (generate.py)
+<pre><code>script.py ──▶ scenes/&lt;id&gt;.json (draft) ──you approve──▶ make_images.py ──▶ Kaggle T4 (generate.py)
                                                                               │
           images/&lt;story&gt;/scene_XX.png ◀────────── kaggle kernels output ──────┘
                ├─ voice.py    → images/&lt;story&gt;/audio/scene_XX.wav
@@ -54,7 +54,7 @@ the channel caps how many. Invalid drafts go back to the model with the problems
 <p><strong>Each image model is cached once on Kaggle.</strong> <code>kaggle_cache/cache_model.py</code> downloads only the
 files a model needs (FLUX.2 klein 4B ~16 GB; SDXL ~7 GB) as a CPU job and saves them as output -
 one cache notebook per model, because Kaggle caps a notebook's output at ~20 GB. Every image job attaches that output and runs Hugging Face offline,
-so no GPU time goes to downloads. <code>run_kaggle.py</code> refuses to start without the cache.</p>
+so no GPU time goes to downloads. <code>make_images.py</code> refuses to start without the cache.</p>
 <p><strong>Images get as much design as the narration.</strong> The drafting model fills a structured shot per
 scene (pose, subject, action, face, gaze, detail, camera size and angle, setting, lighting) under per-model rules - see <a href="images.html">images</a>.</p>
 <p><strong>Pre-reading the weights.</strong> Kaggle mounts attached outputs lazily; loading SDXL via memory-mapped
@@ -68,6 +68,7 @@ sidechain compressor, and rotated per story (stable on re-runs).</p>
 <p><strong>Stills that move.</strong> <code>motion.py</code> estimates depth per image (small ONNX model on CPU, cached) and
 renders an eased camera move where near things shift against the background; <code>assemble.py</code>
 crossfades the scene clips with ffmpeg <code>xfade</code> and fades the ends. Free, no GPU.</p>
+<p><strong>Long videos and re-runs.</strong> <code>assemble.py</code> renders the video the way editing software does: each scene's moving clip is kept in <code>images/&lt;story&gt;/.work/</code> with a key of everything that went into it (picture, move, effects, timing, the motion code), the picture is encoded in parts of 8 scenes (each part also reads the scene before it, so the crossfade across the join is drawn exactly), the narration, sound effects and music are mixed and levelled once into one sound file, and the parts are joined without re-encoding. Memory use stays about the same for a 1-minute short and a 15-minute video; a re-run only redoes the scenes and parts that changed, and a stopped run loses one part at most. <code>--fresh</code> ignores the cache.</p>
 <p><strong>Narration timing drives the video.</strong> Each scene lasts exactly as long as its narration plus a
 short pause; subtitles are timed from the same durations, split into short chunks.</p>
 <p><strong>Narration is read from <code>scenes/</code></strong>, not from the copy rendered with the images, so text fixes
@@ -98,7 +99,7 @@ never need the GPU. The stages warn when image prompts changed after rendering.<
 <td>the source library: public-domain texts + your fact cards, full-text search, exact citations (used by <code>script.py research</code>)</td>
 </tr>
 <tr>
-<td><code>run_kaggle.py</code></td>
+<td><code>make_images.py</code></td>
 <td>stage 1 controller: stage approved stories, upload, run, download</td>
 </tr>
 <tr>
@@ -119,7 +120,7 @@ never need the GPU. The stages warn when image prompts changed after rendering.<
 </tr>
 <tr>
 <td><code>assemble.py</code></td>
-<td>stage 3: FFmpeg video</td>
+<td>stage 3: FFmpeg video, encoded in cached parts of 8 scenes and joined without re-encoding</td>
 </tr>
 <tr>
 <td><code>motion.py</code></td>

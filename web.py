@@ -7,7 +7,7 @@ Usage:
     python web.py --port 9000
 
 Standard library only. It listens on 127.0.0.1 (this computer only) and has no login, so don't expose it.
-Every action runs the existing scripts (script.py, chat_draft.py, run_kaggle.py, make_episode.py, voice.py,
+Every action runs the existing scripts (script.py, chat_draft.py, make_images.py, make_episode.py, voice.py,
 assemble.py, refs.py, pick.py, checks.py, ideas.py, playlists.py, library.py) as background jobs, so their
 rules and gates still apply; their output streams to the Jobs page. Approving is a button a HUMAN clicks
 after reading the story; engine stories (with segments) are approved through `checks.py --approve`.
@@ -93,7 +93,7 @@ def build_action(p):
             raise ValueError("only must look like 3,5")
         takes = int(p["takes"]) if p.get("takes") else None
         args = opt(opt(opt([s], "--only", p.get("only")), "--takes", takes), "--backend", p.get("backend"))
-        return f"Render {s}" + (f" scenes {p['only']}" if p.get("only") else ""), "run_kaggle.py", args, s
+        return f"Render {s}" + (f" scenes {p['only']}" if p.get("only") else ""), "make_images.py", args, s
     if a == "voice":
         s = story_arg(p)
         return f"Voice {s}", "voice.py", opt([s], "--names-ok", bool(p.get("names_ok"))), s
@@ -101,6 +101,7 @@ def build_action(p):
         s = story_arg(p)
         args = opt(opt(opt(opt([s], "--no-music", bool(p.get("no_music"))), "--flat", bool(p.get("flat"))),
                        "--no-effects", bool(p.get("no_effects"))), "--no-sfx", bool(p.get("no_sfx")))
+        args = opt(args, "--fresh", bool(p.get("fresh")))
         return f"Assemble {s}", "assemble.py", args, s
     if a == "preview":
         s = story_arg(p)
@@ -175,7 +176,8 @@ def build_action(p):
 
 # ---------- progress ----------
 SCENE_LINE = re.compile(r"^  scene (\d+): ", re.M)
-TRACKED = ("make_episode.py", "voice.py", "assemble.py", "run_kaggle.py", "refs.py", "takes.py", "script.py",
+PART_LINE = re.compile(r"^  part (\d+)/(\d+):", re.M)
+TRACKED = ("make_episode.py", "voice.py", "assemble.py", "make_images.py", "refs.py", "takes.py", "script.py",
            "chat_draft.py", "ideas.py", "library.py")
 
 
@@ -193,7 +195,7 @@ def story_of(script, args):
     if script == "script.py" and pos and pos[0] in ("init", "research", "beats", "write"):
         return pos[1].replace("/", "_") if len(pos) > 1 else None
     return pos[0] if pos and STORY_ID.match(pos[0]) and script in (
-        "make_episode.py", "voice.py", "assemble.py", "run_kaggle.py", "refs.py", "takes.py") else None
+        "make_episode.py", "voice.py", "assemble.py", "make_images.py", "refs.py", "takes.py") else None
 
 
 def step_progress(script, sid, log, started):
@@ -216,16 +218,23 @@ def step_progress(script, sid, log, started):
             final = "encoding the final video" in log
             if " -> " in log:
                 return 1.0, "video written"
+            parts = PART_LINE.findall(log)
+            if final and parts:
+                k, m = int(parts[-1][0]), int(parts[-1][1])
+                if k < m:
+                    return 0.88 + 0.1 * k / m, f"encoding the video: part {k + 1} of {m}"
+                return 0.98, "joining the parts and adding the sound"
         else:
-            clips = glob.glob(os.path.join(d, ".work", "scene_*.mp4"))
-            done = max(0, len(clips) - 1)          # the newest one is still being written
-            final = os.path.exists(os.path.join(d, f"{sid}.mp4.part"))
+            # finished clips have a .key file next to them (the render cache keeps them between runs)
+            clips = glob.glob(os.path.join(d, ".work", "scene_*.mp4.key"))
+            done = len(clips)
+            final = os.path.exists(os.path.join(d, f"{sid}.mp4.part")) or bool(glob.glob(os.path.join(d, ".work", "seg_*")))
         if final:
-            return 0.93, "encoding the final video (narration, music, captions)"
+            return 0.9, "encoding the video in parts (narration, music, captions)"
         if n and done >= n:
             return 0.88, "joining the clips"
         return (0.88 * done / n if n else None), f"moving clips: scene {done} of {n}"
-    if script in ("run_kaggle.py", "takes.py"):
+    if script in ("make_images.py", "takes.py"):
         if log is None:
             new = [p for p in glob.glob(os.path.join(d, "scene_*.png")) + glob.glob(os.path.join(d, "takes", "*.png"))
                    if os.path.getmtime(p) >= started]
@@ -257,7 +266,7 @@ def progress(script, args, log, started):
         return sid, 0.0, "starting"
     pos, k = marks[-1]
     sub = log[pos:]
-    child = {1: "run_kaggle.py", 2: "voice.py", 3: "assemble.py"}[k]
+    child = {1: "make_images.py", 2: "voice.py", 3: "assemble.py"}[k]
     frac, phase = step_progress(child, sid, sub, started)
     if "Done: images/" in log:
         return sid, 1.0, "done"
@@ -319,7 +328,7 @@ def activity():
     for p, child in outside_processes():
         sid, frac, phase = progress(p["script"], p["args"], None, p["started"])
         if child:                                              # make_episode run from a terminal
-            step = {"run_kaggle.py": 1, "voice.py": 2, "assemble.py": 3}.get(child["script"])
+            step = {"make_images.py": 1, "voice.py": 2, "assemble.py": 3}.get(child["script"])
             _, cf, cphase = progress(child["script"], child["args"], None, child["started"])
             frac = (step - 1 + (cf or 0)) / 3 if step else None
             phase = f"step {step}/3 - {cphase}" if step else cphase

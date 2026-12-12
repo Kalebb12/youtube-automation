@@ -239,7 +239,7 @@ async function viewStory(view, sid) {
   const opt = label => { const c = h("input", { type: "checkbox" }); return [c, h("label", { class: "inline" }, c, label)]; };
   const [namesOk, namesOkL] = opt("names ok (speak unlisted names)");
   const [noMusic, noMusicL] = opt("no music"), [flat, flatL] = opt("flat (no parallax)"), [noFx, noFxL] = opt("no effects");
-  const [noSfx, noSfxL] = opt("no sound effects");
+  const [noSfx, noSfxL] = opt("no sound effects"), [fresh, freshL] = opt("redo all clips (ignore cache)");
   const studio = h("div", { class: "panel studio" },
     h("h3", {}, "Narration & video"),
     h("div", { "data-story-activity": sid, class: "acts" }),
@@ -252,10 +252,10 @@ async function viewStory(view, sid) {
       h("div", {}, h("b", {}, "2. Video"), h("div", { class: "small muted" },
         d.video ? "video exists - assemble again after any change" : imgsDone < story.scenes.length ? `${story.scenes.length - imgsDone} image(s) missing` : "not assembled yet"),
         progressBar(d.video ? 1 : 0)),
-      h("div", { class: "row" }, noMusicL, flatL, noFxL, noSfxL,
+      h("div", { class: "row" }, noMusicL, flatL, noFxL, noSfxL, freshL,
         busy(h("button", { class: "primary", disabled: imgsDone < story.scenes.length,
           onclick: guard(() => act("assemble", { no_music: noMusic.checked, flat: flat.checked, no_effects: noFx.checked,
-            no_sfx: noSfx.checked })) }, "Assemble video")))));
+            no_sfx: noSfx.checked, fresh: fresh.checked })) }, "Assemble video")))));
 
   // header
   const approved = story.status === "approved";

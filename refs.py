@@ -19,7 +19,7 @@ FLUX.2 klein).
 """
 import argparse, glob, json, os, shutil, sys, zlib
 from common import REFS_DIR, char_desc, image_model, load_channel, ref_base, ref_info, ref_path, ref_problems, SCENES_DIR
-import run_kaggle as rk
+import make_images as rk
 
 TAKES = 3
 
@@ -154,7 +154,7 @@ def cmd_pick(sid, name, seed):
     json.dump({"description": char_desc(story["characters"][name]), "seed": int(seed), "story": sid},
               open(dst[:-4] + ".json", "w"), indent=2, ensure_ascii=False)
     print(f"{name}: portrait approved -> {os.path.relpath(dst)}" + (" (replaced the old one)" if old else ""))
-    print(f"Re-render scenes to use it: python run_kaggle.py {sid} --only <ids>   (or make_episode.py {sid})")
+    print(f"Re-render scenes to use it: python make_images.py {sid} --only <ids>   (or make_episode.py {sid})")
 
 
 if __name__ == "__main__":

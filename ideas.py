@@ -146,7 +146,7 @@ def schema(types, playlists=()):
     props = {
         "title": {"type": "string", "description": "working title, 2-8 words"},
         "angle_type": {"type": "string", "enum": types},
-        "hook": {"type": "string", "description": "the first spoken line of the video: the crisis or the question"},
+        "hook": {"type": "string", "description": "the first spoken line of the video: the craziest moment of the story, unexplained (or the question)"},
         "why_unknown": {"type": "string", "description": "why most people won't know this"},
         "sources": {"type": "array", "items": {"type": "string"},
                     "description": "first: the Bible passage, e.g. 'Judges 3:12-30'; then outside sources to check "
@@ -189,7 +189,8 @@ Every idea must be real: a story, verse, custom or tradition that actually exist
 invented facts, no fake hidden codes. The examples above show the KIND of idea; don't just repeat them.
 NEVER: {'; '.join(a.get('avoid', []))}.
 
-For each: title, angle_type, hook (the first spoken line - drop the viewer into the crisis or the question,
+For each: title, angle_type, hook (the first spoken line - drop the viewer straight into the craziest moment of the story, told without
+explanation (the video rewinds and explains it later), or the question,
 never a reference or "Did you know"), why_unknown (one line), sources (first the exact Bible passage the
 episode is built on, as 'Book chapter:verse-verse' - a question that spans books lists its passages in one
 source separated by ';', main one first, e.g. 'Genesis 14:17-20; Psalm 110:4; Hebrews 7:1-3'; then the outside sources a researcher should check, exactly

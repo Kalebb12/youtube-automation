@@ -15,9 +15,20 @@ effects are off, a matching background sound under the narration:
                 tight dark vignette (inside something)
     heat        heat shimmer, white-hot glare          | dry hot wind
     godrays     light slowly breaking through          | a soft calm air
+    night       cold blue-black grade, dark edges,     | a low night wind
+                slow breathing shadows (dread, dusk)
+    embers      sparks rising off fires, warm flicker  | fire crackle
+    sea         a boat rocking gently on calm water    | water lapping the hull, timber creaks
+    memory      flashback: warm faded tone, soft glow, | a soft hush
+                dreamy edges, faint film flicker
+    candle      one oil lamp in a dark room: warm     | a small flame fluttering, a quiet room
+                grade, deep dark corners, the light
+                flickering and swaying
+    outdoors    (no change to the picture)             | a soft daytime breeze, distant birds
 
 A scene's "sfx" adds one-off sounds: [{"sound": "whale", "word": "swallowed" | "at": 0.5, "volume_db": 0}].
-Built-in (generated, no files needed): thunder, boom, whale, splash, bubbles. Every "shake" hit also gets a
+Built-in (generated, no files needed): thunder, boom, whale, splash, bubbles, chariots, crowd, whoosh, arrow,
+whizz, quill, trumpets, cheer, sword, tear, door. Every "shake" hit also gets a
 boom automatically ("sfx": {"hit_booms": false} turns that off).
 
 Real recordings sound better than generated ones: put royalty-free files in sfx/ and they are used instead -
@@ -48,6 +59,12 @@ ATMOS = {
     "heartbeat": "inside something dark and alive (a belly, a pit, a tomb): the light pulses like a heartbeat",
     "heat": "scorching sun, desert, fever: heat shimmer and glare",
     "godrays": "light breaking through after darkness or a storm: the light slowly grows",
+    "night": "night or dusk outdoors, dread: cold dark grade, slow breathing shadows, low wind",
+    "embers": "campfires, torches, a burning city: sparks rising, warm flicker, fire crackle",
+    "sea": "in a boat on calm water: the picture rocks gently, water laps the hull, timbers creak",
+    "memory": "a flashback to something earlier: warm faded tone, soft glow, dreamy edges, faint flicker",
+    "candle": "indoors by one oil lamp at night: warm grade, dark corners, the light flickers and sways",
+    "outdoors": "outside by day (a road, a field, a courtyard): no change to the picture, a soft breeze and distant birds",
 }
 BUILTIN_SOUNDS = {
     "thunder": "a thunder crack and long rumble",
@@ -55,6 +72,17 @@ BUILTIN_SOUNDS = {
     "whale": "a low eerie call of a huge sea creature",
     "splash": "something heavy hitting water",
     "bubbles": "a burst of bubbles",
+    "chariots": "an army of horses and chariot wheels thundering closer, building to a roar",
+    "crowd": "a desperate crowd surging and shouting, many feet stampeding",
+    "whoosh": "a soft rising rush of air, for cutting into or out of a flashback",
+    "arrow": "an arrow (or a slung stone) whistling past and thudding into wood or earth",
+    "whizz": "something small flying fast past the ear, no impact (a stone from a sling, a near miss)",
+    "quill": "a reed pen scratching across papyrus, a few strokes",
+    "trumpets": "ancient silver trumpets sounding a royal fanfare, several blasts overlapping",
+    "cheer": "a joyful crowd: shouting, rhythmic clapping, rising and falling (a coronation, a victory)",
+    "sword": "a blade drawn from its sheath with a metallic ring",
+    "tear": "heavy cloth ripping (a garment torn in grief or rage)",
+    "door": "a heavy wooden door swinging shut with a deep thud and a bolt",
 }
 DEFAULTS = {"on": True, "volume_db": -9.0, "hit_booms": True}
 FLASH_KINDS = ("storm", "lightning")
@@ -137,6 +165,27 @@ class Visual:
             self.cfall = np.linspace(1.0, 0.25, ys.shape[0], dtype=np.float32)[:, None]
             teal = np.array([0.75, 0.62, 0.22], np.float32) * 0.6                          # BGR
             self.tealM = 0.55 * np.eye(3, dtype=np.float32) + teal[:, None] * np.full((1, 3), 1 / 3, np.float32)
+        if "embers" in self.kinds:
+            n = 140
+            self.em = (rng.uniform(0, w, n), rng.uniform(0, h, n), rng.uniform(40, 150, n) * u,
+                       rng.uniform(2.0, 5.5, n) * u, rng.uniform(0, 6.28, n), rng.uniform(0.5, 1.0, n))
+        if "night" in self.kinds:
+            nv = self._vignette(1.3)
+            self.nvig = cv2.merge([np.clip(nv * 255, 0, 255).astype(np.uint8)] * 3)
+            self.nightM = np.diag(np.array([1.02, 0.82, 0.68], np.float32))                    # BGR: cold blue
+        if "memory" in self.kinds:
+            mv = self._vignette(1.1)
+            self.mvig = cv2.merge([np.clip((0.35 + 0.65 * mv) * 255, 0, 255).astype(np.uint8)] * 3)
+            grey = np.array([0.114, 0.587, 0.299], np.float32)                                  # BGR luma
+            tint = np.array([0.80, 0.98, 1.12], np.float32)                                      # BGR: warm, faded
+            self.memM = 0.45 * np.eye(3, dtype=np.float32) + 0.55 * tint[:, None] * grey[None, :]
+        if "candle" in self.kinds:
+            ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+            grey = np.array([0.114, 0.587, 0.299], np.float32)
+            tint = np.array([0.62, 0.90, 1.18], np.float32)                                      # BGR: lamp-warm
+            self.candM = 0.55 * np.diag(tint) + 0.45 * tint[:, None] * grey[None, :]
+            lo = 4
+            self.lxs, self.lys = xs[::lo, ::lo] / w, ys[::lo, ::lo] / h
         if any(k in ("underwater", "heartbeat") for k in self.kinds):
             v = self._vignette(1.6 if "heartbeat" in self.kinds else 0.9)
             self.vig = cv2.merge([np.clip(v * 255, 0, 255).astype(np.uint8)] * 3)
@@ -145,7 +194,7 @@ class Visual:
             self.Y = np.tile(np.arange(h, dtype=np.float32)[:, None], (1, w))
             self.yv = np.arange(h, dtype=np.float32)
             self.xv = np.arange(w, dtype=np.float32)
-            self.heatM = np.diag(np.array([0.92, 1.0, 1.08], np.float32))
+            self.heatM = np.diag(np.array([0.97, 1.0, 1.03], np.float32))   # BGR: a touch warmer
 
     def _rain(self, rng, n, lmin, lmax, thick, alpha):
         cv2, w, h = self.cv2, self.w, self.h
@@ -209,15 +258,62 @@ class Visual:
             img = cv2.add(img, cv2.cvtColor(cv2.GaussianBlur(ov, (0, 0), 0.7), cv2.COLOR_GRAY2BGR))
             img = cv2.multiply(img, self.vig, scale=1 / 255)
         if "heat" in ks:
-            dx = (3.5 * u * np.sin(self.yv * 0.045 / u + t * 9.0) * (self.yv / h))[:, None]
-            dy = (2.0 * u * np.sin(self.xv * 0.03 / u + t * 7.0))[None, :]
+            # a faint haze rising off the ground: strongest at the bottom, nothing in the sky; slow, small
+            lo = np.clip((self.yv / h - 0.35) / 0.65, 0, 1) ** 1.5
+            dx = (1.1 * u * np.sin(self.yv * 0.06 / u + t * 4.0) * lo)[:, None]
+            dy = (0.6 * u * np.sin(self.xv * 0.04 / u + t * 3.2))[None, :] * lo[:, None]
             img = cv2.remap(img, self.X + dx, self.Y + dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-            img = self._bloom(img, 4, 4.5, 140, 3 * (0.22 + 0.08 * np.sin(t * 2.2)))
+            img = self._bloom(img, 4, 4.5, 170, 0.28 + 0.06 * np.sin(t * 1.5))      # a little glare on the brightest parts
             img = cv2.transform(img, self.heatM)
         if "heartbeat" in ks:
             beat = (t * 1.15) % 1.0                                                          # ~69 bpm lub-dub
             p = np.exp(-(beat / 0.06) ** 2) + 0.6 * np.exp(-((beat - 0.22) / 0.06) ** 2)
             img = cv2.multiply(img, self.vig, scale=(0.78 + 0.32 * p) / 255)
+        if "night" in ks:
+            img = cv2.transform(img, self.nightM)
+            breath = 0.86 + 0.08 * np.sin(t * 2 * np.pi / 4.5)                                  # slow, uneasy
+            img = cv2.multiply(img, self.nvig, scale=breath / 255)
+        if "embers" in ks:
+            flick = 1 + 0.05 * np.sin(t * 17) * np.sin(t * 5.3) + 0.03 * np.sin(t * 31)
+            img = cv2.convertScaleAbs(img, alpha=flick)
+            ov = np.zeros((h, w), np.uint8)
+            ex, ey, ev, er, ep, ea = self.em
+            for x, y, v_, r, p, a in zip(ex, ey, ev, er, ep, ea):
+                yy = int((y - v_ * t) % (h + 60)) - 30                                         # rising, wrapping
+                xx = int(x + 18 * u * np.sin(t * 1.7 + p) + 10 * u * t)
+                life = 0.55 + 0.45 * np.sin(t * 6 + p * 3)
+                cv2.circle(ov, (xx, yy), max(1, int(r)), int(255 * a * life), -1, cv2.LINE_AA)
+            glow = cv2.GaussianBlur(ov, (0, 0), 6 * u)
+            core = cv2.GaussianBlur(ov, (0, 0), 0.8)
+            sp = cv2.add(core, cv2.multiply(glow, 2.2))
+            col = cv2.merge([cv2.multiply(sp, 0.25), cv2.multiply(sp, 0.62), sp])               # BGR: orange
+            img = cv2.add(img, col)
+        if "sea" in ks:
+            # a boat on calm water: a slow roll and bob (a little zoom hides the edges)
+            ph = 2 * np.pi * t / 4.6 + self.sid
+            ang = 0.9 * np.sin(ph)
+            M = cv2.getRotationMatrix2D((w / 2, h * 0.6), ang, 1.035)
+            M[1, 2] += 7 * u * np.sin(ph * 1.7 + 1.0)
+            img = cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        if "memory" in ks:
+            img = cv2.transform(img, self.memM)
+            soft = cv2.resize(cv2.GaussianBlur(cv2.resize(img, (w // 4, h // 4), interpolation=cv2.INTER_AREA), (0, 0), 2.5),
+                              (w, h), interpolation=cv2.INTER_LINEAR)
+            img = cv2.addWeighted(img, 0.72, soft, 0.28, 0)                                    # dreamy softness
+            img = self._bloom(img, 6, 6, 120, 0.45)
+            img = cv2.multiply(img, self.mvig, scale=(1 + 0.025 * np.sin(t * 19) * np.sin(t * 6.1)) / 255)
+        if "candle" in ks:
+            # one small flame: the pool of light breathes and sways a little, the corners stay dark
+            fl = (0.06 * np.sin(t * 13.0) * np.sin(t * 4.7 + 1) + 0.035 * np.sin(t * 29.0 + self.sid)
+                  + 0.025 * np.sin(t * 2.1))
+            cx = 0.5 + 0.03 * np.sin(t * 1.3 + self.sid)
+            cy = 0.55 + 0.02 * np.sin(t * 1.7)
+            d = np.sqrt(((self.lxs - cx) / 0.62) ** 2 + ((self.lys - cy) / 0.55) ** 2)
+            pool = np.clip(1.08 + fl - 0.85 * np.clip(d - 0.25, 0, None) ** 1.3, 0.18, 1.2).astype(np.float32)
+            pool = cv2.resize(pool, (w, h), interpolation=cv2.INTER_LINEAR)
+            img = cv2.transform(img, self.candM)
+            img = np.clip(img.astype(np.float32) * pool[:, :, None], 0, 255).astype(np.uint8)
+            img = self._bloom(img, 6, 5, 150, 0.35 + 3 * fl)
         if "godrays" in ks:
             img = self._bloom(img, 8, 5, 128, 0.9 * min(1.0, t / max(self.seconds, 0.1)))
         if any(x in ks for x in FLASH_KINDS):
@@ -292,7 +388,9 @@ def _loop_to(x, n):
     return np.tile(x, reps)[:n]
 
 
-BED_LEVEL = {"storm": 1.0, "rain": 0.7, "lightning": 0.6, "underwater": 0.8, "heartbeat": 0.9, "heat": 0.55, "godrays": 0.3}
+BED_LEVEL = {"storm": 1.0, "rain": 0.7, "lightning": 0.6, "underwater": 0.8, "heartbeat": 0.9, "heat": 0.35, "godrays": 0.3,
+             "night": 0.45, "embers": 0.5, "sea": 0.6, "memory": 0.25,
+             "candle": 0.22, "outdoors": 0.3}
 
 
 def bed(kind, seconds, rng, files):
@@ -317,8 +415,29 @@ def bed(kind, seconds, rng, files):
             x = _filt(_filt(_noise(n, rng), None, 90, 1), None, 120, 1) * 9 + _bubbles(rng, seconds) * 0.6
         elif kind == "heartbeat":
             x = _heartbeat(seconds) * 0.8 + _filt(_noise(n, rng), None, 70, 1) * 5
+        elif kind == "night":
+            x = _filt(_noise(n, rng), 90, 500) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.06 * t) * np.sin(2 * np.pi * 0.023 * t + 2))
+        elif kind == "embers":
+            x = _crackle(rng, seconds) + _filt(_noise(n, rng), None, 160, 1) * 2.5
+        elif kind == "sea":
+            x = _lapping(rng, seconds) + _creaks(rng, seconds)
+        elif kind == "memory":
+            # a hush: soft air with a faint high shimmer slowly swelling
+            x = _filt(_noise(n, rng), 120, 500) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.05 * t) ** 2) \
+                + _filt(_noise(n, rng), 5000, 9000) * 0.12 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.11 * t))
+        elif kind == "candle":
+            # a still room at night: faint low room tone and a small flame fluttering, a rare tiny crackle
+            room = _filt(_noise(n, rng), 40, 180) * 0.8
+            flut = _filt(_noise(n, rng), 300, 1400) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 0.9 * t)
+                                                                          * np.sin(2 * np.pi * 0.37 * t + 1)))
+            x = room + flut * 0.5 + _crackle(rng, seconds) * 0.15
         elif kind == "heat":
-            x = _filt(_noise(n, rng), 400, 2500) * (0.4 + 0.6 * np.sin(2 * np.pi * 0.09 * t) ** 2)
+            # a low, dry wind in slow gusts (a bright hiss sounded like tape noise under the voice)
+            x = _filt(_filt(_noise(n, rng), 60, 350), None, 400) * (0.35 + 0.65 * np.sin(2 * np.pi * 0.07 * t) ** 2)
+        elif kind == "outdoors":
+            # open air by day: a gentle breeze in slow swells and a few far-off birds
+            x = _filt(_noise(n, rng), 120, 700) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.06 * t) ** 2) \
+                + _birds(rng, seconds) * 0.5
         else:   # godrays: soft calm air
             x = _filt(_noise(n, rng), 150, 600) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.07 * t) ** 2)
     return _norm_rms(x, 0.1 * BED_LEVEL.get(kind, 0.5))
@@ -336,6 +455,80 @@ def _bubbles(rng, seconds):
     return out
 
 
+def _birds(rng, seconds):
+    """Distant birdsong: a few small chirps in loose phrases, high and quiet."""
+    n = max(1, int(seconds * SR))
+    out = np.zeros(n, np.float32)
+    k = rng.uniform(0.3, 2.0)
+    while k < seconds - 0.5:
+        f0 = rng.uniform(2600, 4200)
+        for j in range(int(rng.integers(2, 6))):
+            L = int(rng.uniform(0.05, 0.12) * SR)
+            t = np.arange(L) / SR
+            f = f0 * (1 + rng.uniform(-0.25, 0.35) * t / t[-1])
+            chirp = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / t[-1]) ** 2
+            _place(out, k + j * rng.uniform(0.11, 0.2), chirp.astype(np.float32), rng.uniform(0.25, 0.6))
+        k += rng.uniform(1.5, 4.5)
+    return _filt(out, 1800, 6000)
+
+
+def _crackle(rng, seconds):
+    """Fire: dense tiny pops and the odd loud snap."""
+    n = max(1, int(seconds * SR))
+    out = np.zeros(n, np.float32)
+    for _ in range(int(seconds * 40)):
+        L = int(rng.uniform(0.002, 0.012) * SR)
+        pop = _filt(rng.standard_normal(L).astype(np.float32), 1500, 9000) * np.exp(-np.arange(L) / SR * 400)
+        g = rng.uniform(0.6, 2.5) if rng.random() < 0.08 else rng.uniform(0.05, 0.35)
+        _place(out, rng.uniform(0, max(0.01, seconds - 0.02)), pop.astype(np.float32), g)
+    return out
+
+
+def _lapping(rng, seconds):
+    """Small waves slapping a wooden hull, under a slow low swell."""
+    n = max(1, int(seconds * SR))
+    t = np.arange(n) / SR
+    out = np.zeros(n, np.float32)
+    k = rng.uniform(0, 0.5)
+    while k < seconds:
+        L = int(rng.uniform(0.25, 0.5) * SR)
+        tt = np.arange(L) / SR
+        slap = _filt(rng.standard_normal(L).astype(np.float32), 250, rng.uniform(900, 1800)) \
+            * (1 - np.exp(-tt * 60)) * np.exp(-tt * rng.uniform(9, 16))
+        _place(out, k, slap.astype(np.float32), rng.uniform(0.4, 1.0))
+        k += rng.uniform(0.45, 1.1)
+    swell = _filt(_noise(n, rng), None, 220, 1) * 1.8 * (0.5 + 0.5 * np.sin(2 * np.pi * t / 4.6) ** 2)
+    return out + swell
+
+
+def _creaks(rng, seconds):
+    """An old boat's timbers: now and then a slow, rough, gliding creak."""
+    n = max(1, int(seconds * SR))
+    out = np.zeros(n, np.float32)
+    k = rng.uniform(0.5, 2.0)
+    while k < seconds:
+        L = int(rng.uniform(0.35, 0.7) * SR)
+        tt = np.arange(L) / SR
+        f = rng.uniform(140, 260) * (1 + rng.uniform(-0.25, 0.25) * tt / tt[-1]) * (1 + 0.04 * rng.standard_normal(L).cumsum() / np.sqrt(L))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        grain = (np.sin(ph * 7) > 0.6).astype(np.float32)                                       # stick-slip roughness
+        x = (np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.4 * np.sin(3 * ph)) * (0.5 + 0.5 * grain) * _env(L, 0.08, 0.2)
+        _place(out, k, _filt(x.astype(np.float32), 120, 2500), rng.uniform(0.04, 0.09))
+        k += rng.uniform(2.5, 5.5)
+    return out
+
+
+def _whoosh(rng, seconds=1.4):
+    """Air rushing past, rising in pitch to a soft peak and falling away."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    e = np.sin(np.pi * np.clip(t / seconds, 0, 1)) ** 2.5
+    lo = _filt(_noise(n, rng), 150, 600)
+    hi = _filt(_noise(n, rng), 1200, 5000) * 0.6
+    mix = np.clip(t / (seconds * 0.6), 0, 1)
+    return ((lo * (1 - mix) + hi * mix) * e).astype(np.float32)
+
+
 def _heartbeat(seconds):
     out = np.zeros(max(1, int(seconds * SR)), np.float32)
     per = 1 / 1.15                                        # in step with the picture's pulse
@@ -347,7 +540,9 @@ def _heartbeat(seconds):
     return out
 
 
-ONE_SHOT_PEAK = {"thunder": 0.6, "boom": 0.5, "whale": 0.35, "splash": 0.5, "bubbles": 0.3}
+ONE_SHOT_PEAK = {"thunder": 0.6, "boom": 0.5, "whale": 0.35, "splash": 0.5, "bubbles": 0.3, "chariots": 0.6, "crowd": 0.55, "whoosh": 0.35,
+                 "arrow": 0.5, "whizz": 0.4, "quill": 0.3,
+                 "trumpets": 0.5, "cheer": 0.5, "sword": 0.45, "tear": 0.45, "door": 0.55}
 
 
 def one_shot(name, rng, files, strength=1.0):
@@ -380,9 +575,221 @@ def one_shot(name, rng, files, strength=1.0):
             + _filt(_noise(n, rng), None, 250, 1) * 4 * np.exp(-t * 7)
     elif name == "bubbles":
         x = _bubbles(rng, 1.5)
+    elif name == "chariots":
+        x = _chariots(rng, 4.5)
+    elif name == "crowd":
+        x = _crowd(rng, 4.0)
+    elif name == "whoosh":
+        x = _whoosh(rng)
+    elif name == "arrow":
+        x = _flyby(rng, 0.55)
+        n = int(0.9 * SR)
+        t = np.arange(n) / SR
+        thud = np.sin(2 * np.pi * (140 * np.exp(-t * 18) + 70) * t) * np.exp(-t * 22) \
+            + _filt(_noise(n, rng), 900, 4000) * 0.5 * np.exp(-t * 90)                      # the shaft biting wood
+        thud += np.sin(2 * np.pi * 210 * t) * np.exp(-t * 9) * 0.25 * np.sin(2 * np.pi * 24 * t)   # the shaft quivering
+        out = np.zeros(len(x) + n, np.float32)
+        out[:len(x)] += x
+        _place(out, 0.5, thud.astype(np.float32), 1.1)
+        x = out
+    elif name == "whizz":
+        x = _flyby(rng, 0.7)
+    elif name == "quill":
+        x = _quill(rng, 1.8)
+    elif name == "trumpets":
+        x = _trumpets(rng, 4.0)
+    elif name == "cheer":
+        x = _cheer(rng, 4.5)
+    elif name == "sword":
+        x = _sword(rng)
+    elif name == "tear":
+        x = _tear(rng, 1.0)
+    elif name == "door":
+        x = _door(rng)
     else:
         return None
     return _norm_peak(x.astype(np.float32), ONE_SHOT_PEAK.get(name, 0.45) * strength)
+
+
+def _flyby(rng, seconds):
+    """Something small and fast passing the ear: a whistling band of air that rises then drops (Doppler)."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    u = t / seconds
+    e = np.exp(-((u - 0.6) / 0.22) ** 2)
+    f = 2600 - 1500 * np.tanh((u - 0.6) * 6)                     # high coming in, low going away
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.sin(ph) * 0.15 * e
+    air = np.zeros(n, np.float32)
+    for k in range(6):                                           # the air band follows the pitch, a slice at a time
+        a, b = k * n // 6, (k + 1) * n // 6
+        fc = float(f[(a + b) // 2])
+        air[a:b] = _filt(_noise(b - a, rng), fc * 0.5, fc * 1.6)
+    return ((air * e + tone) * _env(n, 0.01, 0.05)).astype(np.float32)
+
+
+def _quill(rng, seconds):
+    """A reed pen on papyrus: short scratchy strokes with tiny pauses between letters."""
+    n = int(seconds * SR)
+    out = np.zeros(n, np.float32)
+    k = 0.05
+    while k < seconds - 0.1:
+        L = int(rng.uniform(0.06, 0.22) * SR)
+        tt = np.arange(L) / SR
+        grit = (rng.random(L) < 0.25).astype(np.float32) * rng.standard_normal(L).astype(np.float32)
+        stroke = _filt(grit + 0.3 * rng.standard_normal(L).astype(np.float32), 2500, 8000) * _env(L, 0.01, 0.03)
+        _place(out, k, stroke.astype(np.float32), rng.uniform(0.5, 1.0))
+        k += L / SR + rng.uniform(0.03, 0.18)
+    return out
+
+
+def _chariots(rng, seconds):
+    """A host of horses and wheels: many galloping hooves (3-beat clusters) and a wheel rumble, swelling closer."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    swell = np.clip(t / (seconds * 0.8), 0, 1) ** 1.6 * _env(n, 0.05, 0.6)
+    out = np.zeros(n, np.float32)
+    L = int(0.05 * SR)
+    tt = np.arange(L) / SR
+    for _ in range(18):                                              # 18 horses, each its own stride
+        per = rng.uniform(0.36, 0.46)
+        f0 = rng.uniform(70, 140)
+        k = rng.uniform(0, per)
+        while k < seconds:
+            for off in (0.0, 0.07, 0.15):
+                hit = (np.sin(2 * np.pi * f0 * tt) * np.exp(-tt * 70)
+                       + _filt(rng.standard_normal(L).astype(np.float32), 600, 3000) * 0.25 * np.exp(-tt * 120))
+                _place(out, k + off + rng.uniform(-0.01, 0.01), hit.astype(np.float32), rng.uniform(0.3, 0.7))
+            k += per
+    rumble = _filt(_filt(_noise(n, rng), None, 90, 1), None, 140, 1) * 14 * (1 + 0.3 * np.sin(t * 9))
+    rattle = _filt(_noise(n, rng), 1200, 4000) * 0.15 * (0.6 + 0.4 * np.sin(t * 41) ** 2)
+    return ((out + rumble + rattle) * swell).astype(np.float32)
+
+
+def _crowd(rng, seconds):
+    """Many voices (vowel-like noise bands, syllable-rate swells) over a low rumble of running feet, surging in."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    surge = np.clip(t / 0.6, 0, 1) * (0.75 + 0.25 * np.sin(2 * np.pi * 0.4 * t)) * _env(n, 0.02, 1.0)
+    voices = np.zeros(n, np.float32)
+    for _ in range(30):
+        f = rng.uniform(350, 1100)
+        band = _filt(_noise(n, rng), f * 0.7, f * 1.5, 2)
+        rate = rng.uniform(2.5, 6)
+        am = np.clip(np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28)), 0, None) ** 2
+        voices += band * am * rng.uniform(0.4, 1.0)
+    feet = _filt(_noise(n, rng), 60, 400) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 3.3 * t))) * 1.5
+    return ((voices + feet) * surge).astype(np.float32)
+
+
+def _brass(f0, seconds, rng):
+    """One brassy note: rich harmonics, a bright attack (the 'blat'), a little wobble, the tone opening up as it swells."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    f = f0 * (1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) - 0.03 * np.exp(-t * 25))     # lip slides up into the pitch
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    bright = 0.35 + 0.65 * np.clip(t / 0.25, 0, 1)
+    x = np.zeros(n, np.float32)
+    for h in range(1, 13):
+        x += (np.sin(h * ph) * (bright ** (h / 4)) / h ** 0.9).astype(np.float32)
+    x += _filt(_noise(n, rng), 1500, 5000) * 0.08 * np.exp(-t * 18)                  # breath at the attack
+    return (np.tanh(x * 0.8) * _env(n, 0.03, 0.12)).astype(np.float32)
+
+
+def _trumpets(rng, seconds):
+    """A royal fanfare on long straight trumpets: two short calls then a held note, a few players a little out of step."""
+    n = int(seconds * SR)
+    out = np.zeros(n, np.float32)
+    calls = [(0.0, 0.28, 1.0), (0.38, 0.28, 1.0), (0.78, 0.5, 1.335), (1.4, 2.4, 1.5)]   # da-da-daa-daaaa
+    for p in range(4):
+        base = 233 * (1 + rng.uniform(-0.006, 0.006)) * (0.5 if p == 3 else 1)          # one player an octave down
+        lag = rng.uniform(0, 0.04)
+        for st, ln, ratio in calls:
+            _place(out, st + lag, _brass(base * ratio, min(ln, seconds - st - lag), rng), rng.uniform(0.5, 0.8))
+    hall = _filt(out, None, 3000, 1)                                                    # a stone court: a short echo
+    d = int(0.11 * SR)
+    out[d:] += hall[:-d] * 0.35
+    return out
+
+
+def _cheer(rng, seconds):
+    """A crowd rejoicing: bright voices that rise and fall, and many hands clapping in a loose shared beat."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    swell = np.clip(t / 0.5, 0, 1) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.5 * t)) * _env(n, 0.02, 1.2)
+    voices = np.zeros(n, np.float32)
+    for _ in range(36):
+        f = rng.uniform(500, 1600)
+        band = _filt(_noise(n, rng), f * 0.75, f * 1.4, 2)
+        rate = rng.uniform(1.2, 3.5)
+        am = 0.4 + 0.6 * np.clip(np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28)), 0, None)
+        voices += band * am * rng.uniform(0.3, 0.9)
+    claps = np.zeros(n, np.float32)
+    L = int(0.03 * SR)
+    beat = 0.42
+    for _ in range(40):                                                                 # forty people clapping together
+        k = rng.uniform(0, 0.05)
+        while k < seconds:
+            c = _filt(rng.standard_normal(L).astype(np.float32), 900, 4500) * np.exp(-np.arange(L) / SR * 160)
+            _place(claps, k + rng.uniform(-0.025, 0.025), c.astype(np.float32), rng.uniform(0.2, 0.5))
+            k += beat
+    return ((voices * 0.8 + claps * 2.0) * swell).astype(np.float32)
+
+
+def _sword(rng):
+    """Steel sliding out of a sheath (a rising scrape) then ringing: inharmonic partials decaying slowly."""
+    n = int(1.6 * SR)
+    t = np.arange(n) / SR
+    pull = 0.45
+    scrape = np.zeros(n, np.float32)
+    m = int(pull * SR)
+    for k in range(8):                                                                   # the scrape climbs in pitch
+        a, b = k * m // 8, (k + 1) * m // 8
+        fc = 2000 + 3500 * k / 8
+        scrape[a:b] = _filt(_noise(b - a, rng), fc * 0.6, fc * 1.5)
+    scrape[:m] *= np.linspace(0.3, 1, m)
+    scrape[m:] = 0
+    tr = np.clip(t - pull, 0, None)
+    ring = sum(np.sin(2 * np.pi * f * tr) * np.exp(-tr * d) * g
+               for f, d, g in ((2350, 3.0, 1.0), (3810, 4.5, 0.6), (5240, 6.0, 0.4), (1460, 2.5, 0.3)))
+    ring = ring * (t >= pull)
+    return (scrape * 0.5 + ring * 0.6).astype(np.float32)
+
+
+def _tear(rng, seconds):
+    """Woven cloth ripping: a dense run of tiny snaps (the threads) in a mid band, fast then slowing."""
+    n = int(seconds * SR)
+    out = np.zeros(n, np.float32)
+    L = int(0.004 * SR)
+    k = 0.02
+    while k < seconds * 0.85:
+        s = _filt(rng.standard_normal(L * 3).astype(np.float32), 700, 5000) * np.exp(-np.arange(L * 3) / SR * 900)
+        _place(out, k, s.astype(np.float32), rng.uniform(0.4, 1.0))
+        k += rng.uniform(0.002, 0.006) * (1 + 2.5 * (k / seconds) ** 2)
+    body = _filt(_noise(n, rng), 300, 2000) * 0.25 * _env(n, 0.02, seconds * 0.4)
+    return (out + body * (np.arange(n) / SR < seconds * 0.85)).astype(np.float32)
+
+
+def _door(rng):
+    """A heavy cedar door: a short hinge groan, a deep thud as it shuts, then a wooden bolt sliding home."""
+    n = int(1.8 * SR)
+    out = np.zeros(n, np.float32)
+    g = int(0.5 * SR)
+    tg = np.arange(g) / SR
+    groan = np.sin(2 * np.pi * np.cumsum(180 + 60 * np.sin(tg * 9) + 40 * tg) / SR)
+    groan = _filt(np.tanh(groan * 3).astype(np.float32), 200, 2500) * _env(g, 0.05, 0.15) * 0.35
+    _place(out, 0.0, groan.astype(np.float32))
+    L = int(0.9 * SR)
+    tt = np.arange(L) / SR
+    thud = (np.sin(2 * np.pi * (75 * np.exp(-tt * 6) + 45) * tt) * np.exp(-tt * 7)
+            + _filt(_noise(L, rng), 150, 1200) * 0.6 * np.exp(-tt * 40))
+    _place(out, 0.5, thud.astype(np.float32), 1.0)
+    B = int(0.18 * SR)
+    tb = np.arange(B) / SR
+    bolt = _filt(_noise(B, rng), 600, 3000) * _env(B, 0.01, 0.03) * 0.4
+    bolt[-int(0.04 * SR):] += (np.sin(2 * np.pi * 320 * tb[:int(0.04 * SR)]) * np.exp(-tb[:int(0.04 * SR)] * 80)).astype(np.float32)
+    _place(out, 1.15, bolt.astype(np.float32))
+    return out
 
 
 def _place(track, start, sig, gain=1.0):

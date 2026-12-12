@@ -7,7 +7,7 @@ Runs ON YOUR LAPTOP. One command from an approved story to a finished video:
     python make_episode.py moses_part02 --backend kaggle          # images from the Kaggle GPU instead of Agnes
     python make_episode.py moses_part02 --backend kaggle --retries 4 --wait 45     # patient with Kaggle
 
-Each stage is the normal script (run_kaggle.py, voice.py, assemble.py), so anything can still be
+Each stage is the normal script (make_images.py, voice.py, assemble.py), so anything can still be
 rerun alone. What it adds:
   - only renders what's needed: no images -> the whole story; some missing or out of date (prompt or
     seed changed) -> just those scenes (--scenes); all current -> skipped;
@@ -19,7 +19,7 @@ Watching the finished video before it goes anywhere is still yours.
 """
 import argparse, glob, json, os, subprocess, sys, time
 from common import IMAGES_DIR, SCENES_DIR, load_channel, ref_problems, scenes_to_render, uses_references
-from run_kaggle import EXIT_CANCELLED
+from make_images import EXIT_CANCELLED
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -38,13 +38,13 @@ def unpicked(story):
 
 
 def render(sid, scenes, retries, wait, takes=1, backend=None):
-    """run_kaggle.py for a story (some scenes / several takes). backend None = the default (IMAGE_BACKEND,
+    """make_images.py for a story (some scenes / several takes). backend None = the default (IMAGE_BACKEND,
     else agnes). Agnes retries inside agnes.py and never falls back to Kaggle by itself; Kaggle
     cancellations are retried here."""
     if backend is None:
-        from run_kaggle import default_backend
+        from make_images import default_backend
         backend = default_backend()
-    args = ["run_kaggle.py", sid] + (["--scenes", *map(str, scenes)] if scenes else []) \
+    args = ["make_images.py", sid] + (["--scenes", *map(str, scenes)] if scenes else []) \
         + (["--takes", str(takes)] if takes > 1 else []) + ["--backend", backend]
     for attempt in range(1, retries + 2):
         code = run(*args)
@@ -68,7 +68,7 @@ def main():
                          "default from IMAGE_BACKEND in .env, else agnes")
     a = ap.parse_args()
     if a.backend is None:
-        from run_kaggle import default_backend
+        from make_images import default_backend
         a.backend = default_backend()
 
     path = os.path.join(SCENES_DIR, f"{a.story}.json")

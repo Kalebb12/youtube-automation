@@ -146,7 +146,7 @@ def main(argv=None):
         png = os.path.join(d, f"scene_{s['id']:02d}.png")
         out = os.path.join(d, "clips", f"scene_{s['id']:02d}.mp4")
         if not os.path.exists(png):
-            sys.exit(f"Missing image {png} - run python run_kaggle.py {a.story} first")
+            sys.exit(f"Missing image {png} - run python make_images.py {a.story} first")
         if os.path.exists(out) and not a.force:
             print(f"scene {s['id']:02d}: clip exists, skipped (--force to redo)"); continue
         own = prompts.get(str(s["id"]))

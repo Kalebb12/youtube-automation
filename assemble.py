@@ -12,10 +12,12 @@ out to black. Subtitles are timed from the narration and burned in, with names a
 character's name), a verse tag on scenes that quote scripture
 and an optional corner logo. A scene's "hits" add a camera shake or a light flare on one spoken word
 (see motion.py), and motion "dust" floats faint dust over the whole video. A scene's "atmos" (storm, rain,
-lightning, underwater, heartbeat, heat, godrays) adds a full-frame atmosphere and its background sound, and
+lightning, underwater, heartbeat, heat, godrays, night, embers, sea, memory) adds a full-frame atmosphere and its background sound, and
 "sfx" adds one-off sounds; thunder follows every lightning flash and a boom every shake (see atmos.py). Format comes from the
 channel profile (story "format" overrides). Background music comes from music/<channel>/
 (see music.py for tracks, moods, volume, ducking, previews).
+End card: the profile's "end_card" ({"short": "endcards/bible_short.mp4"}, drawn by endcard.py) is played after
+the last scene, with its own sound; a story turns it off with "end_card": false.
 
 Usage:
     python assemble.py                      # every story in images/
@@ -26,6 +28,12 @@ Usage:
     python assemble.py --no-effects         # ignore scene effects (fire flicker, swaying trees, atmos looks, ...)
     python assemble.py --no-sfx             # no sound effects (atmos sounds, thunder, booms)
     python assemble.py --transition dissolve --transition-s 1.0
+    python assemble.py joseph_part1 --fresh     # ignore the render cache and redo every clip
+
+Render cache: images/<story>/.work keeps each scene's moving clip and each encoded part (BATCH scenes) with a
+key of everything that went into it, so a rerun only redoes what changed, and a crash loses one part at most.
+The parts are joined without re-encoding and the finished sound is added last, so memory use stays about the
+same however long the video is.
 """
 import argparse, glob, json, os, shutil, sys, textwrap
 import atmos as atm
@@ -36,7 +44,7 @@ from common import HERE, duration, load_story, ref_base, run, scene_pads, story_
 
 # ---------- Look (keep fixed so every video matches) ----------
 FPS = 30
-BATCH = 8                   # clips crossfaded per ffmpeg run: one run over 38 full-HD clips needs >5 GB of RAM
+BATCH = 8                   # scenes per encoded part: memory stays flat however long the video (one run over 38 full-HD clips needs >5 GB)
 SIZES = {"short": (1080, 1920), "long": (1920, 1080)}
 # Final video codec: AV1 (SVT-AV1 preset 8, CRF 24) matched x264 medium CRF 20 on quality (SSIM 0.9897 vs 0.9899)
 # at 47% of the file size; it encodes ~1.8x slower. YouTube takes AV1 uploads.
@@ -269,8 +277,60 @@ def logo_path(story, channel):
     return p
 
 
+
+def end_card_path(story, channel, fmt):
+    """The end-card clip for this format (story "end_card" overrides the profile; false = none), or None."""
+    ec = story.get("end_card", channel.get("end_card"))
+    p = ec.get(fmt) if isinstance(ec, dict) else ec
+    if not p or not isinstance(p, str):
+        return None
+    p = p if os.path.isabs(p) else os.path.join(HERE, p)
+    if not os.path.exists(p):
+        print(f"  (end card {p} not found - left out; python endcard.py draws it)")
+        return None
+    return p
+
+
 # ---------- Video ----------
-def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None, use_sfx=True):
+# ---------- render cache: images/<story>/.work keeps every scene clip and every encoded part with a key of
+# everything that went into it; a rerun reuses whatever is unchanged (python assemble.py <id> --fresh to clear)
+def _key(*parts):
+    import hashlib
+    return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _file_sig(path):
+    st = os.stat(path)
+    return [os.path.basename(path), st.st_size, st.st_mtime_ns]
+
+
+def _code_sig(name):
+    import hashlib
+    return hashlib.sha1(open(os.path.join(HERE, name), "rb").read()).hexdigest()
+
+
+def _cached(path, key):
+    try:
+        return os.path.exists(path) and open(path + ".key").read() == key
+    except OSError:
+        return False
+
+
+def _store(path, key):
+    """A finished render: <path>.part.mp4 -> <path>, then its key (a crash leaves no key, so it is redone)."""
+    os.replace(path + ".part.mp4", path)
+    with open(path + ".key", "w") as f:
+        f.write(key)
+
+
+def _prune(work, keep):
+    keep = {os.path.abspath(k) for k in keep} | {os.path.abspath(k) + ".key" for k in keep}
+    for f in glob.glob(os.path.join(work, "*")):
+        if os.path.isfile(f) and os.path.abspath(f) not in keep and not f.endswith((".npy",)):
+            os.remove(f)
+
+
+def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overrides=None, use_sfx=True, fresh=False):
     story, channel = load_story(story_dir)
     sid = os.path.basename(story_dir)
     fmt = story_setting(story, channel, "format", "short")
@@ -280,6 +340,8 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     track = bgm.pick_track(mix, channel["name"], story["story"]) if use_music else None
     w, h = SIZES[fmt]
     work = os.path.join(story_dir, ".work")
+    if fresh:
+        shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work, exist_ok=True)
 
     print(f"\n=== {sid} [{channel['name']}]: {len(story['scenes'])} scenes, {fmt} {w}x{h} ===")
@@ -305,7 +367,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
         wav = os.path.join(story_dir, "audio", f"scene_{s['id']:02d}.wav")
         if not os.path.exists(img):
-            sys.exit(f"Missing image {img} - run python run_kaggle.py first")
+            sys.exit(f"Missing image {img} - run python make_images.py first")
         if not os.path.exists(wav):
             sys.exit(f"Missing narration {wav} - run python voice.py {sid} first")
         speech = duration(wav)
@@ -319,9 +381,13 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
             events += captions(s["narration"], t + LEAD_IN, speech, int(cap["words"]), keys)
         t += lengths[-1]
     total = t
-    if fmt == "short" and total >= SHORT_MAX_S:
+    card = end_card_path(story, channel, fmt)
+    card_s = duration(card) if card else 0.0
+    if card:
+        print(f"  end card: {os.path.relpath(card, HERE)} (+{card_s:.1f}s)")
+    if fmt == "short" and total + card_s >= SHORT_MAX_S:
         # caught here, before minutes of rendering: YouTube won't treat a 3:00+ upload as a Short
-        print(f"  WARNING: {total:.1f}s reaches the {SHORT_MAX_S}s Shorts limit - cut at least {total - SHORT_MAX_S + 0.5:.1f}s: shorten "
+        print(f"  WARNING: {total + card_s:.1f}s" + (f" with the end card" if card else "") + f" reaches the {SHORT_MAX_S}s Shorts limit - cut at least {total + card_s - SHORT_MAX_S + 0.5:.1f}s: shorten "
               f"the story's pacing \"tail\" (each scene's pause) or cut a line - don't speed the voice up.")
 
     # 1. one silent moving clip per scene; all but the last run T longer to overlap the crossfade
@@ -329,6 +395,9 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     dust = motion.Dust(w, h, float(mov["dust"])) if mov.get("dust") else None
     sfx_set = atm.resolve(story, channel)
     timeline = {}                     # scene id -> (start, length, [(shake time, strength)]) for the sound effects
+    code = _code_sig("motion.py")     # a change to the motion code re-renders every clip,
+    code_atmos = _code_sig("atmos.py")  # a change to atmos.py only the clips with an atmos
+    clip_keys = []
     for i, (s, length) in enumerate(zip(scenes, lengths)):
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
         depth = None
@@ -340,39 +409,23 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
         hits = scene_hits(s, load_timings(story_dir, s), LEAD_IN) if mov["effects"] else []
         kinds = atm.kinds_of(s) if mov["effects"] else []
-        look = atm.Visual(kinds, w, h, length, s["id"]) if kinds else None
-        motion.render_clip(img, depth, clip, w, h, length + (T if i < n - 1 else 0), FPS, move, mov, fx,
-                           hits=hits, t0=starts[i], dust=dust, atmos=look)
+        seconds = length + (T if i < n - 1 else 0)
+        key = _key(code, code_atmos if kinds else None, _file_sig(img), w, h, FPS, round(seconds, 4), round(starts[i], 4), move, mov,
+                   s.get("effects") if mov["effects"] else None, hits, kinds, mov.get("dust"))
+        cached = _cached(clip, key)
+        if not cached:
+            look = atm.Visual(kinds, w, h, length, s["id"]) if kinds else None
+            motion.render_clip(img, depth, clip + ".part.mp4", w, h, seconds, FPS, move, mov, fx,
+                               hits=hits, t0=starts[i], dust=dust, atmos=look)
+            _store(clip, key)
         timeline[s["id"]] = (starts[i], length, [(x["t"], x["k"]) for x in hits if x["type"] == "shake"])
         clips.append(clip)
+        clip_keys.append(key)
         extra = [t for t, _, _ in fx] + kinds
-        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(extra)}" if extra else ""),
-              flush=True)
+        print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(extra)}" if extra else "")
+              + ("  (cached)" if cached else ""), flush=True)
 
-    layers = overlay_layers(story, channel, starts, lengths, LEAD_IN)     # per scene, before batching
-    n_scenes = n
-    # 1b. many scenes: crossfade them in batches first (each batch acts as one longer clip with the same
-    #     overlap), so the final run never decodes more than BATCH videos at once
-    if n > BATCH:
-        groups = [list(range(i, min(i + BATCH, n))) for i in range(0, n, BATCH)]
-        joined, glens = [], []
-        for g, idx in enumerate(groups):
-            part = os.path.join(work, f"part_{g:02d}.mp4")
-            sub, sl = [clips[i] for i in idx], [lengths[i] for i in idx]
-            dur = sum(sl) + (T if g < len(groups) - 1 else 0)
-            pc, chain, lab, off = ["ffmpeg", "-y"], [], "[0:v]", 0.0
-            for c in sub:
-                pc += ["-i", c]
-            for j in range(1, len(sub)):
-                off += sl[j - 1]
-                chain.append(f"{lab}[{j}:v]xfade=transition={mov['transition']}:duration={T:.3f}:offset={off:.3f}[p{j}]")
-                lab = f"[p{j}]"
-            pc += (["-filter_complex", ";".join(chain), "-map", lab] if chain else ["-map", "0:v"])
-            run(pc + ["-t", f"{dur:.3f}", *motion.INTERMEDIATE, "-r", str(FPS), "-an", part])
-            joined.append(part)
-            glens.append(sum(sl))
-        print(f"  joined {n} clips in {len(groups)} batches")
-        clips, lengths, n = joined, glens, len(joined)
+    layers = overlay_layers(story, channel, starts, lengths, LEAD_IN)
 
     # 2. narration on the same timeline (identical gaps), as one track
     voice = os.path.join(work, "voice.wav")
@@ -398,55 +451,97 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         for _, _, st, _ in layers:
             kinds[st] = kinds.get(st, 0) + 1
         print("  overlays: " + ", ".join(f"{v} {k.lower()}" for k, v in kinds.items()))
-    print(f"  captions: {timed}/{n_scenes} scenes timed from the words" + (" (highlighting each word)" if colour else "")
-          + ("" if timed == n_scenes else " - run python voice.py for exact timing"))
-    cmd = ["ffmpeg", "-y"]
-    for c in clips:
-        cmd += ["-i", c]
-    cmd += ["-i", voice]
-    vi = len(clips)                                   # input index of the narration
+    print(f"  captions: {timed}/{n} scenes timed from the words" + (" (highlighting each word)" if colour else "")
+          + ("" if timed == n else " - run python voice.py for exact timing"))
+    # 3a. the finished sound: narration (+ effects) (+ music), levelled once, as one wav
+    audio = os.path.join(work, "audio.wav")
+    cmd, graph = ["ffmpeg", "-y", "-i", voice], []
+    si = None
     if sfx_wav:
         cmd += ["-i", sfx_wav]
-    si = vi + 1 if sfx_wav else None                  # input index of the sound effects
-    ni = vi + (2 if sfx_wav else 1)                   # next free input index
-    graph, last, offset = [], "[0:v]", 0.0
-    for i in range(1, n):
-        offset += lengths[i - 1]
-        graph.append(f"{last}[{i}:v]xfade=transition={mov['transition']}:duration={T:.3f}:"
-                     f"offset={offset:.3f}[x{i}]")
-        last = f"[x{i}]"
+        si = 1
+    ni = 2 if sfx_wav else 1
+    if track:
+        inputs, chain = bgm.mix_args(mix, track, total, "[0:a]", ni, sfx_label=f"[{si}:a]" if sfx_wav else None)
+        cmd += inputs
+        graph.append(chain)
+    elif sfx_wav:
+        graph.append(f"[0:a][1:a]amix=inputs=2:duration=first:normalize=0,loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
+    else:
+        graph.append(f"[0:a]loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
+    run(cmd + ["-filter_complex", ";".join(graph), "-map", "[a]", "-t", f"{total:.3f}",
+               "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", audio])
+
+    # 3b. the picture in segments of BATCH scenes, each encoded once and kept (cached) - memory stays the same
+    #     however long the video is, and a crash or a changed scene costs one segment, not the whole video.
+    #     A segment also decodes the scene before it, so the crossfade across its start is drawn exactly.
+    print("  encoding the final video (narration, music, captions)...", flush=True)
     fo = min(float(mov["fade_out"]), total / 3)
     grade = grade_filter(story, channel)
     fades = ((f"fade=t=in:st=0:d={float(mov['fade_in']):.2f}," if float(mov["fade_in"]) > 0 else "")   # 0 = open hard
              + (f"fade=t=out:st={total - fo:.3f}:d={fo:.2f}," if fo > 0 else ""))                    # 0 = loop cleanly
-    graph.append(f"{last}settb=AVTB,fps={FPS}," + (grade + "," if grade else "") + fades +
-                 f"subtitles='{ass}'" + ("[vs]" if (logo := logo_path(story, channel))
-                                                                                  else ",format=yuv420p[v]"))
-    if track:
-        inputs, chain = bgm.mix_args(mix, track, total, f"[{vi}:a]", ni, sfx_label=f"[{si}:a]" if sfx_wav else None)
-        cmd += inputs
-        graph.append(chain)
-        ni += 1
-    elif sfx_wav:
-        graph.append(f"[{vi}:a][{si}:a]amix=inputs=2:duration=first:normalize=0,loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
-    else:
-        graph.append(f"[{vi}:a]loudnorm=I={bgm.VOICE_LUFS}:TP=-1.5[a]")
-    if logo:
-        li = ni
-        cmd += ["-loop", "1", "-i", logo]
-        lw, m = int(w * 0.075), int(w * 0.045)
-        graph.append(f"[{li}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa=0.85[lg];"
-                     f"[vs][lg]overlay=W-w-{m}:{int(h * 0.04)}:shortest=1,format=yuv420p[v]")
+    logo = logo_path(story, channel)
+    ass_sig = _key(open(ass, encoding="utf-8").read())
+    groups = [list(range(i, min(i + BATCH, n))) for i in range(0, n, BATCH)]
+    frames = [round(starts[g[0]] * FPS) for g in groups] + [round(total * FPS)]
+    segs = []
+    for gi, idx in enumerate(groups):
+        use = ([idx[0] - 1] if idx[0] > 0 else []) + idx
+        t_chain = starts[use[0]]
+        f0, f1 = frames[gi], frames[gi + 1]
+        sf = round((f0 / FPS - t_chain) * FPS)
+        pc, chain, lab, off = ["ffmpeg", "-y"], [], "[0:v]", 0.0
+        for j, i in enumerate(use):
+            pc += ["-i", clips[i]]
+            if j:
+                off += lengths[use[j - 1]]
+                chain.append(f"{lab}[{j}:v]xfade=transition={mov['transition']}:duration={T:.3f}:offset={off:.3f}[p{j}]")
+                lab = f"[p{j}]"
+        vf = (f"{lab}settb=AVTB,fps={FPS},trim=start_frame={sf}:end_frame={sf + f1 - f0},"
+              f"setpts=PTS-STARTPTS+{f0 / FPS:.6f}/TB," + (grade + "," if grade else "") + fades + f"subtitles='{ass}'")
+        if logo:
+            pc += ["-loop", "1", "-i", logo]
+            lw, m = int(w * 0.075), int(w * 0.045)
+            chain.append(vf + "[vs]")
+            chain.append(f"[{len(use)}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa=0.85[lg];"
+                         f"[vs][lg]overlay=W-w-{m}:{int(h * 0.04)}:shortest=1,format=yuv420p,setpts=PTS-STARTPTS[v]")
+        else:
+            chain.append(vf + ",format=yuv420p,setpts=PTS-STARTPTS[v]")
+        seg = os.path.join(work, f"seg_{gi:02d}.mp4")
+        key = _key([clip_keys[i] for i in use], ";".join(chain), ass_sig, FINAL_VIDEO, FPS,
+                   _file_sig(logo) if logo else None)
+        cached = _cached(seg, key)
+        if not cached:
+            run(pc + ["-filter_complex", ";".join(chain), "-map", "[v]", "-frames:v", str(f1 - f0),
+                      *FINAL_VIDEO, "-r", str(FPS), "-an", "-f", "mp4", seg + ".part.mp4"])
+            _store(seg, key)
+        segs.append(seg)
+        print(f"  part {gi + 1}/{len(groups)}: scenes {scenes[idx[0]]['id']}-{scenes[idx[-1]]['id']}"
+              + ("  (cached)" if cached else ""), flush=True)
+
+    # 3c. join the parts without re-encoding and add the sound
+    #     The end card (encoded like the parts) is joined the same way; its sound goes after the story's.
+    card_v = os.path.join(work, "endcard.mp4")
+    if card:
+        run(["ffmpeg", "-y", "-i", card, "-map", "0:v", "-c:v", "copy", "-an", "-f", "mp4", card_v])
+        joined = os.path.join(work, "audio_card.wav")
+        run(["ffmpeg", "-y", "-i", audio, "-i", card, "-filter_complex",
+             f"[0:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS[s];[1:a]aresample=48000,aformat=channel_layouts=stereo[c];"
+             "[s][c]concat=n=2:v=0:a=1[a]", "-map", "[a]", "-c:a", "pcm_s16le", "-ar", "48000", joined])
+        os.replace(joined, audio)
+    listing = os.path.join(work, "parts.txt")
+    with open(listing, "w") as f:
+        f.writelines(f"file '{os.path.abspath(x)}'\n" for x in segs + ([card_v] if card else []))
     out = os.path.join(story_dir, f"{sid}.mp4")
-    cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
-            *FINAL_VIDEO, "-r", str(FPS),
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
-            "-f", "mp4", out + ".part"]
-    print("  encoding the final video (narration, music, captions)...", flush=True)
-    run(cmd)
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-i", audio, "-map", "0:v", "-map", "1:a",
+         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total + card_s:.3f}",
+         "-movflags", "+faststart", "-f", "mp4", out + ".part"])
     os.replace(out + ".part", out)     # only a finished file gets the real name
-    shutil.rmtree(work, ignore_errors=True)
-    print(f"  -> {out}  ({total:.1f}s)")
+    for x in (voice, audio, listing, card_v) + ((sfx_wav,) if sfx_wav else ()):
+        if os.path.exists(x):
+            os.remove(x)
+    _prune(work, clips + segs)
+    print(f"  -> {out}  ({total + card_s:.1f}s" + (f", end card included" if card else "") + ")")
 
 
 if __name__ == "__main__":
@@ -461,9 +556,10 @@ if __name__ == "__main__":
     ap.add_argument("--strength", type=float, help="parallax strength (1.0 default)")
     ap.add_argument("--transition", help="crossfade style: fade, dissolve, fadeblack, smoothleft, circleopen, ...")
     ap.add_argument("--transition-s", type=float, help="crossfade length (s)")
+    ap.add_argument("--fresh", action="store_true", help="ignore the render cache (images/<story>/.work) and redo every clip")
     args = ap.parse_args()
 
     mo = {"parallax": False if args.flat else None, "effects": False if args.no_effects else None, "strength": args.strength,
           "transition": args.transition, "transition_s": args.transition_s}
     for d in story_dirs(args.stories):
-        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo, use_sfx=not args.no_sfx)
+        assemble_story(d, bgm.overrides_from(args), use_music=not args.no_music, motion_overrides=mo, use_sfx=not args.no_sfx, fresh=args.fresh)

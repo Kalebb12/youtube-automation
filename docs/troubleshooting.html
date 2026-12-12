@@ -27,7 +27,7 @@
       </ul>
     </nav>
     <main id="content">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#drafting-script-py">Drafting (script.py)</a></li><li><a href="#images-run-kaggle-py-kaggle">Images (run_kaggle.py / Kaggle)</a></li><li><a href="#laptop-voice-py-assemble-py">Laptop (voice.py / assemble.py)</a></li></ul></nav>
+      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#drafting-script-py">Drafting (script.py)</a></li><li><a href="#images-make-images-py">Images (make_images.py)</a></li><li><a href="#laptop-voice-py-assemble-py">Laptop (voice.py / assemble.py)</a></li></ul></nav>
       <article>
 <h1 id="troubleshooting">Troubleshooting<a class="anchor" href="#troubleshooting" aria-label="Link to this section">#</a></h1>
 <p>Every problem below actually happened while building this pipeline.</p>
@@ -70,19 +70,19 @@ Protection for reviewed stories. Use a new <code>--id</code>, or <code>--force</
 <p><strong><code>quote is not word-for-word from the source passage</code></strong>
 The model paraphrased inside quotation marks. It's retried automatically; if you edit quotes by
 hand, copy them exactly from the translation.</p>
-<h2 id="images-run-kaggle-py-kaggle">Images (<code>run_kaggle.py</code> / Kaggle)<a class="anchor" href="#images-run-kaggle-py-kaggle" aria-label="Link to this section">#</a></h2>
+<h2 id="images-make-images-py">Images (<code>make_images.py</code>)<a class="anchor" href="#images-make-images-py" aria-label="Link to this section">#</a></h2>
 <h3 id="job-stuck-in-queued">Job stuck in <code>queued</code><a class="anchor" href="#job-stuck-in-queued" aria-label="Link to this section">#</a></h3>
 <p>Kaggle hasn't given the job a GPU. Either the free T4s are busy (try off-peak) or this week's
 ~30 h GPU quota is used up (kaggle.com → Settings → Accelerator usage). After 10 minutes the
 script prints a note. Ctrl+C is safe: the job keeps running on Kaggle; fetch the result later
-with <code>python run_kaggle.py --download</code>.</p>
+with <code>python make_images.py --download</code>.</p>
 <p><strong><code>Job was cancelled</code></strong> - cancelled on kaggle.com, or Kaggle dropped it from the queue (seen after
 ~30 min queued). Nothing was generated and no GPU time was used. Run again.</p>
 <p><strong><code>No approved stories to generate</code></strong> - every story is still a draft. Review one and set
 <code>&quot;status&quot;: &quot;approved&quot;</code>.</p>
 <p><strong><code>These approved stories are invalid</code></strong> - fix the listed problems (e.g. <code>{NOBODY}</code> used but not
 defined in <code>characters</code>).</p>
-<p><strong><code>Model cache not found</code></strong> - run <code>python run_kaggle.py --setup-model</code> once (CPU job, no GPU hours).</p>
+<p><strong><code>Model cache not found</code></strong> - run <code>python make_images.py --setup-model</code> once (CPU job, no GPU hours).</p>
 <p><strong>No internet inside the Kaggle job</strong> (<code>Failed to resolve 'pypi.org'</code>) - verify your phone number
 on Kaggle, and if needed open the notebook on kaggle.com → Settings → Internet: On → Save Version.</p>
 <p><strong><code>'StableDiffusionXLPipeline' object has no attribute 'enable_vae_slicing'</code></strong> - fixed in
@@ -94,9 +94,9 @@ klein much less). Give each image one main subject; make descriptions distinct (
 &quot;smooth youthful face&quot;); re-roll with a <code>seed</code>.</p>
 <p><strong><code>truncated because CLIP can only handle sequences up to 77 tokens</code></strong> (SDXL) - the prompt was too
 long and the end (the channel style) was dropped. <code>script.py</code> prevents this for new drafts;
-<code>run_kaggle.py</code> warns about old ones.</p>
+<code>make_images.py</code> warns about old ones.</p>
 <p><strong><code>prompt + style is N CLIP tokens, limit 75</code></strong> - shorten the shot or the character description.</p>
-<p><strong><code>Model cache not found ... flux2-klein</code></strong> - <code>python run_kaggle.py --setup-model flux2-klein</code> once.</p>
+<p><strong><code>Model cache not found ... flux2-klein</code></strong> - <code>python make_images.py --setup-model flux2-klein</code> once.</p>
 <p><strong>FLUX.2 klein is slow</strong> - the T4 has no native bf16, so it's emulated; 4 steps keep it bearable.
 <strong><code>WARNING scene_XX.png is black</code></strong> - numeric overflow; tell Claude, the dtype may need changing.</p>
 <p><strong>Black images</strong> - fp16 VAE overflow; the pipeline uses <code>madebyollin/sdxl-vae-fp16-fix</code> for this.</p>
@@ -109,10 +109,16 @@ it renders from text alone. <code>python refs.py make &lt;story&gt;</code>, then
 beard). Fix the description (exact age first), <code>python refs.py make &lt;story&gt; --redo NAME</code>, pick again.</p>
 <h2 id="laptop-voice-py-assemble-py">Laptop (<code>voice.py</code> / <code>assemble.py</code>)<a class="anchor" href="#laptop-voice-py-assemble-py" aria-label="Link to this section">#</a></h2>
 <p><strong><code>kaggle: No such file or directory</code></strong> - run with the venv active, or call <code>.venv/bin/python</code>;
-<code>run_kaggle.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>
+<code>make_images.py</code> also finds <code>.venv/bin/kaggle</code> on its own.</p>
 <p><strong><code>NOTE: ... is still a DRAFT</code></strong> - informational; previews work on drafts.</p>
+<p><strong>Assembly stopped or killed partway (low memory, a closed terminal, Stop)</strong> - run <code>assemble.py</code> again: the
+finished clips and parts in <code>images/&lt;story&gt;/.work/</code> are reused, so it carries on from where it stopped. Until Dec
+2026 the whole video was encoded in one ffmpeg run, which held every batch, the captions and the AV1 encoder in memory at once; a
+12-minute long video on a 7.6 GB laptop was stopped at that step (hidden_four_lepers_full). The video is now encoded in parts of
+8 scenes and joined without re-encoding, so memory no longer grows with length. A clip from a stopped run has no
+<code>.key</code> file next to it and is redone. If something looks stale, <code>--fresh</code> rebuilds everything.</p>
 <p><strong><code>NOTE: image prompts for scenes [...] changed since the images were made</code></strong> - re-render with
-<code>run_kaggle.py</code> if you want the images to match.</p>
+<code>make_images.py</code> if you want the images to match.</p>
 <p><strong><code>WARNING: Ns over target</code></strong> - the narration is longer than the channel's target; trim it.</p>
 <p><strong><code>Pronunciation - these came back sounding different</code></strong> - listen to those scenes. If a word is wrong,
 add it to the profile's <code>pronounce</code> map (IPA in slashes is the reliable fix: <code>&quot;Abimelech&quot;: &quot;/əbˈɪməlɛk/&quot;</code>)
