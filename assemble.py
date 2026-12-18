@@ -40,7 +40,7 @@ import atmos as atm
 import motion
 import music as bgm
 import re
-from common import HERE, duration, load_story, ref_base, run, scene_pads, story_dirs, story_setting
+from common import HERE, duration, load_story, ref_base, run, scene_pads_each, story_dirs, story_setting
 
 # ---------- Look (keep fixed so every video matches) ----------
 FPS = 30
@@ -231,7 +231,7 @@ def write_ass(path, events, w, h, fmt, fade=True, font=SUB_FONT, layers=()):
             f.write(f"Dialogue: 2,{ass_time(a)},{ass_time(b)},{style},,0,0,0,,{fx}{t}\n")
 
 
-def overlay_layers(story, channel, starts, lengths, lead):
+def overlay_layers(story, channel, starts, lengths, pads):
     """The on-screen layers (see the module docstring), as write_ass() layers."""
     ov = {**OVERLAYS, **(channel.get("overlays") or {}), **(story.get("overlays") or {})}
     out = []
@@ -245,7 +245,7 @@ def overlay_layers(story, channel, starts, lengths, lead):
     chars = list(story.get("characters", {}))
     seen = set()
     for sc, t0, ln in zip(story["scenes"], starts, lengths):
-        a, b = t0 + lead, t0 + ln
+        a, b = t0 + (pads[sc["id"]][0] if isinstance(pads, dict) else pads), t0 + ln
         if ov.get("name_tags"):
             words = {_bare(x) for x in sc.get("narration", "").split()}
             for ph in re.findall(r"\{([A-Z0-9_]+)\}", sc.get("image_prompt", "")):
@@ -361,7 +361,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
     set_palette(cap.get("colors"))
     colour = PAL["accent_tag"] if cap["highlight"] is True else (cap["highlight"] or None)
     keys = keywords(story) if cap["keywords"] else None
-    LEAD_IN, TAIL = scene_pads(story, channel)
+    PADS = scene_pads_each(story, channel)      # scene id -> (lead_in, tail); ~0 where a sentence runs on
     lengths, starts, events, t, timed = [], [], [], 0.0, 0
     for s in scenes:
         img = os.path.join(story_dir, f"scene_{s['id']:02d}.png")
@@ -371,6 +371,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         if not os.path.exists(wav):
             sys.exit(f"Missing narration {wav} - run python voice.py {sid} first")
         speech = duration(wav)
+        LEAD_IN, TAIL = PADS[s["id"]]
         lengths.append(LEAD_IN + speech + TAIL)
         starts.append(t)
         timings = load_timings(story_dir, s)
@@ -407,7 +408,7 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         fx = motion.effect_masks(img, s.get("effects"), os.path.join(story_dir, "masks"), s["id"]) \
             if mov["effects"] else []
         clip = os.path.join(work, f"scene_{s['id']:02d}.mp4")
-        hits = scene_hits(s, load_timings(story_dir, s), LEAD_IN) if mov["effects"] else []
+        hits = scene_hits(s, load_timings(story_dir, s), PADS[s["id"]][0]) if mov["effects"] else []
         kinds = atm.kinds_of(s) if mov["effects"] else []
         seconds = length + (T if i < n - 1 else 0)
         key = _key(code, code_atmos if kinds else None, _file_sig(img), w, h, FPS, round(seconds, 4), round(starts[i], 4), move, mov,
@@ -425,11 +426,11 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         print(f"  scene {s['id']:02d}: {length:4.1f}s  {move}" + (f"  + {', '.join(extra)}" if extra else "")
               + ("  (cached)" if cached else ""), flush=True)
 
-    layers = overlay_layers(story, channel, starts, lengths, LEAD_IN)
+    layers = overlay_layers(story, channel, starts, lengths, PADS)
 
     # 2. narration on the same timeline (identical gaps), as one track
     voice = os.path.join(work, "voice.wav")
-    bgm.narration_track(story_dir, story, voice, (LEAD_IN, TAIL))
+    bgm.narration_track(story_dir, story, voice, PADS)
     sfx_wav = None
     has_sounds = any(atm.kinds_of(s) or s.get("sfx") for s in scenes) \
         or (sfx_set["hit_booms"] and any(v[2] for v in timeline.values()))
@@ -437,9 +438,9 @@ def assemble_story(story_dir, music_overrides=None, use_music=True, motion_overr
         def word_time(sc, word):
             tm = load_timings(story_dir, sc)
             hit = next((x for x in tm or [] if _bare(x["w"]) == _bare(word)), None)
-            return LEAD_IN + float(hit["s"]) if hit else None
+            return PADS[sc["id"]][0] + float(hit["s"]) if hit else None
         track_fx = atm.sfx_track(scenes, timeline, total, sfx_set, word_time)
-        sfx_wav = atm.write_mix_ready(track_fx, voice, os.path.join(work, "sfx.wav"), sfx_set["volume_db"])
+        sfx_wav = atm.write_mix_ready(track_fx, voice, os.path.join(work, "sfx.wav"), sfx_set["volume_db"], sfx_set.get("duck_db", 4.0))
         print(f"  sound effects: {', '.join(sorted({k for s in scenes for k in atm.kinds_of(s)})) or 'hits/sfx only'}"
               f" at {float(sfx_set['volume_db']):+.0f} dB under the voice")
 

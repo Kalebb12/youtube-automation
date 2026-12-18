@@ -28,7 +28,7 @@ Settings, each level overriding the one before:
     duck       true = music dips automatically while the narrator speaks
 """
 import argparse, glob, hashlib, json, os, sys
-from common import (HERE, SCENES_DIR, SCENE_LEAD_IN, SCENE_TAIL, duration, scene_pads,
+from common import (HERE, SCENES_DIR, SCENE_LEAD_IN, SCENE_TAIL, duration, scene_pads, scene_pads_each,
                     load_channel, load_story, run, story_dirs)
 
 MUSIC_DIR = os.path.join(HERE, "music")
@@ -120,11 +120,12 @@ def mix_args(settings, track, total, voice_label, music_index, sfx_label=None):
 
 
 def narration_track(story_dir, story, out_wav, pads=(SCENE_LEAD_IN, SCENE_TAIL)):
-    """All scene narrations with the same gaps the video uses (pads = common.scene_pads) -> one wav.
+    """All scene narrations with the same gaps the video uses (pads = common.scene_pads_each, or one (lead, tail)
+    pair for every scene) -> one wav.
     Returns its length."""
-    lead, tail = pads
     args, parts, total = ["ffmpeg", "-y"], [], 0.0
     for i, s in enumerate(story["scenes"]):
+        lead, tail = pads[s["id"]] if isinstance(pads, dict) else pads
         wav = os.path.join(story_dir, "audio", f"scene_{s['id']:02d}.wav")
         if not os.path.exists(wav):
             sys.exit(f"Missing narration {wav} - run python voice.py {os.path.basename(story_dir)} first")
@@ -181,7 +182,7 @@ def cmd_preview(story_name, overrides, seconds):
         sys.exit(f"No music for {story_name}: add tracks to music/{channel['name']}/ or pass --track")
     print(f"Music: {describe(settings, track)}")
     voice_wav = os.path.join(story_dir, ".music_voice.wav")
-    total = narration_track(story_dir, story, voice_wav, scene_pads(story, channel))
+    total = narration_track(story_dir, story, voice_wav, scene_pads_each(story, channel))
     if seconds:
         total = min(total, seconds)
     inputs, chain = mix_args(settings, track, total, "[0:a]", 1)

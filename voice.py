@@ -1,5 +1,6 @@
 """
-Runs ON YOUR LAPTOP (CPU). Step 2: speaks each scene's narration with Kokoro TTS.
+Runs ON YOUR LAPTOP (CPU). Step 2: speaks each scene's narration with Kokoro TTS, or Gemini TTS (engine "gemini",
+see the Gemini section below; falls back to Kokoro when Gemini is out of quota).
 
 Reads   scenes/<story>.json (falls back to images/<story>/story.json)
 Writes  images/<story>/audio/scene_XX.wav
@@ -32,7 +33,7 @@ checks pronunciation: a word that comes back sounding different (compared by con
 so "Shiphrah" heard as "Shifra" is fine) is listed with a "pronounce" fix to try.
 """
 import argparse, difflib, hashlib, json, os, re, subprocess, sys, urllib.request
-from common import HERE, duration, english_words, load_story, story_dirs, story_voice, unchecked_names
+from common import HERE, duration, load_dotenv, english_words, load_story, story_dirs, story_voice, unchecked_names
 
 MODELS_DIR = os.path.join(HERE, "models")
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -156,6 +157,161 @@ def speak(text, voice, speed, lang, out_wav, pronounce=None, quote=None):
     return True
 
 
+# ---------- Gemini TTS engine ----------
+# Profile: "voice": {"engine": "gemini", "id": "Charon", "models": [...], "style": "...", "chunk_scenes": 11,
+#                    "fallback": {"engine": "kokoro", "id": "bm_george", "speed": 0.95, "lang": "en-gb"}}
+# The free tier allows only ~10 requests a day per model, so scenes are spoken in a few large chunks (one request each)
+# and cut back into scene clips at the word timings Whisper hears. Each chunk is Whisper-checked: if the voice read the
+# style direction aloud or dropped words, it is retried / the next model is tried. Chunks are cached in audio/gemini/.
+GEMINI_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+GEMINI_STYLE = "a warm, deep storyteller's voice, calm and gripping, at a natural unhurried pace"
+EDGE_PAD = 0.1                  # seconds kept before the first / after the last word of a scene (like Kokoro)
+
+
+class GeminiUnavailable(Exception):
+    pass
+
+
+def _gemini_request(model, voice, prompt):
+    """24 kHz mono int16 PCM bytes. Raises GeminiUnavailable(reason) on quota / repeated overload."""
+    import base64, time
+    body = {"contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    for attempt in range(4):
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
+            "x-goog-api-key": os.environ.get("GEMINI_API_KEY", ""), "Content-Type": "application/json"})
+        try:
+            r = json.load(urllib.request.urlopen(req, timeout=300))
+            return base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+        except urllib.error.HTTPError as e:
+            msg = e.read()[:200].decode(errors="ignore")
+            if e.code == 429:
+                raise GeminiUnavailable(f"{model}: daily/minute quota used up")
+            if e.code in (500, 503) and attempt < 3:
+                print(f"    {model} busy ({e.code}), retrying in {15 * (attempt + 1)} s...", flush=True)
+                time.sleep(15 * (attempt + 1))
+                continue
+            raise GeminiUnavailable(f"{model}: HTTP {e.code} {msg}")
+        except (KeyError, IndexError, urllib.error.URLError, TimeoutError) as e:
+            if attempt < 3:
+                time.sleep(10)
+                continue
+            raise GeminiUnavailable(f"{model}: {e!r}")
+    raise GeminiUnavailable(f"{model}: still busy")
+
+
+def _heard_words(wav):
+    segs, _ = whisper().transcribe(_audio_16k(wav), word_timestamps=True, language="en", beam_size=5)
+    return [(w.word.strip(), float(w.start), float(w.end)) for seg in segs for w in seg.words if w.word.strip()]
+
+
+def _chunk_ok(text, heard):
+    """(ok, why): the take says the script and nothing else (no spoken direction, no dropped lines)."""
+    a, b = [_norm(w) for w in text.split()], [_norm(h[0]) for h in heard]
+    m = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    blocks = [x for x in m.get_matching_blocks() if x.size]
+    if not blocks:
+        return False, "nothing recognised"
+    extra_front = blocks[0].b - blocks[0].a          # heard words before the script starts
+    ratio = m.ratio()
+    if extra_front > 3:
+        return False, f"read {extra_front} extra words first (the direction?)"
+    if ratio < 0.85:
+        return False, f"only {ratio:.0%} like the script"
+    return True, f"{ratio:.0%} match"
+
+
+def _gemini_chunk(text, voice, models, style, wav):
+    """Speak one chunk into wav (cached by .key). Returns the model used (or 'cached')."""
+    import numpy as np, soundfile as sf
+    key = hashlib.sha1(f"{voice}|{style}|{text}".encode()).hexdigest()[:12]
+    stamp = wav + ".key"
+    if os.path.exists(wav) and os.path.exists(stamp) and open(stamp).read() == key:
+        return "cached"
+    prompt = f"Say in {style}: {text}"
+    reasons = []
+    for model in models:
+        for take in range(2):
+            try:
+                pcm = _gemini_request(model, voice, prompt)
+            except GeminiUnavailable as e:
+                reasons.append(str(e))
+                break                                  # quota / outage: go to the next model
+            sf.write(wav, np.frombuffer(pcm, np.int16), 24000)
+            ok, why = _chunk_ok(text, _heard_words(wav))
+            print(f"    {model} take {take + 1}: {len(pcm) / 48000:.1f}s, {why}", flush=True)
+            if ok:
+                open(stamp, "w").write(key)
+                return model
+            reasons.append(f"{model}: {why}")
+    if os.path.exists(wav):
+        os.remove(wav)
+    raise GeminiUnavailable("; ".join(reasons))
+
+
+def _trim_end(samples, rate, t_end, t_limit):
+    """Move a cut forward from t_end while the voice is still sounding (Whisper ends words early), up to t_limit."""
+    import numpy as np
+    hop = int(rate * 0.01)
+    floor = 0.02 * float(np.abs(samples).max() or 1)
+    t = t_end
+    while t < t_limit:
+        i = int(t * rate)
+        if np.abs(samples[i:i + hop]).max(initial=0) < floor:
+            break
+        t += 0.01
+    return min(t, t_limit)
+
+
+def gemini_story(story, audio_dir, vconf, scenes_text):
+    """Speak every scene with Gemini TTS; writes scene_XX.wav + .key like speak(). Raises GeminiUnavailable."""
+    import numpy as np, soundfile as sf
+    load_dotenv()
+    if not os.environ.get("GEMINI_API_KEY"):
+        raise GeminiUnavailable("GEMINI_API_KEY is not set")
+    voice, models = vconf.get("id", "Charon"), vconf.get("models") or GEMINI_MODELS
+    style, size = vconf.get("style") or GEMINI_STYLE, int(vconf.get("chunk_scenes", 11))
+    gdir = os.path.join(audio_dir, "gemini")
+    os.makedirs(gdir, exist_ok=True)
+    sc = story["scenes"]
+    n_chunks = -(-len(sc) // size)
+    per = -(-len(sc) // n_chunks)                     # even chunk sizes
+    for c in range(n_chunks):
+        part = sc[c * per:(c + 1) * per]
+        if not part:
+            continue
+        texts = [scenes_text[s["id"]] for s in part]
+        text = " ".join(texts)
+        cwav = os.path.join(gdir, f"chunk_{c + 1:02d}.wav")
+        print(f"  chunk {c + 1}/{n_chunks} (scenes {part[0]['id']}-{part[-1]['id']}, {len(text)} chars)", flush=True)
+        used = _gemini_chunk(text, voice, models, style, cwav)
+        ckey = open(cwav + ".key").read()
+        # cut into scenes at the word timings
+        words, _ = word_timings(text, cwav)
+        samples, rate = sf.read(cwav, dtype="float32")
+        dur = len(samples) / rate
+        bounds, k = [], 0
+        for t in texts:
+            n = len(t.split())
+            bounds.append((words[k]["s"], words[k + n - 1]["e"]))
+            k += n
+        for i, s in enumerate(part):
+            wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
+            key = f"gemini|{ckey}|{i}"
+            if used == "cached" and os.path.exists(wav) and os.path.exists(wav + ".key") \
+                    and open(wav + ".key").read() == key:
+                continue
+            prev_end = bounds[i - 1][1] if i else 0.0
+            next_start = bounds[i + 1][0] if i + 1 < len(bounds) else dur
+            start = max(prev_end, bounds[i][0] - EDGE_PAD) if i else max(0.0, bounds[i][0] - EDGE_PAD)
+            end = _trim_end(samples, rate, bounds[i][1], next_start)
+            end = min(next_start, end + EDGE_PAD) if i + 1 < len(bounds) else min(dur, end + EDGE_PAD)
+            sf.write(wav, samples[int(start * rate):int(end * rate)], rate)
+            open(wav + ".key", "w").write(key)
+
+
 # ---------- Word timings + pronunciation check ----------
 _whisper = None
 def whisper():
@@ -240,10 +396,29 @@ def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
     if voice_override:
         story = {**story, "voice": voice_override}
     engine, voice, speed, lang = story_voice(story, channel)
-    if engine != "kokoro":
-        sys.exit(f"Voice engine '{engine}' isn't supported yet (only 'kokoro')")
     audio_dir = os.path.join(story_dir, "audio")
     os.makedirs(audio_dir, exist_ok=True)
+    vconf = dict(channel.get("voice", {}))
+    if engine == "gemini":
+        pron = {**channel.get("pronounce", {}), **story.get("pronounce", {})}
+        texts = {s["id"]: spoken_text(s["narration"], pron) for s in story["scenes"]}
+        print(f"\n=== {os.path.basename(story_dir)} [{channel['name']}]: Gemini TTS voice {voice} ===")
+        try:
+            gemini_story(story, audio_dir, vconf, texts)
+        except GeminiUnavailable as e:
+            fb = vconf.get("fallback")
+            if not fb:
+                sys.exit(f"  Gemini TTS failed: {e}")
+            print(f"  WARNING: Gemini TTS failed ({e}).\n  FALLING BACK TO KOKORO for the whole story "
+                  f"(finished Gemini chunks stay cached - run voice.py again after the quota resets).")
+            channel = {**channel, "voice": fb}
+            story = {k: v for k, v in story.items() if k not in ("voice", "speed")}
+            engine, voice, speed, lang = story_voice(story, channel)
+        else:
+            check_and_report(story, channel, audio_dir, check)
+            return
+    if engine != "kokoro":
+        sys.exit(f"Voice engine '{engine}' isn't supported (kokoro, gemini)")
     quote = dict((channel.get("voice") or {}).get("quote") or {})     # profile voice.quote {id, speed}
     if story.get("quote_voice"):                                      # story / scene "quote_voice" override it
         quote["id"] = story["quote_voice"]
@@ -260,13 +435,20 @@ def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
         sys.exit(2)
     if english_words() is None:
         print("  NOTE: no word list in /usr/share/dict, so unchecked names can't be spotted - listen for them.")
-    total, odd_all = 0.0, []
     for s in story["scenes"]:
         wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
         say = spoken_text(s["narration"], pronounce)
         qv = s.get("quote_voice") or quote.get("id")
         qv = quote.get(qv, qv) if qv in ("female", "male") else qv     # "female" -> voice.quote.female
-        made = speak(say, voice, speed, lang, wav, pronounce, (qv, float(quote.get("speed", speed))) if qv else None)
+        speak(say, voice, speed, lang, wav, pronounce, (qv, float(quote.get("speed", speed))) if qv else None)
+    check_and_report(story, channel, audio_dir, check)
+
+
+def check_and_report(story, channel, audio_dir, check):
+    """Word timings + pronunciation check for every scene clip, and the length report."""
+    total, odd_all = 0.0, []
+    for s in story["scenes"]:
+        wav = os.path.join(audio_dir, f"scene_{s['id']:02d}.wav")
         d = duration(wav)
         total += d
         note = ""
@@ -275,7 +457,7 @@ def voice_story(story_dir, voice_override=None, check=True, names_ok=False):
             _, odd = timings_for(s["narration"], wav, key)
             odd_all += [(s["id"], w, h) for w, h in odd]
             note = f"  {len(odd)} word(s) to check" if odd else ""
-        print(f"  scene {s['id']:02d}: {d:4.1f}s {'(new)' if made else '(cached)'}{note}", flush=True)
+        print(f"  scene {s['id']:02d}: {d:4.1f}s{note}", flush=True)
     target = channel.get("target_duration_s")
     print(f"  total narration {total:.1f}s" + (f" (channel target {target}s)" if target else ""))
     if target and total > target * 1.15:

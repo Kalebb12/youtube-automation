@@ -39,6 +39,7 @@ Any other name in sfx/ (sfx/crowd.mp3) becomes a sound you can use in a scene's 
 Settings (channel profile "sfx" < story "sfx"):
     on          true/false   sound effects on (the picture effects stay)
     volume_db   level of the background sounds against the narration, e.g. -9 = 9 dB quieter than the voice
+    duck_db     how much further the sounds dip while the narration speaks (default 4; 0 = no dip)
     hit_booms   true/false   a boom on every "shake" hit
 
     python atmos.py list            # the atmospheres and sounds available (built-in + your sfx/ files)
@@ -84,7 +85,7 @@ BUILTIN_SOUNDS = {
     "tear": "heavy cloth ripping (a garment torn in grief or rage)",
     "door": "a heavy wooden door swinging shut with a deep thud and a bolt",
 }
-DEFAULTS = {"on": True, "volume_db": -9.0, "hit_booms": True}
+DEFAULTS = {"on": True, "volume_db": -9.0, "hit_booms": True, "duck_db": 4.0}
 FLASH_KINDS = ("storm", "lightning")
 
 
@@ -388,7 +389,7 @@ def _loop_to(x, n):
     return np.tile(x, reps)[:n]
 
 
-BED_LEVEL = {"storm": 1.0, "rain": 0.7, "lightning": 0.6, "underwater": 0.8, "heartbeat": 0.9, "heat": 0.35, "godrays": 0.3,
+BED_LEVEL = {"storm": 0.55, "rain": 0.7, "lightning": 0.45, "underwater": 0.8, "heartbeat": 0.9, "heat": 0.35, "godrays": 0.3,
              "night": 0.45, "embers": 0.5, "sea": 0.6, "memory": 0.25,
              "candle": 0.22, "outdoors": 0.3}
 
@@ -405,9 +406,11 @@ def bed(kind, seconds, rng, files):
             if kind == "rain":
                 x = rain
             else:
+                # storm: softer, darker rain (bright hiss sat right on top of the voice) and lighter waves
+                rain = _filt(_noise(n, rng), 1200, 5500) * 0.06
                 wind = _filt(_noise(n, rng), 180, 900) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.13 * t)
                                                           * np.sin(2 * np.pi * 0.05 * t + 1)) * 0.35
-                waves = _filt(_noise(n, rng), None, 300, 1) * 2.2 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.21 * t) ** 8)
+                waves = _filt(_noise(n, rng), None, 300, 1) * 1.6 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.21 * t) ** 8)
                 x = rain + wind + waves
                 if kind == "lightning":                                   # heard through the planks
                     x = _filt(x, None, 700, 2)
@@ -800,6 +803,9 @@ def _place(track, start, sig, gain=1.0):
     track[a:b] += sig[a - i:b - i] * gain
 
 
+THUNDER_GAP = 9.0
+
+
 def sfx_track(scenes, timeline, total, settings, word_time=None):
     """The whole video's sound-effects track (mono float32 at SR), at a standard level (beds ~ rms 0.1).
     scenes: the story's scenes; timeline: {scene id: (start, length, shake hit times [clip s])};
@@ -823,13 +829,20 @@ def sfx_track(scenes, timeline, total, settings, word_time=None):
         x = bed(k, b - a, rng, files)
         fade = min(0.8, (b - a) / 3)
         _place(trk, a, x * _env(len(x), fade, min(1.2, (b - a) / 3)))
-    # 2. thunder after every flash, booms on shake hits, the scenes' own sounds
+    # 2. thunder after a flash (at most one per scene, none within THUNDER_GAP s of another thunder - a long
+    #    storm with thunder on every flash was a roll every ~3 s over the voice), booms on shake hits, the scenes' own sounds
+    asked = [timeline[s["id"]][0] + float(e.get("at", 0.0)) for s in scenes if s["id"] in timeline
+             for e in s.get("sfx") or [] if str(e.get("sound", "")).lower() == "thunder"]
+    last = -1e9
     for s in scenes:
         if s["id"] not in timeline:
             continue
         st, ln, shakes = timeline[s["id"]]
-        for ft, k in flashes(s["id"], ln, kinds_of(s)):
-            _place(trk, st + ft + rng.uniform(0.05, 0.25), one_shot("thunder", rng, files, k))
+        for ft, k in flashes(s["id"], ln, kinds_of(s))[:1]:
+            t = st + ft + rng.uniform(0.05, 0.25)
+            if t - last >= THUNDER_GAP and all(abs(t - a) >= THUNDER_GAP for a in asked):
+                _place(trk, t, one_shot("thunder", rng, files, k * 0.7))
+                last = t
         if settings.get("hit_booms", True):
             for ht, k in shakes:
                 _place(trk, st + ht, one_shot("boom", rng, files, min(1.0, k)))
@@ -845,14 +858,34 @@ def sfx_track(scenes, timeline, total, settings, word_time=None):
     return trk[: int(total * SR)]
 
 
-def write_mix_ready(track, voice_wav, out_wav, volume_db):
-    """Scale the effects track so its background beds sit volume_db under the narration's speech level."""
+def _duck_gain(v, vsr, n, duck_db):
+    """Per-sample gain (length n at SR) that dips duck_db while the narration speaks and recovers in the pauses."""
+    hop = max(1, int(vsr * 0.01))                                        # 10 ms frames
+    m = len(v) // hop
+    if m == 0 or duck_db <= 0:
+        return np.ones(n, np.float32)
+    fr = np.sqrt((v[: m * hop].reshape(m, hop) ** 2).mean(axis=1))
+    talk = fr > max(1e-4, 0.2 * float(np.percentile(fr, 90)))
+    low = 10 ** (-float(duck_db) / 20)
+    g, cur = np.empty(m, np.float32), 1.0
+    a_att, a_rel = 1 - np.exp(-1 / 4), 1 - np.exp(-1 / 45)                # ~40 ms down, ~450 ms back up
+    for i in range(m):
+        tgt = low if talk[i] else 1.0
+        cur += (tgt - cur) * (a_att if tgt < cur else a_rel)
+        g[i] = cur
+    t = np.arange(n) / SR
+    return np.interp(t, np.arange(m) * hop / vsr, g, right=1.0).astype(np.float32)
+
+
+def write_mix_ready(track, voice_wav, out_wav, volume_db, duck_db=DEFAULTS["duck_db"]):
+    """Scale the effects track so its background beds sit volume_db under the narration's speech level,
+    and dip it duck_db more while the narration speaks."""
     import soundfile as sf
     v, vsr = sf.read(voice_wav, dtype="float32", always_2d=True)
     v = v.mean(axis=1)
     speech = v[np.abs(v) > 0.01]
     vr = _rms(speech) if len(speech) else 0.1
-    x = track * (vr / 0.1) * 10 ** (float(volume_db) / 20)
+    x = track * (vr / 0.1) * 10 ** (float(volume_db) / 20) * _duck_gain(v, vsr, len(track), duck_db)
     peak = float(np.abs(x).max()) if len(x) else 0
     if peak > 0.98:                       # a soft ceiling; ffmpeg's limiter catches the rest
         x = np.tanh(x / 0.98) * 0.98

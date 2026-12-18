@@ -80,6 +80,27 @@ def scene_pads(story, channel):
     return float(p.get("lead_in", SCENE_LEAD_IN)), float(p.get("tail", SCENE_TAIL))
 
 
+def continues(narration):
+    """True if a scene's narration stops mid-sentence (ends on a comma, colon, dash or a bare word), so the
+    statement carries on into the next scene."""
+    t = (narration or "").rstrip().rstrip("\"'\u201d\u2019)] ")
+    return bool(t) and t[-1] not in ".!?\u2026"
+
+
+def scene_pads_each(story, channel):
+    """{scene id: (lead_in, tail)}: scene_pads, except where one statement runs across a scene change - there the
+    tail of the first scene and the lead-in of the next are 0, so the voice flows on with only its own short breath
+    (the TTS leaves ~0.1 s at each end) instead of stopping for a full scene gap."""
+    lead, tail = scene_pads(story, channel)
+    sc = story["scenes"]
+    out = {}
+    for i, s in enumerate(sc):
+        joined_prev = i > 0 and continues(sc[i - 1].get("narration"))
+        joined_next = i < len(sc) - 1 and continues(s.get("narration"))
+        out[s["id"]] = (0.0 if joined_prev else lead, 0.0 if joined_next else tail)
+    return out
+
+
 def story_voice(story, channel):
     """(engine, voice id, speed, lang) - story "voice"/"speed" override the profile."""
     v = dict(channel.get("voice", {}))
@@ -202,9 +223,29 @@ def pronounce_problems(story, channel):
 
 
 # ---------- Characters: "NAME": "description" (v1) or {"desc": "...", "refs": ["characters/x/front.png"]} ----------
+GROUP_WORDS = re.compile(r"\b(men|women|people|warriors|soldiers|priests|crowds?|elders|villagers|townspeople|"
+                         r"fishermen|shepherds|servants|guards|children|disciples|captives|slaves|sailors|"
+                         r"merchants|mourners|pilgrims)\b", re.I)
+GROUP_VARIETY = ("no two alike - every one a clearly different individual: different ages, faces, noses, builds and "
+                 "heights, different hair and beards (some grey, some black, short and long), clothes in different "
+                 "colours, cuts and wear")
+
+
+def is_group(value):
+    """A character that is a group of people ("eleven bearded men...", "Philistine warriors..."), or "group": true."""
+    if isinstance(value, dict) and "group" in value:
+        return bool(value["group"])
+    return bool(GROUP_WORDS.search(value.get("desc", "") if isinstance(value, dict) else str(value or "")))
+
+
 def char_desc(value):
-    """A character's visual description, whichever form the story uses."""
-    return value.get("desc", "") if isinstance(value, dict) else value
+    """A character's visual description, whichever form the story uses. A group gets GROUP_VARIETY added:
+    described like one person ("bearded, rough wool tunic, head cloth"), the image model drew that one man
+    cloned across the whole crowd (hidden_philistine_ark, 2026-12-13)."""
+    d = value.get("desc", "") if isinstance(value, dict) else value
+    if d and is_group(value) and GROUP_VARIETY not in d:
+        d = f"{d.rstrip(' .,')}, {GROUP_VARIETY}"
+    return d
 
 
 def char_texts(story):
@@ -447,7 +488,7 @@ def validate_story(story, source_text=None):
                 errs.append(f"scene {sc.get('id')}: hit word '{h['word']}' isn't spoken in the scene")
     fxs = story.get("sfx")
     if fxs is not None:
-        known = {"on": bool, "volume_db": (int, float), "hit_booms": bool}
+        known = {"on": bool, "volume_db": (int, float), "hit_booms": bool, "duck_db": (int, float)}
         if not isinstance(fxs, dict):
             errs.append("'sfx' must be an object")
         else:

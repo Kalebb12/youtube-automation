@@ -533,13 +533,13 @@ def main(argv=None):
         sys.exit(f"no scene {a.scene} in {a.story}")
     import atmos as atm
     from assemble import SIZES, load_timings, scene_hits, _bare
-    from common import duration, scene_pads, story_setting
+    from common import duration, scene_pads_each, story_setting
     w, h = SIZES[story_setting(story, channel, "format", "short")]
     img = os.path.join(d, f"scene_{s['id']:02d}.png")
     if not os.path.exists(img):
         sys.exit(f"scene {s['id']} has no image yet")
     wav = os.path.join(d, "audio", f"scene_{s['id']:02d}.wav")
-    lead, tail = scene_pads(story, channel)
+    lead, tail = scene_pads_each(story, channel)[s["id"]]
     # the scene's real length when it has narration (so hits, flashes and sounds land where they will)
     seconds = lead + duration(wav) + tail if os.path.exists(wav) and a.seconds_given is None else a.seconds
     depth = depth_map(img, os.path.join(d, "depth", f"scene_{s['id']:02d}.npy")) if mov["parallax"] else None
@@ -569,7 +569,7 @@ def main(argv=None):
         return lead + float(hit["s"]) if hit else None
     track = atm.sfx_track([s], {s["id"]: (0.0, seconds, shakes)}, seconds, sset, word_time) if sset["on"] \
         else np.zeros(n, np.float32)
-    atm.write_mix_ready(track, tmp_v, tmp_f, sset["volume_db"])
+    atm.write_mix_ready(track, tmp_v, tmp_f, sset["volume_db"], sset.get("duck_db", 4.0))
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", tmp_v, "-i", tmp_f, "-filter_complex",
                     "[1:a][2:a]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
                     "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", out], check=True)

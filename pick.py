@@ -21,7 +21,7 @@ def takes_of(story):
     for p in sorted(glob.glob(os.path.join(IMAGES_DIR, story, "takes", "scene_*_s*.png"))):
         m = TAKE.search(p)
         out.setdefault(int(m.group(1)), []).append(int(m.group(2)))
-    return out
+    return {k: sorted(v) for k, v in out.items()}      # by seed (take order), not as text: "s10501" < "s9501"
 
 
 def set_seed(path, scene_id, seed):

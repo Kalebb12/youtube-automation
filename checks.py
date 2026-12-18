@@ -14,6 +14,7 @@ What is checked (every list and number comes from the channel profile's "engine"
   - the drama and teaching tiers never put words in God's mouth (divine name + a speech verb, or quotation marks);
   - image prompts never show God's or Jesus's face (a hidden-face phrase is required, face words banned);
   - no kid-style terms (narration, prompts), no studio or artist/style names (prompts, characters, places);
+  - no old Bible wording in narration (profile banned_terms.archaic, plus lower-case -eth verbs);
   - every {NAME} in a prompt exists in characters/places; era names exist in the profile's visual block;
   - 'outro' segments (closing words to the viewer) only at the end of the last scene;
   - the narration fits the format's word budget, and scene 1 doesn't open with a chapter reference.
@@ -23,6 +24,8 @@ import argparse, json, os, re, sys
 from common import (PLACEHOLDER, SCENES_DIR, action_problems, char_texts, filled_prompt, load_channel, validate_story, _norm)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ETH_OK = {"beneath", "teeth", "breath", "death", "seth", "twentieth", "thirtieth", "fortieth", "fiftieth",
+          "sixtieth", "seventieth", "eightieth", "ninetieth", "hundredth"}
 QUOTED = re.compile(r"“([^”]+)”|\"([^\"]+)\"|‘(.+?)’(?=[\s.,;:!?)]|$)")
 
 
@@ -80,6 +83,7 @@ def run(story, channel, passage_text=None):
     face = eng.get("faceless", {})
     face_names = _names_re(face.get("names", []))
     kid = eng.get("banned_terms", {}).get("kid", [])
+    archaic = eng.get("banned_terms", {}).get("archaic", [])
     studios = eng.get("banned_terms", {}).get("style_names", [])
     cites = {(x.get("tier"), x.get("cite")) for x in story.get("sources_used", [])}
     eras = set(channel.get("visual", {}).get("era_text", {}))
@@ -139,6 +143,12 @@ def run(story, channel, passage_text=None):
         for term in kid:
             if _has(s.get("narration", ""), term):
                 errs.append(f"{where}: kid-style word in narration: \"{term}\"")
+        # old Bible wording: the channel retells everything in plain modern English (profile banned_terms.archaic)
+        old = [t for t in archaic if _has(s.get("narration", ""), t)]
+        if archaic:     # also -eth verbs (dieth, cometh); lower case only, so names like Nazareth pass
+            old += [w for w in re.findall(r"\b[a-z]{2,}eth\b", s.get("narration", "")) if w not in ETH_OK]
+        if old:
+            errs.append(f"{where}: old Bible wording - say it in plain modern English: {', '.join(sorted(set(old)))}")
 
         # 3. image prompt bans
         prompt = s.get("image_prompt", "")

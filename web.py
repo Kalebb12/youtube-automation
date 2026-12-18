@@ -374,6 +374,40 @@ def story_summary(path):
             "mtime": os.path.getmtime(path)}
 
 
+def style_info(channel):
+    """The channel's style presets for the pickers. A preset's full `style` = its look + the channel's own suffix
+    (era, people, guards), i.e. whatever follows visual.style_text in the channel's `style`."""
+    vis = channel.get("visual") or {}
+    base, look = channel.get("style", ""), vis.get("style_text", "")
+    suffix = base[len(look):] if look and base.startswith(look) else ""
+    presets = []
+    for p in vis.get("style_presets") or []:
+        sample = os.path.join(HERE, p["sample"]) if p.get("sample") else None
+        presets.append({"id": p["id"], "name": p["name"], "note": p.get("note", ""), "look": p["look"],
+                        "style": p["look"] + suffix,
+                        "sample": media_url(sample) if sample and os.path.exists(sample) else None})
+    return {"presets": presets, "default": vis.get("style_default"), "channel_style": base}
+
+
+def set_channel_style(name, preset_id):
+    cpath = os.path.join(CHANNELS_DIR, f"{name}.json")
+    ch = json.load(open(cpath, encoding="utf-8"))
+    info = style_info(ch)
+    p = next((x for x in info["presets"] if x["id"] == preset_id), None)
+    if not p:
+        raise ValueError(f"no style preset '{preset_id}'")
+    if not ch.get("visual", {}).get("style_text") or not ch.get("style", "").startswith(ch["visual"]["style_text"]):
+        raise ValueError("the channel's `style` doesn't start with visual.style_text - edit the profile by hand")
+    backup = os.path.join(CHANNELS_DIR, "backups", f"{name}.{time.strftime('%Y-%m-%d-%H%M%S')}.before-style-{preset_id}.json")
+    os.makedirs(os.path.dirname(backup), exist_ok=True)
+    shutil.copy(cpath, backup)
+    ch["style"] = p["style"]
+    ch["visual"]["style_text"] = p["look"]
+    ch["visual"]["style_default"] = preset_id
+    write_json(cpath, ch)
+    return os.path.relpath(backup, HERE)
+
+
 def story_detail(sid):
     path = os.path.join(SCENES_DIR, f"{sid}.json")
     raw = open(path, encoding="utf-8").read()
@@ -399,12 +433,17 @@ def story_detail(sid):
             warnings = image_problems(st, load_channel(st["channel"]))
     except Exception as e:      # a half-edited file must still open
         problems = [f"validation crashed: {e}"]
+    try:
+        styles = style_info(load_channel(st["channel"]))
+    except Exception:
+        styles = {"presets": [], "default": None, "channel_style": ""}
     video = os.path.join(d, f"{sid}.mp4")
     desc = os.path.join(d, "description.txt")
     return {"story": st, "mtime": os.path.getmtime(path), "assets": assets, "problems": problems,
             "warnings": warnings, "video": media_url(video) if os.path.exists(video) else None,
             "description": open(desc, encoding="utf-8").read() if os.path.exists(desc) else None,
             "atmos": {"looks": atmos.ATMOS, "sounds": atmos.sound_names()},
+            "styles": styles,
             "engine_dir": os.path.relpath(engine_dir(sid), HERE) if engine_dir(sid) else None,
             "jobs": [j.info()["id"] for j in JOBS.values() if j.story == sid and j.code is None]}
 
@@ -657,7 +696,8 @@ class Handler(BaseHTTPRequestHandler):
             m = re.match(r"^/api/channel/([A-Za-z0-9_-]+)$", path)
             if m and m.group(1) in channel_names():
                 p = os.path.join(CHANNELS_DIR, f"{m.group(1)}.json")
-                return self.send(200, {"text": open(p, encoding="utf-8").read(), "mtime": os.path.getmtime(p)})
+                return self.send(200, {"text": open(p, encoding="utf-8").read(), "mtime": os.path.getmtime(p),
+                                       "styles": style_info(load_channel(m.group(1)))})
             m = re.match(r"^/api/ideas/([A-Za-z0-9_-]+)$", path)
             if m:
                 p = os.path.join(IDEAS_DIR, f"{m.group(1)}.md")
@@ -699,6 +739,13 @@ class Handler(BaseHTTPRequestHandler):
                     except ProcessLookupError:
                         pass
                 return self.send(200, {"ok": True})
+            m = re.match(r"^/api/channel/([A-Za-z0-9_-]+)/style$", path)
+            if m and m.group(1) in channel_names():
+                try:
+                    backup = set_channel_style(m.group(1), p["preset"])
+                except (KeyError, ValueError) as e:
+                    return self.err(400, str(e))
+                return self.send(200, {"ok": True, "backup": backup})
             m = re.match(r"^/api/story/([a-z0-9_-]+)/pick$", path)
             if m:
                 import pick

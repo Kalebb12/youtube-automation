@@ -57,6 +57,23 @@ function channelSelect(value, onchange) {
     h("option", { value: c.name, selected: c.name === value }, c.display_name)));
 }
 
+// Style picker: a channel's presets with sample pictures; onpick(preset or null for the channel default)
+function stylePicker(styles, currentId, onpick, { defaultLabel } = {}) {
+  const presets = styles?.presets || [];
+  if (!presets.length) return null;
+  const byId = id => presets.find(p => p.id === id);
+  const img = h("img", { class: "style-sample", onclick: e => e.target.src && lightbox(e.target.src) });
+  const note = h("div", { class: "small muted" });
+  const show = id => { const p = byId(id) || byId(styles.default);
+    img.src = p?.sample || ""; img.hidden = !p?.sample; note.textContent = p?.note || ""; };
+  const sel = h("select", { onchange: e => { show(e.target.value); onpick(e.target.value ? byId(e.target.value) : null); } },
+    defaultLabel ? h("option", { value: "", selected: !currentId }, defaultLabel) : null,
+    currentId === "custom" ? h("option", { value: "custom", selected: true, disabled: true }, "Custom (edited by hand)") : null,
+    presets.map(p => h("option", { value: p.id, selected: p.id === currentId }, p.name)));
+  show(currentId);
+  return h("div", { class: "style-pick" }, img, h("div", {}, sel, note));
+}
+
 // ---------- jobs: run, dock, polling ----------
 let dockJob = null, dockLen = 0, dockTimer = null;
 const jobWaiters = {};
@@ -298,6 +315,16 @@ async function viewStory(view, sid) {
       h("div", { class: "muted small" }, [story.source?.passage, story.source?.brief].filter(Boolean).join(" — ")),
       h("div", { class: "row", style: { marginTop: "8px" } }, h("span", { class: "small muted" }, "Playlist"),
         h("span", { style: { width: "220px" } }, playlist)),
+      (() => {
+        const st = d.styles, dflt = st?.presets.find(p => p.id === st.default);
+        const cur = story.style_preset || (story.style ? "custom" : "");
+        const pick = stylePicker(st, cur, p => {
+          if (p) { story.style = p.style; story.style_preset = p.id; } else { delete story.style; delete story.style_preset; }
+          markDirty();
+        }, { defaultLabel: `Channel default${dflt ? " (" + dflt.name + ")" : ""}` });
+        return pick && h("div", { style: { marginTop: "8px" } }, h("span", { class: "small muted" }, "Image style"), pick,
+          imgsDone ? h("div", { class: "small muted" }, "Images already rendered keep their old look: delete them (Delete… → All images) and render again to apply a new style.") : null);
+      })(),
       actions),
     d.video ? h("div", {}, h("video", { src: d.video, controls: true, preload: "metadata" }),
       h("div", { class: "small row" }, h("a", { href: d.video, download: `${sid}.mp4` }, "Download mp4"),
@@ -596,6 +623,13 @@ async function viewChannels(view) {
     h("div", { class: "spread" }, h("h1", {}, "Channel profile"), h("span", { style: { width: "200px" } },
       channelSelect(ch, e => { try { localStorage.setItem("ps.chch", e.target.value); } catch (x) { } viewChannels(view); }))),
     h("div", { class: "problems warn" }, h("b", {}, "Careful: "), "`style` and `negative` are the channel's visual brand - changing them breaks consistency with earlier episodes."),
+    r.styles?.presets.length ? h("div", { class: "panel" }, h("h3", {}, "Default image style"),
+      h("p", { class: "small muted" }, "New episodes render in this look unless a story picks its own. Stories already rendered keep theirs."),
+      stylePicker(r.styles, r.styles.default, async p => {
+        if (!confirm(`Make "${p.name}" the channel's default image style?\n\nThe old profile is backed up first.`)) return viewChannels(view);
+        try { const x = await api(`/api/channel/${ch}/style`, { method: "POST", body: { preset: p.id } });
+          toast(`Default style set - backup: ${x.backup}`); viewChannels(view); } catch (e) { fail(e); }
+      })) : null,
     ta, h("div", { class: "row", style: { marginTop: "8px" } }, h("button", { class: "primary", onclick: async () => {
       try { JSON.parse(ta.value); } catch (e) { return fail(new Error("Not valid JSON: " + e.message)); }
       const old = JSON.parse(r.text), neu = JSON.parse(ta.value);
